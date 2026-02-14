@@ -6,6 +6,7 @@ use App\Models\RadiologyRequest;
 use App\Models\RadiologyResult;
 use App\Settings\SystemSettings;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use App\Services\ServiceRequestHandler;
 
 class RadiologyRequestController extends Controller
@@ -88,6 +89,58 @@ class RadiologyRequestController extends Controller
         return back()->with('success', 'Radiology request deleted successfully.');
     }
 
+    public function addStudyUid(RadiologyRequest $radiologyRequest)
+    {
+        if (request()->ajax()) {
+            return view('radiology-requests.add-study-uid-modal', compact('radiologyRequest'));
+        }
+        return view('radiology-requests.add-study-uid', compact('radiologyRequest'));
+    }
+
+    public function storeStudyUid(Request $request, RadiologyRequest $radiologyRequest)
+    {
+        $validationRules = [
+            'study_instance_uid' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('radiology_requests', 'study_instance_uid')->ignore($radiologyRequest->id)
+            ]
+        ];
+
+        $request->validate($validationRules);
+
+        try {
+            $updated = $radiologyRequest->update([
+                'study_instance_uid' => $request->study_instance_uid
+            ]);
+
+            if (!$updated) {
+                throw new \Exception('Failed to update the record');
+            }
+
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Study Instance UID added successfully. You can now record findings.'
+                ]);
+            }
+
+            return back()->with('success', 'Study Instance UID added successfully. You can now record findings.');
+        } catch (\Exception $e) {
+            \Log::error('StudyInstanceUID save error: ' . $e->getMessage());
+            
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to save Study Instance UID: ' . $e->getMessage()
+                ], 422);
+            }
+            
+            return back()->withErrors(['study_instance_uid' => 'Failed to save Study Instance UID: ' . $e->getMessage()]);
+        }
+    }
+
     public function findings(RadiologyRequest $radiologyRequest)
     {
         $serviceHandler = new ServiceRequestHandler();
@@ -115,7 +168,6 @@ class RadiologyRequestController extends Controller
         $request->validate([
             'radiology_request_id' => 'required|exists:radiology_requests,id',
             'findings' => 'required',
-            'file' => 'nullable|file|mimes:zip,jpg,jpeg,png,pdf,dcm|max:51200' // 50MB max
         ]);
 
         $radiologyRequest = RadiologyRequest::findOrFail($request->radiology_request_id);
@@ -124,26 +176,8 @@ class RadiologyRequestController extends Controller
             return back()->with('error', 'Cannot save findings. Payment is required.');
         }
 
-        $imagePath = null;
-        if ($request->hasFile('file')) {
-            $file = $request->file('file');
-            $timestamp = now()->format('His');
-            $folderPath = "radiology/{$radiologyRequest->patient->hospital_no}/" . now()->format('Y-m-d') . "/{$timestamp}";
-            
-            if ($file->getClientOriginalExtension() === 'zip') {
-                $zip = new \ZipArchive;
-                if ($zip->open($file->getPathname()) === TRUE) {
-                    $extractPath = storage_path('app/public/' . $folderPath);
-                    if (!is_dir($extractPath)) {
-                        mkdir($extractPath, 0755, true);
-                    }
-                    $zip->extractTo($extractPath);
-                    $zip->close();
-                    $imagePath = $folderPath; // Point to the directory
-                }
-            } else {
-                $imagePath = $file->store($folderPath, 'public');
-            }
+        if (!$radiologyRequest->study_instance_uid) {
+            return back()->with('error', 'Study Instance UID is required before adding findings.');
         }
 
         $data = [
@@ -152,10 +186,6 @@ class RadiologyRequestController extends Controller
             'user_id' => auth()->id(),
             'findings' => $request->findings,
         ];
-
-        if ($imagePath) {
-            $data['image'] = $imagePath;
-        }
 
         RadiologyResult::updateOrCreate(
             ['radiology_request_id' => $radiologyRequest->id],
@@ -204,5 +234,42 @@ class RadiologyRequestController extends Controller
         }
 
         return back()->with('error', 'No result found to approve.');
+    }
+
+    public function weasisManifest(RadiologyRequest $radiologyRequest)
+    {
+        $result = $radiologyRequest->result;
+        if (!$result || !$result->image) {
+            abort(404, 'No images found for this request.');
+        }
+
+        $basePath = $result->image;
+        $fullPath = storage_path('app/public/' . $basePath);
+        
+        $files = [];
+        if (!is_dir($fullPath)) {
+            // Single file
+            $files[] = [
+                'name' => basename($basePath),
+                'url' => asset('storage/' . $basePath)
+            ];
+        } else {
+            // Directory - scan for files
+            $allFiles = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($fullPath));
+            foreach ($allFiles as $file) {
+                if ($file->isFile() && $file->getFilename() !== '.DS_Store') {
+                    $relative = str_replace($fullPath . DIRECTORY_SEPARATOR, '', $file->getPathname());
+                    $files[] = [
+                        'name' => str_replace(DIRECTORY_SEPARATOR, '/', $relative),
+                        'url' => asset('storage/' . $basePath . '/' . str_replace(DIRECTORY_SEPARATOR, '/', $relative))
+                    ];
+                }
+            }
+        }
+
+        return response()->view('radiology-requests.weasis-xml', [
+            'radiologyRequest' => $radiologyRequest,
+            'files' => $files
+        ])->header('Content-Type', 'application/xml');
     }
 }

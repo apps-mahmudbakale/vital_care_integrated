@@ -34,8 +34,14 @@ class Patient extends Model
         'hmo_id',
         'dependent',
         'principal_id',
+        'hmo_plan_id',
         'tag_id',
     ];
+
+    public function hmoPlan()
+    {
+        return $this->belongsTo(HmoPlan::class, 'hmo_plan_id');
+    }
 
     public function user()
     {

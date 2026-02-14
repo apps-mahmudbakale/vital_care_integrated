@@ -40,8 +40,16 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], func
     Route::resource('radiology-requests', \App\Http\Controllers\RadiologyRequestController::class)->except(['create']);
     Route::get('radiology-requests/{radiologyRequest}/findings', [\App\Http\Controllers\RadiologyRequestController::class, 'findings'])->name('radiology-requests.findings');
     Route::post('radiology-requests/findings', [\App\Http\Controllers\RadiologyRequestController::class, 'addFindings'])->name('radiology-requests.add_findings');
+    Route::get('radiology-requests/{radiologyRequest}/add-study-uid', [\App\Http\Controllers\RadiologyRequestController::class, 'addStudyUid'])->name('radiology-requests.add-study-uid');
+    Route::post('radiology-requests/{radiologyRequest}/store-study-uid', [\App\Http\Controllers\RadiologyRequestController::class, 'storeStudyUid'])->name('radiology-requests.store-study-uid');
     Route::get('radiology-requests/{radiologyRequest}/print', [\App\Http\Controllers\RadiologyRequestController::class, 'print'])->name('radiology-requests.print');
     Route::post('radiology-requests/{radiologyRequest}/approve', [\App\Http\Controllers\RadiologyRequestController::class, 'approve'])->name('radiology-requests.approve');
+    Route::get('radiology-requests/{radiologyRequest}/weasis-manifest', [\App\Http\Controllers\RadiologyRequestController::class, 'weasisManifest'])->name('radiology-requests.weasis_manifest');
+    Route::get('radiology-test-viewer', function() {
+        return view('radiology-requests.test-viewer');
+    })->name('radiology-requests.test_viewer');
+    Route::get('radiology-requests/{radiologyRequest}/viewer', [\App\Http\Controllers\RadiologyViewerController::class, 'show'])->name('radiology-requests.viewer');
+    Route::get('radiology-requests/{radiologyRequest}/dicom-json', [\App\Http\Controllers\RadiologyViewerController::class, 'dicomJson'])->name('radiology-requests.dicom_json');
     Route::resource('billing', \App\Http\Controllers\BillingController::class);
     Route::get('billing/payment/{ref}', [\App\Http\Controllers\BillingController::class, 'paymentForm'])->name('billing.payment_form');
     Route::post('billing/payment', [\App\Http\Controllers\BillingController::class, 'processPayment'])->name('billing.process_payment');

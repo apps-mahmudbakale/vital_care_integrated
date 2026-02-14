@@ -683,10 +683,10 @@
                                                 <a href="{{ route('app.drug-requests.show', $request->id) }}" class="dropdown-item">
                                                     <i class="icon-base ti tabler-eye icon-xs me-2"></i> View
                                                 </a>
-                                                <form action="{{ route('app.drug-requests.destroy', $request->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure?')">
+                                                <form action="{{ route('app.drug-requests.destroy', $request->id) }}" method="POST" class="delete-drug-form">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit" class="dropdown-item text-danger">
+                                                    <button type="button" class="dropdown-item text-danger confirm-delete-drug">
                                                         <i class="icon-base ti tabler-trash icon-xs me-2"></i> Delete
                                                     </button>
                                                 </form>
@@ -697,51 +697,6 @@
                                 @empty
                                 <tr>
                                     <td colspan="6" class="text-center text-muted py-5">No pharmacy requests found.</td>
-                                </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0">Clinical Prescriptions</h5>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover border-top">
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Drug</th>
-                                    <th>Dosage</th>
-                                    <th>Frequency</th>
-                                    <th>Duration</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @php
-                                    $prescriptions = \App\Models\Prescription::where('patient_id', $patient->id)->latest()->get();
-                                @endphp
-                                @forelse($prescriptions as $prescription)
-                                <tr>
-                                    <td>{{ $prescription->created_at->format('d M Y') }}</td>
-                                    <td>{{ $prescription->drug->name }}</td>
-                                    <td>{{ $prescription->dosage }}</td>
-                                    <td>{{ $prescription->frequency }}</td>
-                                    <td>{{ $prescription->duration }}</td>
-                                    <td>
-                                        <span class="badge bg-label-{{ $prescription->status == 'dispensed' ? 'success' : 'secondary' }}">
-                                            {{ ucfirst($prescription->status) }}
-                                        </span>
-                                    </td>
-                                </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="6" class="text-center text-muted py-5">No clinical prescriptions found.</td>
                                 </tr>
                                 @endforelse
                             </tbody>
@@ -825,6 +780,43 @@
         $('#record-vitals').click(function() {
             $('#global-modal').modal('show');
         });
+
+        // Drug request delete confirmation
+        $(document).on('click', '.confirm-delete-drug', function(e) {
+            e.preventDefault();
+            let form = $(this).closest('.delete-drug-form');
+            
+            Swal.fire({
+                title: 'Delete Drug Request?',
+                text: "This action cannot be undone!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Yes, Delete',
+                cancelButtonText: 'Cancel',
+                customClass: {
+                    confirmButton: 'btn btn-danger me-1',
+                    cancelButton: 'btn btn-label-secondary'
+                },
+                buttonsStyling: false
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
+        });
     });
+
+    // Show success message after deletion
+    @if(session('drug_request_deleted'))
+    Swal.fire({
+        title: 'Deleted!',
+        text: 'Drug request has been deleted successfully.',
+        icon: 'success',
+        timer: 3000,
+        showConfirmButton: false,
+    });
+    @endif
 </script>
 @endpush

@@ -5,15 +5,15 @@
 <form action="{{ route('app.radiology-requests.update', $radiologyRequest->id) }}" method="POST">
     @csrf
     @method('PUT')
-    <div class="modal-body">
-        <div class="row g-3">
+    <div class="modal-body p-4">
+        <div class="row g-4">
             <div class="col-12">
-                <label class="form-label">Patient</label>
+                <label class="form-label fw-medium">Patient</label>
                 <input type="text" class="form-control" value="{{ $radiologyRequest->patient->user->FullName() }}" readonly disabled>
             </div>
             
             <div class="col-md-6">
-                <label class="form-label">Priority</label>
+                <label class="form-label fw-medium">Priority</label>
                 <select name="priority" class="form-select" required>
                     <option value="Regular" {{ $radiologyRequest->priority == 'Regular' ? 'selected' : '' }}>Regular</option>
                     <option value="Urgent" {{ $radiologyRequest->priority == 'Urgent' ? 'selected' : '' }}>Urgent</option>
@@ -22,7 +22,7 @@
             </div>
 
             <div class="col-md-6">
-                <label class="form-label">Status</label>
+                <label class="form-label fw-medium">Status</label>
                 <select name="status" class="form-select" required>
                     <option value="Pending" {{ $radiologyRequest->status == 'Pending' ? 'selected' : '' }}>Pending</option>
                     <option value="Processing" {{ $radiologyRequest->status == 'Processing' ? 'selected' : '' }}>Processing</option>
@@ -32,12 +32,12 @@
             </div>
 
             <div class="col-12">
-                <label class="form-label">Request Note</label>
-                <textarea name="request_note" class="form-control" rows="3">{{ $radiologyRequest->request_note }}</textarea>
+                <label class="form-label fw-medium">Request Note</label>
+                <textarea name="request_note" class="form-control" rows="3" placeholder="Enter any specific instructions...">{{ $radiologyRequest->request_note }}</textarea>
             </div>
         </div>
     </div>
-    <div class="modal-footer border-top">
+    <div class="modal-footer border-top p-4">
         <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Close</button>
         <button type="submit" class="btn btn-primary">Update Request</button>
     </div>

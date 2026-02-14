@@ -15,4 +15,9 @@ class HmoGroup extends Model
         'email',
         'address'
     ];
+
+    public function plans()
+    {
+        return $this->hasMany(HmoPlan::class, 'hmo_id');
+    }
 }

@@ -68,15 +68,23 @@
         
         <div class="mt-4 px-1">
             <label class="form-label fw-bold text-heading">
-                <i class="ti tabler-upload me-1"></i> Upload Images / DICOM
+                <i class="ti ti-eye me-1"></i> DICOM Viewer
             </label>
-            <input type="file" name="file" class="form-control" accept=".zip,.dcm,.jpg,.jpeg,.png,.pdf">
-            <div class="form-text">Upload single images or a ZIP archive containing DICOM folders (Max 50MB).</div>
+            <div class="border rounded" style="height: 400px;">
+                <iframe 
+                    src="http://127.0.0.1:8042/ohif/viewer?StudyInstanceUIDs={{ $radiologyRequest->study_instance_uid }}" 
+                    width="100%" 
+                    height="100%" 
+                    frameborder="0"
+                    class="rounded">
+                </iframe>
+            </div>
+            <div class="form-text">OHIF DICOM viewer for Study Instance UID: <code>{{ $radiologyRequest->study_instance_uid }}</code></div>
         </div>
 
         <div class="mt-4 px-1">
             <label class="form-label fw-bold text-heading">
-                <i class="ti tabler-list-details me-1"></i> Radiologist's Report / Findings
+                <i class="ti tabler-list-details me-1"></i> Radiologist's Report / Findings <span class="text-danger">*</span>
             </label>
             <input id="x_findings" value="{!! $radiologyRequest->result->findings ?? $radiologyRequest->findings !!}" type="hidden" name="findings">
             <trix-editor input="x_findings" class="form-control" style="min-height: 250px;"></trix-editor>

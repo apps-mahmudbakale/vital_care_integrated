@@ -256,13 +256,16 @@
                             @if (app(App\Settings\SystemSettings::class)->insurance_billers)
                                 <div class="col-md-4">
 
-                                    <label class="form-label" for="hmo_id">HMO Plan </label>
-                                    <select name="hmo_id" id="hmo_id" class="form-control">
+                                    <label class="form-label" for="hmo_plan_id">HMO Plan </label>
+                                    <select name="hmo_plan_id" id="hmo_plan_id" class="form-control">
                                         <option value="" selected>Select HMO Plan...</option>
-                                        @foreach ($hmos as $hmo)
-                                            <option value="{{ $hmo->id }}">{{ $hmo->name }}</option>
+                                        @foreach ($hmoPlans as $plan)
+                                            <option value="{{ $plan->id }}" {{ old('hmo_plan_id') == $plan->id ? 'selected' : '' }}>
+                                                {{ $plan->name }} {{ $plan->hmoGroup ? '(' . $plan->hmoGroup->name . ')' : '' }}
+                                            </option>
                                         @endforeach
                                     </select>
+                                    <input type="hidden" name="hmo_id" id="hmo_id_hidden">
                                 </div>
                                 <div class="col-md-4">
 

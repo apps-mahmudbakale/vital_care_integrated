@@ -15,6 +15,7 @@ class RadiologyRequest extends Model
         'priority',
         'status',
         'findings',
+        'study_instance_uid',
     ];
 
     public function isPaid()

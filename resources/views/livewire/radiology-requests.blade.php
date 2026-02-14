@@ -111,7 +111,16 @@
                                     <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                                 </button>
                                 <div class="dropdown-menu dropdown-menu-end">
-                                    @if($request->status !== 'Completed')
+                                    @if(!$request->study_instance_uid && $request->status !== 'Completed')
+                                    <a class="dropdown-item" href="javascript:void(0)"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#global-modal"
+                                        data-url="{{ route('app.radiology-requests.add-study-uid', $request->id) }}">
+                                        <i class="icon-base ti tabler-id icon-xs me-2"></i> Add Study Instance UID
+                                    </a>
+                                    @endif
+
+                                    @if($request->study_instance_uid && $request->status !== 'Completed')
                                     <a class="dropdown-item" href="javascript:void(0)"
                                         data-bs-toggle="modal"
                                         data-bs-target="#global-modal"
@@ -135,24 +144,10 @@
                                         data-url="{{ route('app.radiology-requests.show', $request->id) }}">
                                         <i class="icon-base ti tabler-eye icon-xs me-2"></i> View Request
                                     </a>
-
                                     @if($request->result && $request->result->image)
-                                        @php
-                                            $imagePath = $request->result->image;
-                                            $extension = pathinfo($imagePath, PATHINFO_EXTENSION);
-                                            $url = asset('storage/' . $imagePath);
-                                          
-                                        @endphp
-
-                                        @if(empty($extension) || in_array(strtolower($extension), ['dcm']))
-                                            <a href="weasis://?%24dicom%3Aget+-r+{{ urlencode($url) }}" class="dropdown-item">
-                                                <i class="icon-base ti tabler-photo-scan icon-xs me-2"></i> Launch Image Viewer
-                                            </a>
-                                        @else
-                                            <a href="{{ $url }}" target="_blank" class="dropdown-item">
-                                                <i class="icon-base ti tabler-eye icon-xs me-2"></i> View Image/Document
-                                            </a>
-                                        @endif
+                                    <a class="dropdown-item" href="{{ route('app.radiology-requests.viewer', $request->id) }}">
+                                        <i class="icon-base ti tabler-square-rounded-chevron-right icon-xs me-2 text-primary"></i> Open in OHIF Viewer
+                                    </a>
                                     @endif
 
                                     @if($request->result?->is_approved)
@@ -168,6 +163,7 @@
                                         data-url="{{ route('app.radiology-requests.edit', $request->id) }}">
                                         <i class="icon-base ti tabler-edit icon-xs me-2"></i> Edit
                                     </a>
+                                     @endif
                                     <form action="{{ route('app.radiology-requests.destroy', $request->id) }}" method="POST" class="delete-form">
                                         @csrf
                                         @method('DELETE')
@@ -175,7 +171,6 @@
                                             <i class="icon-base ti tabler-trash icon-xs me-2"></i> Delete
                                         </button>
                                     </form>
-                                    @endif
                                 </div>
                             </div>
                         </td>

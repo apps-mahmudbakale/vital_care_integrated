@@ -2,16 +2,16 @@
     <h5 class="modal-title">Radiology Request Details</h5>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 </div>
-<div class="modal-body">
-    <div class="row g-3">
+<div class="modal-body p-4">
+    <div class="row g-4">
         <div class="col-sm-6">
-            <label class="text-muted small text-uppercase">Patient</label>
-            <p class="fw-bold fs-5 mb-0 text-primary">{{ $radiologyRequest->patient->user->FullName() }}</p>
+            <label class="text-muted small text-uppercase fw-medium">Patient</label>
+            <p class="fw-bold fs-5 mb-1 text-primary">{{ $radiologyRequest->patient->user->FullName() }}</p>
             <small class="text-muted">Hosp. No: {{ $radiologyRequest->patient->hospital_no }}</small>
         </div>
         <div class="col-sm-6 text-sm-end">
-            <label class="text-muted small text-uppercase">Status</label>
-            <div>
+            <label class="text-muted small text-uppercase fw-medium">Status</label>
+            <div class="mb-1">
                 <span class="badge bg-label-{{ $radiologyRequest->status == 'Completed' ? 'success' : ($radiologyRequest->status == 'Processing' ? 'info' : 'secondary') }}">
                     {{ $radiologyRequest->status }}
                 </span>
@@ -19,14 +19,16 @@
             <small class="text-muted">{{ $radiologyRequest->created_at->format('d M Y, H:i') }}</small>
         </div>
         
-        <hr class="my-2">
+        <div class="col-12">
+            <hr class="my-0">
+        </div>
         
         <div class="col-sm-6">
-            <label class="text-muted small text-uppercase">Radiology Test</label>
+            <label class="text-muted small text-uppercase fw-medium">Radiology Test</label>
             <p class="fw-bold mb-0 text-dark fs-6">{{ $radiologyRequest->test->name }}</p>
         </div>
         <div class="col-sm-6 text-sm-end">
-            <label class="text-muted small text-uppercase">Priority</label>
+            <label class="text-muted small text-uppercase fw-medium">Priority</label>
             <div>
                 <span class="badge bg-{{ $radiologyRequest->priority == 'Emergency' ? 'danger' : ($radiologyRequest->priority == 'Urgent' ? 'warning' : 'primary') }}">
                     {{ $radiologyRequest->priority }}
@@ -34,20 +36,39 @@
             </div>
         </div>
 
-        <div class="col-12 mt-3">
+        @if($radiologyRequest->study_instance_uid)
+        <div class="col-12">
+            <div class="card bg-label-info border-0">
+                <div class="card-body p-3">
+                    <label class="text-muted small text-uppercase fw-medium d-block mb-2">Study Instance UID</label>
+                    <div class="d-flex align-items-center">
+                        <code class="bg-light px-2 py-1 rounded flex-grow-1 me-2">{{ $radiologyRequest->study_instance_uid }}</code>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyToClipboard('{{ $radiologyRequest->study_instance_uid }}')">
+                            <i class="ti ti-copy icon-xs"></i>
+                        </button>
+                        <a href="{{ route('app.radiology-requests.viewer', $radiologyRequest->id) }}" class="btn btn-sm btn-primary ms-2" target="_blank">
+                            <i class="ti ti-external-link icon-xs me-1"></i> OHIF Viewer
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        <div class="col-12">
             <div class="card bg-label-secondary border-0">
                 <div class="card-body p-3">
-                    <label class="text-muted small text-uppercase d-block mb-1">Physician Note</label>
+                    <label class="text-muted small text-uppercase fw-medium d-block mb-2">Physician Note</label>
                     <p class="mb-0">{{ $radiologyRequest->request_note ?: 'No specific instructions provided.' }}</p>
                 </div>
             </div>
         </div>
 
         @if($radiologyRequest->findings)
-        <div class="col-12 mt-3">
+        <div class="col-12">
              <div class="card bg-label-success border-0">
                 <div class="card-body p-3">
-                    <label class="text-muted small text-uppercase d-block mb-1">Radiology Findings</label>
+                    <label class="text-muted small text-uppercase fw-medium d-block mb-2">Radiology Findings</label>
                     <div class="text-dark">
                         {!! nl2br(e($radiologyRequest->findings)) !!}
                     </div>
@@ -57,7 +78,26 @@
         @endif
     </div>
 </div>
-<div class="modal-footer border-top">
+<div class="modal-footer border-top p-4">
     <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Close</button>
+    @if($radiologyRequest->status !== 'Completed')
     <a href="{{ route('app.radiology-requests.edit', $radiologyRequest->id) }}" class="btn btn-primary">Update Request</a>
+    @endif
 </div>
+
+<script>
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(function() {
+        // Show success message
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                title: 'Copied!',
+                text: 'Study Instance UID copied to clipboard',
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false
+            });
+        }
+    });
+}
+</script>

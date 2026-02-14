@@ -12,6 +12,8 @@ class ServiceRequestHandler
     // Determine the service type dynamically
     $serviceType = $this->detectServiceType($serviceName);
 
+    // Fetch the patient
+    $patient = \App\Models\Patient::find($patientId);
 
     // Fetch the service details
     $service = $serviceType ? $serviceType::where('name', $serviceName)->first() : null;
@@ -20,7 +22,7 @@ class ServiceRequestHandler
     }
 
     // Calculate the cost
-    $amount = $this->calculateAmount($serviceType, $service, $qty ?: 1);
+    $amount = $this->calculateAmount($serviceType, $service, $qty ?: 1, $patient);
 
 
     // Create a billing record
@@ -58,17 +60,21 @@ class ServiceRequestHandler
     return null;
   }
 
-  private function calculateAmount($serviceType, $service, $qty)
+  private function calculateAmount($serviceType, $service, $qty, $patient = null)
   {
+    if (method_exists($service, 'getPriceForPatient')) {
+        return $service->getPriceForPatient($patient) * $qty;
+    }
+
     if ($serviceType === \App\Models\Procedure::class) {
-      return ($service->procedure_cost ?? 0)
+      return (($service->procedure_cost ?? 0)
         + ($service->theatre_cost ?? 0)
         + ($service->anasthesia_cost ?? 0)
-        + ($service->surgeon_fee ?? 0);
+        + ($service->surgeon_fee ?? 0)) * $qty;
     }
 
     if ($serviceType === \App\Models\Drug::class) {
-      return ($service->selling_price ?? 0) * $qty;
+      return ($service->selling_price ?? $service->price ?? 0) * $qty;
     }
 
     return ($service->price ?? 0) * $qty;

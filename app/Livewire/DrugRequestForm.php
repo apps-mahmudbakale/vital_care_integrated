@@ -2,71 +2,119 @@
 
 namespace App\Livewire;
 
+use App\Models\DrugRequest;
+use App\Models\Drug;
+use App\Models\DrugGeneric;
+use App\Models\PharmacyStore;
+use App\Models\Patient;
 use Livewire\Component;
+use Illuminate\Support\Facades\Auth;
 
 class DrugRequestForm extends Component
 {
     public $patient;
-    public $drugs = [];
-    public $requestedDrugs = []; // Array of {drug_id, quantity, dosage}
-    
-    public $selected_drug_id;
-    public $quantity = 1;
-    public $dosage;
-    public $instruction;
+    public $rows = [];
+    public $status = 'pending';
 
-    protected $rules = [
-        'selected_drug_id' => 'required|exists:drugs,id',
-        'quantity' => 'required|integer|min:1',
-    ];
-
-    public function mount($patient)
+    public function mount(Patient $patient)
     {
         $this->patient = $patient;
-        $this->drugs = \App\Models\Drug::where('status', 'active')->orderBy('name')->get();
+        $this->addRow();
+    }
+
+    public function addRow()
+    {
+        $this->rows[] = [
+            'generic_id' => '',
+            'drug_id' => '',
+            'quantity' => 1,
+            'dosage' => '',
+            'frequency' => '',
+            'duration' => '',
+            'duration_unit' => 'days',
+            'notes' => '',
+            'store_id' => '',
+        ];
+        $this->dispatch('rowAdded');
+    }
+
+    public function removeRow($index)
+    {
+        if (count($this->rows) > 1) {
+            unset($this->rows[$index]);
+            $this->rows = array_values($this->rows);
+        }
+    }
+
+    public function updatedRows($value, $key)
+    {
+        // When generic is selected, clear the drug selection
+        if (str_contains($key, '.generic_id')) {
+            $index = explode('.', $key)[0];
+            $this->rows[$index]['drug_id'] = '';
+        }
     }
 
     public function save()
     {
-        $this->validate();
+        $this->validate([
+            'rows.*.generic_id' => 'required|exists:drug_generics,id',
+            'rows.*.quantity' => 'required|integer|min:1',
+            'rows.*.dosage' => 'required|string',
+            'rows.*.frequency' => 'required|string',
+            'rows.*.duration' => 'required|integer|min:1',
+            'rows.*.duration_unit' => 'required|in:days,weeks,months',
+        ], [
+            'rows.*.generic_id.required' => 'Please select a drug.',
+            'rows.*.quantity.required' => 'Quantity is required.',
+            'rows.*.dosage.required' => 'Dosage is required.',
+            'rows.*.frequency.required' => 'Frequency is required.',
+            'rows.*.duration.required' => 'Duration is required.',
+        ]);
 
-        $drug = \App\Models\Drug::find($this->selected_drug_id);
-        $billingRef = str()->random(6);
+        $serviceHandler = new \App\Services\ServiceRequestHandler();
+        $billRef = str()->random(6);
+
+        foreach ($this->rows as $row) {
+            $generic = DrugGeneric::find($row['generic_id']);
+            
+            DrugRequest::create([
+                'patient_id' => $this->patient->id,
+                'generic_id' => $row['generic_id'],
+                'drug_id' => $row['drug_id'] ?: null,
+                'quantity' => $row['quantity'],
+                'dosage' => $row['dosage'],
+                'frequency' => $row['frequency'],
+                'duration' => $row['duration'],
+                'duration_unit' => $row['duration_unit'],
+                'notes' => $row['notes'],
+                'store_id' => $row['store_id'] ?: null,
+                'user_id' => Auth::id(),
+                'bill_ref' => $billRef,
+                'status' => $this->status,
+            ]);
+
+            // Create Billing Record using ServiceHandler
+            $serviceHandler->handleServiceRequest(
+                $generic->name, 
+                $this->patient->id, 
+                'pharmacy',
+                $billRef,
+                $row['quantity']
+            );
+        }
+
+        session()->flash('success', 'Drug requests submitted and billed successfully.');
         
-        $serviceHandler = app(\App\Services\ServiceRequestHandler::class);
-
-        // Process Billing
-        $serviceHandler->handleServiceRequest(
-            $drug->name,
-            $this->patient->id,
-            'pharmacy',
-            $billingRef,
-            $this->quantity
-        );
-
-        // Create Drug Request
-        \App\Models\DrugRequest::create([
-            'patient_id' => $this->patient->id,
-            'drug_id' => $this->selected_drug_id,
-            'quantity' => $this->quantity,
-            'dosage' => $this->dosage,
-            'instruction' => $this->instruction,
-            'user_id' => auth()->id(),
-            'bill_ref' => $billingRef,
-            'status' => 'pending',
-        ]);
-
-        $this->dispatch('swal:modal', [
-            'type' => 'success',
-            'title' => 'Success',
-            'text' => 'Drug Request submitted and billed successfully.',
-        ]);
-
         return redirect()->route('app.patients.show', $this->patient->id);
     }
 
     public function render()
     {
-        return view('livewire.drug-request-form');
+        return view('livewire.drug-request-form', [
+            'drugGenerics' => DrugGeneric::with('category')->orderBy('name')->get(),
+            'drugs' => Drug::with('generic')->where('is_active', true)->orderBy('name')->get(),
+            'pharmacyStores' => PharmacyStore::orderBy('name')->get()
+        ]);
     }
 }

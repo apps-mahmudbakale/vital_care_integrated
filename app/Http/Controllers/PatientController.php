@@ -16,7 +16,7 @@ class PatientController extends Controller
     {
         $settings = app(\App\Settings\SystemSettings::class);
         $religions = \App\Models\Religion::all();
-        $hmos = \App\Models\HmoGroup::all();
+        $hmoPlans = \App\Models\HmoPlan::with('hmoGroup')->get();
         $states = [
             'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno',
             'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'FCT - Abuja', 'Gombe',
@@ -43,7 +43,7 @@ class PatientController extends Controller
             'residential_address' => '',
         ];
 
-        return view('patients.create', compact('settings', 'religions', 'hmos', 'states', 'data'));
+        return view('patients.create', compact('settings', 'religions', 'hmoPlans', 'states', 'data'));
     }
 
     public function store(Request $request)
@@ -72,6 +72,7 @@ class PatientController extends Controller
             'next_of_kin_phone' => 'required|string|max:255',
             'next_of_kin_address' => 'required|string',
             'hmo_id' => 'nullable|exists:hmo_groups,id',
+            'hmo_plan_id' => 'nullable|exists:hmo_plans,id',
             'dependent' => 'nullable|string',
             'principal_id' => 'nullable|string',
             'hospital_no' => 'nullable|string|unique:patients,hospital_no',
@@ -116,7 +117,8 @@ class PatientController extends Controller
             'next_of_kin_relationship' => $validated['next_of_kin_relationship'],
             'next_of_kin_phone' => $validated['next_of_kin_phone'],
             'next_of_kin_address' => $validated['next_of_kin_address'],
-            'hmo_id' => $validated['hmo_id'],
+            'hmo_id' => $validated['hmo_id'] ?? (\App\Models\HmoPlan::find($validated['hmo_plan_id'])->hmo_id ?? null),
+            'hmo_plan_id' => $validated['hmo_plan_id'],
             'dependent' => $validated['dependent'],
             'principal_id' => $validated['principal_id'],
         ]);
@@ -125,6 +127,84 @@ class PatientController extends Controller
         // $user->assignRole('Patient');
 
         return redirect()->route('app.patients.index')->with('success', 'Patient registered successfully.');
+    }
+
+    public function edit(\App\Models\Patient $patient)
+    {
+        $settings = app(\App\Settings\SystemSettings::class);
+        $religions = \App\Models\Religion::all();
+        $hmoPlans = \App\Models\HmoPlan::with('hmoGroup')->get();
+        $states = [
+            'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno',
+            'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'FCT - Abuja', 'Gombe',
+            'Imo', 'Jagawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos',
+            'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto',
+            'Taraba', 'Yobe', 'Zamfara'
+        ];
+        
+        $data = $patient;
+        $data->firstname = $patient->user->firstname;
+        $data->lastname = $patient->user->lastname;
+        $data->email = $patient->user->email;
+
+        return view('patients.edit', compact('settings', 'religions', 'hmoPlans', 'states', 'data', 'patient'));
+    }
+
+    public function update(Request $request, \App\Models\Patient $patient)
+    {
+        $validated = $request->validate([
+            'firstname' => 'required|string|max:255',
+            'lastname' => 'required|string|max:255',
+            'email' => 'nullable|email|unique:users,email,' . $patient->user_id,
+            'phone' => 'nullable|string|max:20',
+            'date_of_birth' => 'required|date',
+            'gender' => 'required|string',
+            'marital_status' => 'required|string',
+            'religion_id' => 'required|exists:religions,id',
+            'tribe' => 'required|string',
+            'occupation' => 'required|string|max:255',
+            'residential_address' => 'required|string',
+            'state_of_residence' => 'required|string|max:255',
+            'lga_of_residence' => 'required|string|max:255',
+            'next_of_kin_name' => 'required|string|max:255',
+            'next_of_kin_relationship' => 'required|string|max:255',
+            'next_of_kin_phone' => 'required|string|max:255',
+            'next_of_kin_address' => 'required|string',
+            'hmo_plan_id' => 'nullable|exists:hmo_plans,id',
+            'dependent' => 'nullable|string',
+            'principal_id' => 'nullable|string',
+        ]);
+
+        $patient->user->update([
+            'firstname' => $validated['firstname'],
+            'lastname' => $validated['lastname'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'],
+        ]);
+
+        $patient->update([
+            'middlename' => $request->middlename,
+            'date_of_birth' => $validated['date_of_birth'],
+            'gender' => $validated['gender'],
+            'phone' => $validated['phone'],
+            'religion_id' => $validated['religion_id'],
+            'tribe' => $validated['tribe'],
+            'occupation' => $validated['occupation'],
+            'marital_status' => $validated['marital_status'],
+            'residential_address' => $validated['residential_address'],
+            'state_of_residence' => $validated['state_of_residence'],
+            'lga_of_residence' => $validated['lga_of_residence'],
+            'next_of_kin_name' => $validated['next_of_kin_name'],
+            'next_of_kin_relationship' => $validated['next_of_kin_relationship'],
+            'next_of_kin_phone' => $validated['next_of_kin_phone'],
+            'next_of_kin_address' => $validated['next_of_kin_address'],
+            'hmo_plan_id' => $validated['hmo_plan_id'],
+            'hmo_id' => \App\Models\HmoPlan::find($validated['hmo_plan_id'])->hmo_id ?? null,
+            'dependent' => $validated['dependent'],
+            'principal_id' => $validated['principal_id'],
+        ]);
+
+        return redirect()->route('app.patients.show', $patient->id)->with('success', 'Patient updated successfully.');
     }
 
     public function show(\App\Models\Patient $patient)

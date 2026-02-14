@@ -251,4 +251,14 @@
             </div>
         </div>
     </div>
+
+    <h2 class="mt-4">HMO & Insurance</h2>
+    <div class="row g-6 mb-6">
+        <div class="col-md-7">
+            <livewire:settings.hmo.hmo-group-plan-manager />
+        </div>
+        <div class="col-md-5">
+            <livewire:settings.hmo.hmo-pricing-manager />
+        </div>
+    </div>
 @endsection
