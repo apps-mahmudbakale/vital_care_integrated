@@ -53,4 +53,13 @@ class DrugRequest extends Model
     {
         return $this->belongsTo(CheckIn::class);
     }
+
+    public function isPaid()
+    {
+        $billing = Billing::where('bill_ref', $this->bill_ref)
+            ->where('service', 'LIKE', 'pharmacy:%')
+            ->first();
+
+        return $billing && $billing->status == 1;
+    }
 }

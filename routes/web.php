@@ -57,6 +57,9 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], func
 
     Route::get('drug-requests/create/{patient}', [\App\Http\Controllers\DrugRequestController::class, 'create'])->name('drug-requests.create');
     Route::resource('drug-requests', \App\Http\Controllers\DrugRequestController::class)->except(['create']);
+    Route::get('drug-requests/{drugRequest}/print', [\App\Http\Controllers\DrugRequestController::class, 'print'])->name('drug-requests.print');
+    Route::get('drug-requests/{drugRequest}/fill', [\App\Http\Controllers\DrugRequestController::class, 'fill'])->name('drug-requests.fill');
+    Route::post('drug-requests/{drugRequest}/dispense', [\App\Http\Controllers\DrugRequestController::class, 'dispense'])->name('drug-requests.dispense');
 
     // Settings
     Route::group(['prefix' => 'settings', 'as' => 'settings.', 'middleware' => ['permission:read-settings']], function () {

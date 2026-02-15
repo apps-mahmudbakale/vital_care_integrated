@@ -25,6 +25,7 @@ class DrugRequestForm extends Component
     public function addRow()
     {
         $this->rows[] = [
+            'id' => str()->random(10),
             'generic_id' => '',
             'drug_id' => '',
             'quantity' => 1,
@@ -46,12 +47,24 @@ class DrugRequestForm extends Component
         }
     }
 
-    public function updatedRows($value, $key)
+    public function updateRowField($rowId, $field, $value)
     {
-        // When generic is selected, clear the drug selection
-        if (str_contains($key, '.generic_id')) {
-            $index = explode('.', $key)[0];
-            $this->rows[$index]['drug_id'] = '';
+        $index = -1;
+        foreach ($this->rows as $idx => $row) {
+            if ($row['id'] === $rowId) {
+                $index = $idx;
+                break;
+            }
+        }
+
+        if ($index !== -1) {
+            $this->rows[$index][$field] = $value;
+            
+            // Special logic for generic selection clearing brand
+            if ($field === 'generic_id') {
+                $this->rows[$index]['drug_id'] = '';
+                $this->dispatch('genericChanged', ['rowId' => $rowId]);
+            }
         }
     }
 

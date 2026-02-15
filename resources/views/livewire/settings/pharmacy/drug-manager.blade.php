@@ -46,14 +46,14 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td>{{ $drug->generic_name ?? 'N/A' }}</td>
+                                <td>{{ $drug->generic->name ?? 'N/A' }}</td>
                                 <td><span class="badge bg-label-info">{{ $drug->category->name }}</span></td>
                                 <td>
-                                    <span class="badge {{ $drug->stock_quantity <= $drug->reorder_level ? 'bg-label-danger' : 'bg-label-success' }}">
-                                        {{ $drug->stock_quantity }}
+                                    <span class="badge {{ $drug->stock_quantity <= $drug->threshold ? 'bg-label-danger' : 'bg-label-success' }}">
+                                        {{ $drug->stock_quantity ?? 0 }}
                                     </span>
                                 </td>
-                                <td>{{ number_format($drug->selling_price, 2) }}</td>
+                                <td>{{ number_format($drug->price, 2) }}</td>
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end gap-1">
                                         <button wire:click="edit({{ $drug->id }})" class="btn btn-sm btn-icon btn-label-primary">

@@ -107,8 +107,25 @@ class BillingController extends Controller
   }
   public function paymentForm($ref)
   {
-      $amount = Billing::where('bill_ref', $ref)->sum('amount');
-      $items = Billing::where('bill_ref', $ref)->get();
+      $itemIds = request('items') ? explode(',', request('items')) : [];
+      
+      $query = Billing::where('status', 0);
+      
+      if (!empty($itemIds)) {
+          $query->whereIn('id', $itemIds);
+      } elseif ($ref !== 'bulk') {
+          $query->where('bill_ref', $ref);
+      } else {
+          return redirect()->back()->with('error', 'No items selected for payment.');
+      }
+
+      $items = $query->get();
+      
+      if ($items->isEmpty()) {
+          return redirect()->back()->with('error', 'Selected items are already paid or invalid.');
+      }
+
+      $amount = $items->sum('amount');
       $billing = $items->first(); // For patient info
       $cashpoints = CashPoint::all();
       
@@ -119,20 +136,28 @@ class BillingController extends Controller
   {
       $request->validate([
           'bill_ref' => 'required',
+          'billing_ids' => 'required|array',
+          'billing_ids.*' => 'exists:billings,id',
           'amount_paid' => 'required|numeric',
-          'payment_method' => 'required', // Cash, POS, Transfer, Wallet
+          'payment_method' => 'required',
+          'cashpoint_id' => 'required|exists:cash_points,id',
       ]);
 
-      // Logic to process payment
-      Billing::where('bill_ref', $request->bill_ref)->update(['status' => 1]);
+      \DB::transaction(function() use ($request) {
+          // Update selected items
+          Billing::whereIn('id', $request->billing_ids)->update(['status' => 1]);
 
-      // Store Payment Record
-      Payment::create([
-          'bill_ref' => $request->bill_ref,
-          'payment_method' => $request->payment_method,
-          'paying_amount' => $request->amount_paid,
-          'user_id' => auth()->id(),
-      ]);
+          // Store Payment Record
+          Payment::create([
+              'bill_ref' => $request->bill_ref,
+              'payment_method' => $request->payment_method,
+              'paying_amount' => $request->amount_paid,
+              'user_id' => auth()->id(),
+              'notes' => $request->notes,
+              // If we have multi-ref, we might need a better way to track IDs in Payment
+              // but for now keeping it simple.
+          ]);
+      });
 
       return redirect()->back()->with('success', 'Payment processed successfully.');
   }

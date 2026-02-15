@@ -20,6 +20,11 @@ class Drug extends Model
         'is_active',
     ];
 
+    public function getStockQuantityAttribute()
+    {
+        return $this->batches()->sum('quantity');
+    }
+
     public function category()
     {
         return $this->belongsTo(DrugCategory::class, 'category_id');

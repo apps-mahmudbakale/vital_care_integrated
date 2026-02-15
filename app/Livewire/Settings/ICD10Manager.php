@@ -6,53 +6,30 @@ use App\Models\ICD10;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-class icd10manager extends Component
+class Icd10Manager extends Component
 {
     use WithPagination;
 
     protected $paginationTheme = 'bootstrap';
 
-    public $name;
-    public $number;
-    public $group;
     public $search = '';
     public $editingId = null;
     public $deletingId = null;
 
+    // Form fields
+    public $name;
+    public $number;
+    public $group;
+
     protected $rules = [
-        'name' => 'required|min:2|max:255',
-        'number' => 'required|min:1|max:50',
-        'group' => 'nullable|max:255',
+        'name' => 'required|string|max:255',
+        'number' => 'required|string|max:100',
+        'group' => 'nullable|string|max:255',
     ];
 
-    public function updatedSearch()
+    public function updatingSearch()
     {
         $this->resetPage();
-    }
-
-    public function save()
-    {
-        $this->validate();
-
-        if ($this->editingId) {
-            $icd = ICD10::find($this->editingId);
-            $icd->update([
-                'name' => $this->name,
-                'number' => $this->number,
-                'group' => $this->group,
-            ]);
-            $this->dispatch('notify', ['type' => 'success', 'message' => 'ICD10 updated successfully.']);
-        } else {
-            ICD10::create([
-                'name' => $this->name,
-                'number' => $this->number,
-                'group' => $this->group,
-            ]);
-            $this->dispatch('notify', ['type' => 'success', 'message' => 'ICD10 created successfully.']);
-        }
-
-        $this->dispatch('hide-icd10-modal');
-        $this->resetForm();
     }
 
     public function create()
@@ -71,6 +48,30 @@ class icd10manager extends Component
         $this->dispatch('show-icd10-modal');
     }
 
+    public function save()
+    {
+        $this->validate();
+
+        if ($this->editingId) {
+            $icd = ICD10::find($this->editingId);
+            $icd->update([
+                'name' => $this->name,
+                'number' => $this->number,
+                'group' => $this->group,
+            ]);
+        } else {
+            ICD10::create([
+                'name' => $this->name,
+                'number' => $this->number,
+                'group' => $this->group,
+            ]);
+        }
+
+        $this->dispatch('hide-icd10-modal');
+        $this->resetForm();
+        $this->dispatch('notify', ['type' => 'success', 'message' => 'ICD10 code saved successfully.']);
+    }
+
     public function confirmDelete($id)
     {
         $this->deletingId = $id;
@@ -81,7 +82,7 @@ class icd10manager extends Component
         if ($this->deletingId) {
             ICD10::destroy($this->deletingId);
             $this->deletingId = null;
-            $this->dispatch('notify', ['type' => 'success', 'message' => 'ICD10 deleted successfully.']);
+            $this->dispatch('notify', ['type' => 'success', 'message' => 'ICD10 code deleted successfully.']);
         }
     }
 
@@ -90,7 +91,7 @@ class icd10manager extends Component
         $this->resetForm();
     }
 
-    protected function resetForm()
+    private function resetForm()
     {
         $this->name = '';
         $this->number = '';
@@ -101,13 +102,14 @@ class icd10manager extends Component
 
     public function render()
     {
-        $icd10s = ICD10::where('name', 'like', "%{$this->search}%")
-            ->orWhere('number', 'like', "%{$this->search}%")
+        $icd10s = ICD10::where('name', 'like', '%' . $this->search . '%')
+            ->orWhere('number', 'like', '%' . $this->search . '%')
+            ->orWhere('group', 'like', '%' . $this->search . '%')
             ->latest()
-            ->paginate(5);
+            ->paginate(10);
 
         return view('livewire.settings.icd10-manager', [
-            'icd10s' => $icd10s,
+            'icd10s' => $icd10s
         ]);
     }
 }

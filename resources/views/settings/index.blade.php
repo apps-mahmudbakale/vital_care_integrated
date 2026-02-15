@@ -172,7 +172,7 @@
 
         <div class="row g-6 mt-4">
             <div class="col-md-12">
-                
+                <livewire:settings.icd10-manager />
             </div>
         </div>
         <h2>Tariffs</h2>
@@ -254,10 +254,10 @@
 
     <h2 class="mt-4">HMO & Insurance</h2>
     <div class="row g-6 mb-6">
-        <div class="col-md-7">
+        <div class="col-md-12">
             <livewire:settings.hmo.hmo-group-plan-manager />
         </div>
-        <div class="col-md-5">
+        <div class="col-md-12">
             <livewire:settings.hmo.hmo-pricing-manager />
         </div>
     </div>

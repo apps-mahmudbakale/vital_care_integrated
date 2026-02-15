@@ -90,6 +90,12 @@
                 <div>Radiology Requests</div>
             </a>
         </li>
+        <li class="menu-item {{ request()->is('app/drug-requests*') ? 'active' : '' }}">
+            <a href="{{ route('app.drug-requests.index') }}" class="menu-link">
+                <i class="icon-base ti tabler-pill icon-22px me-3"></i>
+                <div>Pharmacy Requests</div>
+            </a>
+        </li>
 
         @unlessrole('patient')
         <li class="menu-item {{ request()->is('app/billing*') ? 'active' : '' }}">
