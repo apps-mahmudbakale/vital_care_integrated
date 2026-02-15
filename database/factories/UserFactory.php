@@ -4,6 +4,8 @@ namespace Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
+use Faker\Factory as Faker;
+use Illuminate\Support\Carbon;
 
 /**
  * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
@@ -17,13 +19,15 @@ class UserFactory extends Factory
      */
     public function definition(): array
     {
-        $gender = \fake()->randomElement(['male', 'female']);
+        $faker = Faker::create('en_NG');
+        $gender = $faker->randomElement(['male', 'female']);
+
         return [
-            'firstname' => \fake('en_NG')->unique()->firstName($gender),
-            // 'middlename' => \fake('en_NG')->unique()->name(),
-            'lastname' => \fake('en_NG')->unique()->lastName($gender),
-            'email' => \fake('en_NG')->unique()->safeEmail(),
-            'email_verified_at' => now(),
+            'firstname' => $faker->unique()->firstName($gender),
+            // 'middlename' => $faker->unique()->name(),
+            'lastname' => $faker->unique()->lastName($gender),
+            'email' => $faker->unique()->safeEmail(),
+            'email_verified_at' => Carbon::now(),
             'password' => '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', // password
             'remember_token' => Str::random(10),
         ];
