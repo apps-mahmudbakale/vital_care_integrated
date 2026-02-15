@@ -29,7 +29,8 @@ class AppServiceProvider extends ServiceProvider
 
         // 2. Fallback for Cache and Session if tables are missing
         try {
-            $schema = \Illuminate\Support\Facades\Schema::connection(config('database.default'));
+            $connection = config('database.default');
+            $schema = \Illuminate\Support\Facades\Schema::connection($connection);
             
             // Fallback for Cache
             if (config('cache.default') === 'database' && !$schema->hasTable(config('cache.stores.database.table', 'cache'))) {
@@ -39,6 +40,11 @@ class AppServiceProvider extends ServiceProvider
             // Fallback for Session
             if (config('session.driver') === 'database' && !$schema->hasTable(config('session.table', 'sessions'))) {
                 config(['session.driver' => 'file']);
+            }
+
+            // 3. Auto-Migrate if 'users' table is missing (specifically for SQLite cloud environments)
+            if ($connection === 'sqlite' && !app()->runningInConsole() && !$schema->hasTable('users')) {
+                \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
             }
         } catch (\Throwable $e) {
             // Silently fail if database connection itself fails, 
