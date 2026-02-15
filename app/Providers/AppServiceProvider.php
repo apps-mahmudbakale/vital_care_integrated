@@ -19,6 +19,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        if (config('database.default') === 'sqlite') {
+            $database = config('database.connections.sqlite.database');
+            if ($database && !file_exists($database) && $database !== ':memory:') {
+                touch($database);
+            }
+        }
     }
 }
