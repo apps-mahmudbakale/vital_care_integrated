@@ -6,7 +6,7 @@ use App\Models\ICD10;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-class ICD10Manager extends Component
+class Icd10Manager extends Component
 {
     use WithPagination;
 
