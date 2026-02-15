@@ -17,7 +17,7 @@ class UserFactory extends Factory
      */
     public function definition(): array
     {
-        $gender = $this->faker->randomElement(['male', 'female']);
+        $gender = \fake()->randomElement(['male', 'female']);
         return [
             'firstname' => \fake('en_NG')->unique()->firstName($gender),
             // 'middlename' => \fake('en_NG')->unique()->name(),
