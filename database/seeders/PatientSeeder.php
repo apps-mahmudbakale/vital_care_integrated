@@ -21,9 +21,11 @@ class PatientSeeder extends Seeder
       $userData = User::factory()->create();
 
       $userData->assignRole('patient');
-
-      $hospital_no = UniqueIdGenerator::generate(['table' => 'patients', 'length' => 4]);
       $faker = Factory::create('en_NG');
+
+      $hospital_no = config('database.default') === 'sqlite' 
+          ? $faker->unique()->numerify('####') 
+          : UniqueIdGenerator::generate(['table' => 'patients', 'length' => 4]);
       $gender = $faker->randomElement(['Male', 'Female']);
       $status = $faker->randomElement(['single', 'married', 'divorced']);
       $tribes = ['Hausa', 'Yoruba', 'Igbo', 'Fulani', 'Ijaw', 'Kanuri', 'Ibibio', 'Tiv']; // Add more tribes as needed
