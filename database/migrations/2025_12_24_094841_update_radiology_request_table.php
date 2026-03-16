@@ -12,7 +12,9 @@ return new class extends Migration
   public function up(): void
   {
     Schema::table('radiology_requests', function (Blueprint $table) {
-      $table->string('request_ref')->nullable()->after('request_note');
+      if (!Schema::hasColumn('radiology_requests', 'request_ref')) {
+        $table->string('request_ref')->nullable()->after('request_note');
+      }
     });
   }
 

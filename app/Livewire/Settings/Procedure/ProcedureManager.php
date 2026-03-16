@@ -28,7 +28,6 @@ class ProcedureManager extends Component
         'name' => 'required|min:2|max:255',
         'price' => 'required|numeric|min:0',
         'description' => 'nullable|string',
-        'template' => 'nullable|string',
     ];
 
     public function updatedSearch()
@@ -47,7 +46,6 @@ class ProcedureManager extends Component
                 'name' => $this->name,
                 'price' => $this->price,
                 'description' => $this->description,
-                'template' => $this->template,
             ]);
             $this->dispatch('notify', ['type' => 'success', 'message' => 'Procedure updated successfully.']);
         } else {
@@ -56,7 +54,6 @@ class ProcedureManager extends Component
                 'name' => $this->name,
                 'price' => $this->price,
                 'description' => $this->description,
-                'template' => $this->template,
             ]);
             $this->dispatch('notify', ['type' => 'success', 'message' => 'Procedure created successfully.']);
         }
@@ -79,7 +76,6 @@ class ProcedureManager extends Component
         $this->name = $procedure->name;
         $this->price = $procedure->price;
         $this->description = $procedure->description;
-        $this->template = $procedure->template;
         $this->dispatch('show-procedure-modal');
     }
 
@@ -108,7 +104,6 @@ class ProcedureManager extends Component
         $this->name = '';
         $this->price = 0.00;
         $this->description = '';
-        $this->template = '';
         $this->editingId = null;
         $this->resetErrorBag();
     }

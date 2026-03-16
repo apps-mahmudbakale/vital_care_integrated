@@ -29,7 +29,6 @@
                         <tr>
                             <th>Procedure Name</th>
                             <th>Category</th>
-                            <th>Template Preview</th>
                             <th>Price</th>
                             <th class="text-end">Actions</th>
                         </tr>
@@ -39,11 +38,6 @@
                             <tr>
                                 <td class="fw-medium text-heading">{{ $procedure->name }}</td>
                                 <td><span class="badge bg-label-info">{{ $procedure->category->name }}</span></td>
-                                <td>
-                                    <small class="text-muted">
-                                        {{ \Illuminate\Support\Str::limit(strip_tags($procedure->template), 30) }}
-                                    </small>
-                                </td>
                                 <td>{{ number_format($procedure->price, 2) }}</td>
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end gap-1">
@@ -58,7 +52,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-4">No procedures found.</td>
+                                <td colspan="4" class="text-center text-muted py-4">No procedures found.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -114,12 +108,6 @@
                             </div>
                         </div>
 
-                        <div class="mb-3">
-                            <label class="form-label">Report Template (Quill Editor)</label>
-                            <div wire:ignore>
-                                <div id="procedure-quill-editor" style="height: 300px;"></div>
-                            </div>
-                            @error('template') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -157,40 +145,17 @@
         document.addEventListener('livewire:init', () => {
             const procedureModal = new bootstrap.Modal(document.getElementById('procedureModal'));
             
-            const quill = new Quill('#procedure-quill-editor', {
-                modules: {
-                    toolbar: [
-                        [{ 'header': [1, 2, 3, false] }],
-                        ['bold', 'italic', 'underline', 'strike'],
-                        [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-                        [{ 'color': [] }, { 'background': [] }],
-                        ['clean']
-                    ]
-                },
-                placeholder: 'Compose procedure report template...',
-                theme: 'snow'
-            });
-
-            quill.on('text-change', function() {
-                @this.set('template', quill.root.innerHTML);
-            });
-
             Livewire.on('show-procedure-modal', (event) => {
-                const template = @this.get('template') || '';
-                quill.root.innerHTML = template;
                 procedureModal.show();
             });
-
+ 
             Livewire.on('hide-procedure-modal', () => procedureModal.hide());
         });
     </script>
 </div>
 
 @push('css')
-<link rel="stylesheet" href="{{ asset('assets/vendor/libs/quill/typography.css') }}" />
-<link rel="stylesheet" href="{{ asset('assets/vendor/libs/quill/editor.css') }}" />
 @endpush
-
+ 
 @push('scripts')
-<script src="{{ asset('assets/vendor/libs/quill/quill.js') }}"></script>
 @endpush

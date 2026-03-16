@@ -61,7 +61,7 @@
         <div class="total">
             <div class="details-row" style="font-size: 14px;">
                 <span>TOTAL PAID:</span>
-                <span>₦ {{ number_format($payment->paying_amount ?? $amount, 2) }}</span>
+                <span>₦ {{ number_format($amount, 2) }}</span>
             </div>
             <div class="details-row">
                 <span>Payment Method:</span>

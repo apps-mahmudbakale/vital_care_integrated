@@ -11,6 +11,19 @@ Route::get('/', function () {
     return redirect()->route('app.dashboard');
 });
 
+// Orthanc Webhook Routes (outside auth middleware)
+Route::prefix('api/orthanc')->group(function () {
+    Route::post('study-uploaded', [\App\Http\Controllers\OrthancWebhookController::class, 'studyUploaded'])->name('api.orthanc.study-uploaded');
+    Route::any('debug', [\App\Http\Controllers\OrthancWebhookController::class, 'debug'])->name('api.orthanc.debug');
+    Route::get('test', [\App\Http\Controllers\OrthancWebhookController::class, 'test'])->name('api.orthanc.test');
+});
+
+// DICOM Upload Routes (outside auth middleware for API)
+Route::prefix('api/dicom')->group(function () {
+    Route::post('upload', [\App\Http\Controllers\DicomUploadController::class, 'upload'])->name('api.dicom.upload');
+    Route::get('status', [\App\Http\Controllers\DicomUploadController::class, 'status'])->name('api.dicom.status');
+});
+
 Route::get('editor', function () {
     return view('editor');
 })->name('editor');
@@ -22,6 +35,11 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], func
     Route::resource('users', UserController::class);
     Route::resource('roles', RoleController::class);
     Route::resource('patients', \App\Http\Controllers\PatientController::class);
+    Route::get('admissions/create/{patient}', [\App\Http\Controllers\AdmissionController::class, 'create'])->name('admissions.create');
+    Route::resource('admissions', \App\Http\Controllers\AdmissionController::class)->except(['create']);
+    Route::get('procedure-orders/create/{patient}', [\App\Http\Controllers\ProcedureOrderController::class, 'create'])->name('procedure-orders.create');
+    Route::resource('procedure-orders', \App\Http\Controllers\ProcedureOrderController::class)->except(['create']);
+    Route::resource('antenatal-enrollments', \App\Http\Controllers\AntenatalEnrollmentController::class);
     Route::resource('appointments', \App\Http\Controllers\AppointmentController::class);
     Route::get('vitals/create/{patient}', [\App\Http\Controllers\VitalsController::class, 'create'])->name('vitals.create');
     Route::get('checkins/complaint/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'complaint'])->name('checkins.complaint');
@@ -54,12 +72,42 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], func
     Route::get('billing/payment/{ref}', [\App\Http\Controllers\BillingController::class, 'paymentForm'])->name('billing.payment_form');
     Route::post('billing/payment', [\App\Http\Controllers\BillingController::class, 'processPayment'])->name('billing.process_payment');
     Route::get('billing/receipt/{ref}', [\App\Http\Controllers\BillingController::class, 'receipt'])->name('billing.receipt');
+    Route::get('billing/invoice/{ref}', [\App\Http\Controllers\BillingController::class, 'invoice'])->name('billing.invoice');
 
     Route::get('drug-requests/create/{patient}', [\App\Http\Controllers\DrugRequestController::class, 'create'])->name('drug-requests.create');
     Route::resource('drug-requests', \App\Http\Controllers\DrugRequestController::class)->except(['create']);
     Route::get('drug-requests/{drugRequest}/print', [\App\Http\Controllers\DrugRequestController::class, 'print'])->name('drug-requests.print');
     Route::get('drug-requests/{drugRequest}/fill', [\App\Http\Controllers\DrugRequestController::class, 'fill'])->name('drug-requests.fill');
     Route::post('drug-requests/{drugRequest}/dispense', [\App\Http\Controllers\DrugRequestController::class, 'dispense'])->name('drug-requests.dispense');
+
+    Route::get('consumable-requests/create/{patient}', [\App\Http\Controllers\ConsumableRequestController::class, 'create'])->name('consumable-requests.create');
+
+    // Reports Routes
+    Route::prefix('reports')->name('reports.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\ReportController::class, 'index'])->name('index');
+        Route::get('/general', [\App\Http\Controllers\ReportController::class, 'general'])->name('general');
+        Route::get('/radiology', [\App\Http\Controllers\ReportController::class, 'radiology'])->name('radiology');
+        Route::get('/laboratory', [\App\Http\Controllers\ReportController::class, 'laboratory'])->name('laboratory');
+        Route::get('/pharmacy', [\App\Http\Controllers\ReportController::class, 'pharmacy'])->name('pharmacy');
+        Route::get('/billing', [\App\Http\Controllers\ReportController::class, 'billing'])->name('billing');
+        Route::get('/radiologists', [\App\Http\Controllers\ReportController::class, 'radiologists'])->name('radiologists');
+    });
+
+    // Radiologists Routes
+    Route::resource('radiologists', \App\Http\Controllers\RadiologistController::class);
+    Route::post('radiologists/{radiologist}/pay-earnings', [\App\Http\Controllers\RadiologistController::class, 'payEarnings'])->name('radiologists.pay-earnings');
+
+    Route::resource('consumable-requests', \App\Http\Controllers\ConsumableRequestController::class)->except(['create']);
+    Route::get('consumable-requests/{consumableRequest}/print', [\App\Http\Controllers\ConsumableRequestController::class, 'print'])->name('consumable-requests.print');
+    Route::get('consumable-requests/{consumableRequest}/fill', [\App\Http\Controllers\ConsumableRequestController::class, 'fill'])->name('consumable-requests.fill');
+    Route::post('consumable-requests/{consumableRequest}/dispense', [\App\Http\Controllers\ConsumableRequestController::class, 'dispense'])->name('consumable-requests.dispense');
+
+    // Lab AI
+    Route::post('lab-ai/analyze', [\App\Http\Controllers\LabAiController::class, 'analyze'])->name('lab-ai.analyze');
+    Route::post('lab-ai/{labRequest}/generate', [\App\Http\Controllers\LabAiController::class, 'generate'])->name('lab-ai.generate');
+    Route::post('lab-ai/{report}/update', [\App\Http\Controllers\LabAiController::class, 'update'])->name('lab-ai.update');
+    Route::post('lab-ai/{report}/approve', [\App\Http\Controllers\LabAiController::class, 'approve'])->name('lab-ai.approve');
+    Route::post('lab-ai/{report}/reject', [\App\Http\Controllers\LabAiController::class, 'reject'])->name('lab-ai.reject');
 
     // Settings
     Route::group(['prefix' => 'settings', 'as' => 'settings.', 'middleware' => ['permission:read-settings']], function () {
@@ -71,6 +119,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], func
         Route::get('/lab', [SettingsController::class, 'lab'])->name('lab');
         Route::get('/radiology', [SettingsController::class, 'radiology'])->name('radiology');
         Route::get('/antenatal', [SettingsController::class, 'antenatal'])->name('antenatal');
+        Route::get('/consumables', [SettingsController::class, 'consumables'])->name('consumables');
         Route::get('/procedure', [SettingsController::class, 'procedure'])->name('procedure');
     });
 });

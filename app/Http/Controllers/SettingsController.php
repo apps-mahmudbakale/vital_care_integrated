@@ -74,6 +74,11 @@ class SettingsController extends Controller
         return view('settings.antenatal.index');
     }
 
+    public function consumables()
+    {
+        return view('settings.consumables');
+    }
+
     public function procedure()
     {
         return view('settings.procedure.index');

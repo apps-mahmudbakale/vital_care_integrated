@@ -45,9 +45,27 @@
                             @endforeach
                         </td>
                         <td>
-                            <div class="d-flex align-items-center">
-                                <a href="{{ route('app.users.edit', $user->id) }}" class="text-body"><i class="ti tabler-edit ti-sm me-2"></i></a>
-                                <button type="button" wire:click="confirmDelete({{ $user->id }})" class="text-body border-0 bg-transparent p-0"><i class="ti tabler-trash ti-sm mx-2"></i></button>
+                            <div class="d-flex align-items-center gap-2">
+                                <a href="{{ route('app.users.edit', $user->id) }}" class="text-body" title="Edit User"><i class="ti tabler-edit ti-sm"></i></a>
+                                
+                                @php
+                                    $isRadiologist = $user->roles->contains('name', 'Radiologist');
+                                    $radiologistProfile = null;
+                                    if ($isRadiologist) {
+                                        $radiologistProfile = \App\Models\RadiologistProfile::where('user_id', $user->id)->first();
+                                    }
+                                @endphp
+                               
+                                @if($radiologistProfile)
+                                    <a href="{{ route('app.radiologists.show', $radiologistProfile->id) }}" 
+                                        class="text-body" 
+                                        title="View Radiologist Profile"
+                                        >
+                                        <i class="ti tabler-stethoscope ti-sm"></i>
+                                    </a>
+                                @endif
+                                
+                                <button type="button" wire:click="confirmDelete({{ $user->id }})" class="text-body border-0 bg-transparent p-0" title="Delete User"><i class="ti tabler-trash ti-sm"></i></button>
                             </div>
                         </td>
                     </tr>

@@ -14,6 +14,7 @@ class RadiologyResult extends Model
         'radiology_request_id',
         'radiology_test_id',
         'user_id',
+        'radiologist_profile_id',
         'findings',
         'is_approved',
         'approved_by',
@@ -49,5 +50,15 @@ class RadiologyResult extends Model
     public function approvedBy()
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function radiologist()
+    {
+        return $this->belongsTo(RadiologistProfile::class, 'radiologist_profile_id');
+    }
+
+    public function earning()
+    {
+        return $this->hasOne(RadiologistEarning::class);
     }
 }

@@ -12,7 +12,15 @@ class ProcedureOrder extends Model
         'procedure_id',
         'icd_10_id',
         'notes',
+        'status',
+        'start_time',
+        'end_time',
         'user_id',
+    ];
+
+    protected $casts = [
+        'start_time' => 'datetime',
+        'end_time' => 'datetime',
     ];
 
     public function checkIn()
@@ -38,5 +46,30 @@ class ProcedureOrder extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function procedureNotes()
+    {
+        return $this->hasMany(ProcedureNote::class);
+    }
+
+    public function checklistItems()
+    {
+        return $this->hasMany(ProcedureChecklistItem::class);
+    }
+
+    public function consents()
+    {
+        return $this->hasMany(ProcedureConsent::class);
+    }
+
+    public function nursingTasks()
+    {
+        return $this->hasMany(NursingTask::class);
+    }
+
+    public function consumableRequests()
+    {
+        return $this->hasMany(ConsumableRequest::class);
     }
 }

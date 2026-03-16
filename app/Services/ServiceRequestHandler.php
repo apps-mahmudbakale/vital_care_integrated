@@ -66,6 +66,24 @@ class ServiceRequestHandler
         return $service->getPriceForPatient($patient) * $qty;
     }
 
+    // Check Antenatal Coverage
+    if ($patient) {
+        $antenatalService = new AntenatalService();
+        // Determine category from type
+        $category = null;
+        if ($serviceType === \App\Models\LabTest::class) $category = 'laboratory';
+        elseif ($serviceType === \App\Models\RadiologyTest::class) $category = 'radiology';
+        elseif ($serviceType === \App\Models\Procedure::class) $category = 'procedures';
+        elseif ($serviceType === \App\Models\Drug::class) $category = 'pharmacy';
+
+        if ($category) {
+            $coverage = $antenatalService->checkCoverage($patient->id, $category, $service->id);
+            if ($coverage && ($coverage['covered'] ?? false)) {
+                return 0; // Covered by package
+            }
+        }
+    }
+
     if ($serviceType === \App\Models\Procedure::class) {
       return (($service->procedure_cost ?? 0)
         + ($service->theatre_cost ?? 0)

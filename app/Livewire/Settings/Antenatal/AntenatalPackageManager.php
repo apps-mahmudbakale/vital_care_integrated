@@ -20,6 +20,7 @@ class AntenatalPackageManager extends Component
     public $search = '';
     public $editingId = null;
     public $deletingId = null;
+    public $managingPackageId = null;
 
     protected $rules = [
         'name' => 'required|min:2|max:255',
@@ -89,6 +90,12 @@ class AntenatalPackageManager extends Component
             $this->deletingId = null;
             $this->dispatch('notify', ['type' => 'success', 'message' => 'Antenatal Package deleted successfully.']);
         }
+    }
+
+    public function manageItems($id)
+    {
+        $this->managingPackageId = $id;
+        $this->dispatch('show-items-modal');
     }
 
     public function cancelEdit()

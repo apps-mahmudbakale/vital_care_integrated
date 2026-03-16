@@ -45,6 +45,9 @@
                                 </td>
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end gap-1">
+                                        <button wire:click="manageItems({{ $package->id }})" class="btn btn-sm btn-icon btn-label-info" title="Manage Services">
+                                            <i class="ti tabler-list-details"></i>
+                                        </button>
                                         <button wire:click="edit({{ $package->id }})" class="btn btn-sm btn-icon btn-label-primary">
                                             <i class="ti tabler-edit"></i>
                                         </button>
@@ -64,6 +67,23 @@
             </div>
             <div class="mt-4">
                 {{ $packages->links() }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Manage Items Modal -->
+    <div wire:ignore.self class="modal fade" id="packageItemsModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Manage Package Services</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    @if($managingPackageId)
+                        @livewire('settings.antenatal.antenatal-package-item-manager', ['package' => \App\Models\AntenatalPackage::find($managingPackageId)], key($managingPackageId))
+                    @endif
+                </div>
             </div>
         </div>
     </div>
@@ -141,8 +161,13 @@
     <script>
         document.addEventListener('livewire:init', () => {
             const antenatalPackageModal = new bootstrap.Modal(document.getElementById('antenatalPackageModal'));
+            const packageItemsModal = new bootstrap.Modal(document.getElementById('packageItemsModal'));
+
             Livewire.on('show-package-modal', () => antenatalPackageModal.show());
             Livewire.on('hide-package-modal', () => antenatalPackageModal.hide());
+
+            Livewire.on('show-items-modal', () => packageItemsModal.show());
+            Livewire.on('hide-items-modal', () => packageItemsModal.hide());
         });
     </script>
 </div>

@@ -56,4 +56,9 @@ class LabRequest extends Model
     {
         return $this->hasOne(LabResult::class);
     }
+
+    public function aiReport()
+    {
+        return $this->hasOne(LabAiReport::class);
+    }
 }

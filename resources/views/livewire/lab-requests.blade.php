@@ -254,6 +254,7 @@
                                         <i class="icon-base ti tabler-printer icon-xs me-2"></i> Print Result
                                     </a>
                                     @endif
+
                                     <a class="dropdown-item" href="javascript:void(0)" 
                                         data-bs-toggle="modal" 
                                         data-bs-target="#global-modal" 

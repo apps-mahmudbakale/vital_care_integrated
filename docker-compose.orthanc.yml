@@ -1,0 +1,45 @@
+services:
+  orthanc:
+    image: jodogne/orthanc-plugins:latest
+    platform: linux/amd64
+    container_name: emr-orthanc
+    ports:
+      - "8042:8042"  # HTTP/REST API
+      - "4242:4242"  # DICOM protocol
+    volumes:
+      - ./orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
+      - ./orthanc/orthanc-callback.lua:/etc/orthanc/orthanc-callback.lua:ro
+      - orthanc-db:/var/lib/orthanc/db
+    environment:
+      - ORTHANC_JSON=/etc/orthanc/orthanc.json
+      - VERBOSE_ENABLED=true
+      - VERBOSE_STARTUP=true
+    restart: unless-stopped
+    networks:
+      - emr-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "emr.test:host-gateway"
+
+  ohif-viewer:
+    image: ohif/app:latest
+    container_name: emr-ohif-viewer
+    ports:
+      - "3000:80"
+    environment:
+      - APP_CONFIG=/usr/share/nginx/html/app-config.js
+    volumes:
+      - ./ohif/app-config.js:/usr/share/nginx/html/app-config.js:ro
+    depends_on:
+      - orthanc
+    restart: unless-stopped
+    networks:
+      - emr-network
+
+volumes:
+  orthanc-db:
+    driver: local
+
+networks:
+  emr-network:
+    driver: bridge

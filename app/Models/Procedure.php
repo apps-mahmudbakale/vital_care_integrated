@@ -15,7 +15,6 @@ class Procedure extends Model
         'name',
         'price',
         'description',
-        'template',
     ];
 
     public function category()

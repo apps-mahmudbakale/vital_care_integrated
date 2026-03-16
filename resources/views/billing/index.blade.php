@@ -7,6 +7,7 @@
         const checkboxes = $('.billing-checkbox');
         const bulkActions = $('#bulk-actions');
         const selectedCount = $('#selected-count');
+        const selectedTotal = $('#selected-total'); // New element
         const payBtn = $('#pay-selected-btn');
 
         function updateBulkActions() {
@@ -16,15 +17,21 @@
                 selectedCount.text(checkedCount);
                 
                 const selectedIds = [];
+                let totalAmount = 0;
                 let commonRef = null;
                 let multiRef = false;
 
                 $('.billing-checkbox:checked').each(function() {
                     selectedIds.push($(this).val());
+                    totalAmount += parseFloat($(this).data('amount') || 0); // Sum amount
+                    
                     const ref = $(this).data('ref');
                     if (commonRef === null) commonRef = ref;
                     else if (commonRef !== ref) multiRef = true;
                 });
+
+                // Update total display
+                selectedTotal.text(totalAmount.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
                 // Set URL - if multiple refs, use a dummy ref or the first one, 
                 // but pass all items. The controller should handle it.
@@ -57,7 +64,7 @@
             <h5 class="mb-0">Billing & Transactions</h5>
             <div id="bulk-actions" style="display: none;">
                 <button type="button" class="btn btn-primary" id="pay-selected-btn" data-bs-toggle="modal" data-bs-target="#global-modal">
-                    <i class="ti tabler-credit-card me-1"></i> Pay Selected (<span id="selected-count">0</span>)
+                    <i class="ti tabler-credit-card me-1"></i> Pay Selected (<span id="selected-count">0</span>) - ₦<span id="selected-total">0.00</span>
                 </button>
             </div>
         </div>
@@ -82,7 +89,7 @@
                     <tr>
                         <td>
                             @if($billing->status == 0)
-                            <input class="form-check-input billing-checkbox" type="checkbox" value="{{ $billing->id }}" data-ref="{{ $billing->bill_ref }}">
+                            <input class="form-check-input billing-checkbox" type="checkbox" value="{{ $billing->id }}" data-ref="{{ $billing->bill_ref }}" data-amount="{{ $billing->amount }}">
                             @endif
                         </td>
                         <td>{{ $billing->created_at->format('d M Y') }}</td>

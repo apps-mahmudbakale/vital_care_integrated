@@ -200,7 +200,16 @@
         $(document).on('click', '[data-bs-target="#global-modal"]', function() {
             let url = $(this).data('url');
             let modal = $('#global-modal');
+            let modalDialog = $('#global-modal-dialog');
+            
             if (!url) return;
+
+            // Check if this is a findings URL and set XL size
+            if (url.includes('findings')) {
+                modalDialog.removeClass('modal-lg').addClass('modal-xl');
+            } else {
+                modalDialog.removeClass('modal-xl').addClass('modal-lg');
+            }
 
             modal.find('.modal-content').html('<div class="p-5 text-center"><div class="spinner-border text-primary" role="status"></div></div>');
 

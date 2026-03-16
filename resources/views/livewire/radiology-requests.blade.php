@@ -113,11 +113,15 @@
                                 <div class="dropdown-menu dropdown-menu-end">
                                     @if(!$request->study_instance_uid && $request->status !== 'Completed')
                                     <a class="dropdown-item" href="javascript:void(0)"
+                                        onclick="openUploadModal({{ $request->id }}, '{{ $request->patient->hospital_no }}', '{{ $request->test->name }}')">
+                                        <i class="icon-base ti tabler-upload icon-xs me-2"></i> Upload Images
+                                    </a>
+                                    <!-- <a class="dropdown-item" href="javascript:void(0)"
                                         data-bs-toggle="modal"
                                         data-bs-target="#global-modal"
                                         data-url="{{ route('app.radiology-requests.add-study-uid', $request->id) }}">
                                         <i class="icon-base ti tabler-id icon-xs me-2"></i> Add Study Instance UID
-                                    </a>
+                                    </a> -->
                                     @endif
 
                                     @if($request->study_instance_uid && $request->status !== 'Completed')
@@ -216,8 +220,143 @@
         </div>
     </div>
 
+    <!-- DICOM Upload Modal -->
+    <div class="modal fade" id="uploadModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Upload DICOM Images</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="uploadForm" enctype="multipart/form-data">
+                    <div class="modal-body">
+                        <input type="hidden" id="upload_radiology_request_id" name="radiology_request_id">
+                        
+                        <div class="alert alert-info mb-3">
+                            <div class="d-flex align-items-center">
+                                <i class="icon-base ti tabler-info-circle me-2"></i>
+                                <div>
+                                    <strong>Patient:</strong> <span id="upload_patient_info"></span><br>
+                                    <strong>Test:</strong> <span id="upload_test_info"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Select DICOM File(s)</label>
+                            <input type="file" class="form-control" id="dicom_file" name="dicom_file" 
+                                   accept=".dcm,.zip" required>
+                            <div class="form-text">
+                                Supported formats: .dcm (single file) or .zip (multiple files). Max size: 500MB
+                            </div>
+                        </div>
+
+                        <div id="upload_progress" class="mb-3" style="display: none;">
+                            <div class="progress">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                     role="progressbar" style="width: 0%"></div>
+                            </div>
+                            <small class="text-muted mt-1 d-block">Uploading to Orthanc server...</small>
+                        </div>
+
+                        <div id="upload_status" class="alert" style="display: none;"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary" id="uploadBtn">
+                            <i class="icon-base ti tabler-upload me-1"></i> Upload
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     @push('scripts')
     <script>
+        // Open upload modal
+        function openUploadModal(requestId, patientInfo, testInfo) {
+            $('#upload_radiology_request_id').val(requestId);
+            $('#upload_patient_info').text(patientInfo);
+            $('#upload_test_info').text(testInfo);
+            $('#upload_status').hide();
+            $('#upload_progress').hide();
+            $('#uploadForm')[0].reset();
+            $('#upload_radiology_request_id').val(requestId); // Reset after form reset
+            $('#uploadModal').modal('show');
+        }
+
+        // Handle upload form submission
+        $(document).on('submit', '#uploadForm', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const uploadBtn = $('#uploadBtn');
+            const progressBar = $('#upload_progress');
+            const statusDiv = $('#upload_status');
+            
+            uploadBtn.prop('disabled', true);
+            progressBar.show();
+            statusDiv.hide();
+            
+            $.ajax({
+                url: '{{ route("api.dicom.upload") }}',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                xhr: function() {
+                    const xhr = new window.XMLHttpRequest();
+                    xhr.upload.addEventListener('progress', function(e) {
+                        if (e.lengthComputable) {
+                            const percentComplete = (e.loaded / e.total) * 100;
+                            progressBar.find('.progress-bar').css('width', percentComplete + '%');
+                        }
+                    }, false);
+                    return xhr;
+                },
+                success: function(response) {
+                    if (response.success) {
+                        statusDiv.removeClass('alert-danger').addClass('alert-success')
+                            .html('<i class="ti tabler-check me-2"></i>' + response.message)
+                            .show();
+                        
+                        setTimeout(function() {
+                            $('#uploadModal').modal('hide');
+                            Swal.fire({
+                                title: 'Success!',
+                                text: 'DICOM images uploaded successfully. Study Instance UID has been linked.',
+                                icon: 'success',
+                                timer: 2000,
+                                showConfirmButton: false
+                            }).then(function() {
+                                // Reload the page after the notification
+                                location.reload();
+                            });
+                        }, 1500);
+                    } else {
+                        statusDiv.removeClass('alert-success').addClass('alert-danger')
+                            .html('<i class="ti tabler-alert-circle me-2"></i>' + response.message)
+                            .show();
+                    }
+                },
+                error: function(xhr) {
+                    let errorMsg = 'Upload failed. Please try again.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        errorMsg = xhr.responseJSON.message;
+                    }
+                    statusDiv.removeClass('alert-success').addClass('alert-danger')
+                        .html('<i class="ti tabler-alert-circle me-2"></i>' + errorMsg)
+                        .show();
+                },
+                complete: function() {
+                    uploadBtn.prop('disabled', false);
+                    progressBar.hide();
+                    progressBar.find('.progress-bar').css('width', '0%');
+                }
+            });
+        });
+
         (function() {
             function initializeComponent() {
                 if (typeof jQuery === 'undefined' || typeof Livewire === 'undefined') {

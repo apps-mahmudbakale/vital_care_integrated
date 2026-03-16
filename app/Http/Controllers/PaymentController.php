@@ -103,7 +103,7 @@ class PaymentController extends Controller
 
         // Handle follow-up consultation
         if (strtolower($service->service) === strtolower('consultations:Follow-Up')) {
-          $accessCode = 'OPC-' . substr(rand(100000, 999999) . time(), 0, 6);
+          $accessCode = 'VITC-' . substr(rand(100000, 999999) . time(), 0, 6);
           $access = FollowUp::create([
             'patient_id' => $service->user_id,
             'access_code' => $accessCode,

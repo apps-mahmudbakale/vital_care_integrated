@@ -226,6 +226,15 @@
         <div class="col-md-6 col-xl-6 mb-4">
             <div class="card h-100">
                 <div class="card-body">
+                    <h4 class="mb-2 pb-1">Consumables</h4>
+                    <p class="small">Manage Consumables Items, Pricing, Stock</p>
+                    <a href="{{ route('app.settings.consumables') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-6 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
                     <h4 class="mb-2 pb-1">Procedures</h4>
                     <p class="small">Manage Procedures, Pricing, Template</p>
                     <a href="{{ route('app.settings.procedure') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
@@ -256,9 +265,6 @@
     <div class="row g-6 mb-6">
         <div class="col-md-12">
             <livewire:settings.hmo.hmo-group-plan-manager />
-        </div>
-        <div class="col-md-12">
-            <livewire:settings.hmo.hmo-pricing-manager />
         </div>
     </div>
 @endsection

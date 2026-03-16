@@ -44,10 +44,10 @@
                     <div class="d-flex align-items-center">
                         <code class="bg-light px-2 py-1 rounded flex-grow-1 me-2">{{ $radiologyRequest->study_instance_uid }}</code>
                         <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyToClipboard('{{ $radiologyRequest->study_instance_uid }}')">
-                            <i class="ti ti-copy icon-xs"></i>
+                            <i class="ti tabler-copy icon-xs"></i>
                         </button>
-                        <a href="{{ route('app.radiology-requests.viewer', $radiologyRequest->id) }}" class="btn btn-sm btn-primary ms-2" target="_blank">
-                            <i class="ti ti-external-link icon-xs me-1"></i> OHIF Viewer
+                        <a href="http://127.0.0.1:8042/ohif/viewer?StudyInstanceUIDs={{ $radiologyRequest->study_instance_uid }}" class="btn btn-sm btn-primary ms-2" target="_blank">
+                            <i class="ti tabler-external-link icon-xs me-1"></i> OHIF Viewer
                         </a>
                     </div>
                 </div>
@@ -70,7 +70,7 @@
                 <div class="card-body p-3">
                     <label class="text-muted small text-uppercase fw-medium d-block mb-2">Radiology Findings</label>
                     <div class="text-dark">
-                        {!! nl2br(e($radiologyRequest->findings)) !!}
+                        {!! $radiologyRequest->findings !!}
                     </div>
                 </div>
             </div>

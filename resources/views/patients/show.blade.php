@@ -46,8 +46,17 @@
                                         <a class="dropdown-item" href="javascript:void(0)">
                                             <i class="icon-base ti tabler-calendar-plus icon-xs me-2"></i>Schedule Appointment
                                         </a>
-                                        <a class="dropdown-item" href="javascript:void(0)">
+                                        <a class="dropdown-item" href="javascript:void(0)" 
+                                            data-bs-toggle="modal" 
+                                            data-bs-target="#global-modal" 
+                                            data-url="{{ route('app.admissions.create', $patient->id) }}">
                                             <i class="icon-base ti tabler-bed icon-xs me-2"></i>Add Admission
+                                        </a>
+                                        <a class="dropdown-item" href="javascript:void(0)" 
+                                            data-bs-toggle="modal" 
+                                            data-bs-target="#global-modal" 
+                                            data-url="{{ route('app.procedure-orders.create', $patient->id) }}">
+                                            <i class="icon-base ti tabler-briefcase icon-xs me-2"></i>Schedule Procedure
                                         </a>
                                         <div class="dropdown-divider"></div>
                                         <a class="dropdown-item text-primary" href="javascript:void(0)">
@@ -184,6 +193,16 @@
                         </button>
                     </li>
                     <li class="nav-item">
+                        <button class="nav-link" id="consumables-tab" data-bs-toggle="tab" data-bs-target="#consumables" type="button" role="tab" aria-controls="consumables" aria-selected="false">
+                            <i class="icon-base ti tabler-first-aid-kit icon-sm me-1_5"></i> Consumables
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="antenatal-tab" data-bs-toggle="tab" data-bs-target="#antenatal" type="button" role="tab" aria-controls="antenatal" aria-selected="false">
+                            <i class="icon-base ti tabler-baby-carriage icon-sm me-1_5"></i> Antenatal
+                        </button>
+                    </li>
+                    <li class="nav-item">
                         <button class="nav-link" id="documents-tab" data-bs-toggle="tab" data-bs-target="#documents" type="button" role="tab" aria-controls="documents" aria-selected="false">
                             <i class="icon-base ti tabler-file-text icon-sm me-1_5"></i> Documents
                         </button>
@@ -191,6 +210,11 @@
                     <li class="nav-item">
                         <button class="nav-link" id="bills-tab" data-bs-toggle="tab" data-bs-target="#bills" type="button" role="tab" aria-controls="bills" aria-selected="false">
                             <i class="icon-base ti tabler-receipt icon-sm me-1_5"></i> Bills
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="procedures-tab" data-bs-toggle="tab" data-bs-target="#procedures" type="button" role="tab" aria-controls="procedures" aria-selected="false">
+                            <i class="icon-base ti tabler-briefcase icon-sm me-1_5"></i> Procedures
                         </button>
                     </li>
                     @if(app(App\Settings\SystemSettings::class)->show_opticals)
@@ -756,31 +780,299 @@
         </div>
         <!-- /Pharmacy Tab -->
 
-        <!-- Documents Tab -->
-        <div class="tab-pane fade" id="documents" role="tabpanel" aria-labelledby="documents-tab">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0">Documents</h5>
+        <!-- Consumables Tab -->
+        <div class="tab-pane fade" id="consumables" role="tabpanel" aria-labelledby="consumables-tab">
+            <div class="card mb-6">
+                 <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">Consumable Requests</h5>
+                     <a href="{{ route('app.consumable-requests.create', $patient->id) }}" class="btn btn-sm btn-primary">
+                        <i class="icon-base ti tabler-plus icon-md"></i> New Request
+                    </a>
                 </div>
                 <div class="card-body">
-                    <p class="text-muted">Uploaded patient documents, consent forms, and scans.</p>
+                    <livewire:consumable-requests :patientId="$patient->id" />
                 </div>
             </div>
+        </div>
+        <!-- /Consumables Tab -->
+
+        <!-- Antenatal Tab -->
+        <div class="tab-pane fade" id="antenatal" role="tabpanel" aria-labelledby="antenatal-tab">
+            <livewire:patients.antenatal-profile :patientId="$patient->id" />
+        </div>
+        <!-- /Antenatal Tab -->
+
+        <!-- Documents Tab -->
+        <div class="tab-pane fade" id="documents" role="tabpanel" aria-labelledby="documents-tab">
+            <livewire:patient-documents :patient="$patient" />
         </div>
         <!-- /Documents Tab -->
 
         <!-- Bills Tab -->
         <div class="tab-pane fade" id="bills" role="tabpanel" aria-labelledby="bills-tab">
             <div class="card">
-                <div class="card-header">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Bills & Invoices</h5>
+                    <div id="patient-bulk-actions" style="display: none; gap: 5px;">
+                        <button type="button" class="btn btn-primary" id="patient-pay-selected-btn" data-bs-toggle="modal" data-bs-target="#global-modal">
+                            <i class="ti tabler-credit-card me-1"></i> Pay Selected (<span id="patient-selected-count">0</span>) - ₦<span id="patient-selected-total">0.00</span>
+                        </button>
+                        <a href="#" target="_blank" class="btn btn-secondary" id="patient-print-receipt-btn" style="display: none;">
+                            <i class="ti tabler-printer me-1"></i> Print Receipt
+                        </a>
+                        <a href="#" target="_blank" class="btn btn-info" id="patient-print-invoice-btn" style="display: none;">
+                            <i class="ti tabler-file-invoice me-1"></i> Print Invoice
+                        </a>
+                    </div>
                 </div>
                 <div class="card-body">
-                    <p class="text-muted">Detailed list of bills, payments, and outstanding balances.</p>
+                    <div class="table-responsive text-nowrap">
+                        <table class="table table-hover" id="patient-billing-table">
+                            <thead>
+                                <tr>
+                                    <th width="30">
+                                        <input class="form-check-input" type="checkbox" id="select-all-patient-billing">
+                                    </th>
+                                    <th>Date</th>
+                                    <th>Service</th>
+                                    <th>Ref</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="table-border-bottom-0">
+                                @php
+                                    $patientBillings = \App\Models\Billing::where('user_id', $patient->id)->latest()->get();
+                                @endphp
+                                @forelse($patientBillings as $billing)
+                                <tr>
+                                    <td>
+                                        <input class="form-check-input patient-billing-checkbox" type="checkbox" value="{{ $billing->id }}" data-ref="{{ $billing->bill_ref }}" data-amount="{{ $billing->amount }}" data-status="{{ $billing->status }}">
+                                    </td>
+                                    <td>{{ $billing->created_at->format('d M Y') }}</td>
+                                    <td>{{ Str::limit($billing->service, 30) }}</td>
+                                    <td><small class="text-muted">{{ $billing->bill_ref }}</small></td>
+                                    <td>₦ {{ number_format($billing->amount, 2) }}</td>
+                                    <td>
+                                        @if($billing->status == 1)
+                                            <span class="badge bg-label-success me-1">Paid</span>
+                                        @else
+                                            <span class="badge bg-label-warning me-1">Unpaid</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        <div class="dropdown">
+                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
+                                                <i class="ti tabler-dots-vertical"></i>
+                                            </button>
+                                            <div class="dropdown-menu">
+                                                @if($billing->bill_ref)
+                                                <a class="dropdown-item" href="javascript:void(0);" 
+                                                   data-url="{{ route('app.billing.show', $billing->bill_ref) }}"
+                                                   data-bs-toggle="modal"
+                                                   data-bs-target="#global-modal">
+                                                    <i class="ti tabler-eye me-1"></i> View Details
+                                                </a>
+                                                @endif
+                                                <!-- Add Payment Action -->
+                                                @if($billing->status == 0)
+                                                <a class="dropdown-item" href="javascript:void(0);"
+                                                   data-url="{{ route('app.billing.payment_form', $billing->bill_ref) }}?items={{ $billing->id }}"
+                                                   data-bs-toggle="modal"
+                                                   data-bs-target="#global-modal">
+                                                    <i class="ti tabler-credit-card me-1"></i> Make Payment
+                                                </a>
+                                                @else
+                                                <a class="dropdown-item" href="{{ route('app.billing.receipt', $billing->bill_ref) }}" target="_blank">
+                                                    <i class="ti tabler-printer me-1"></i> Print Receipt
+                                                </a>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="7" class="text-center py-5">
+                                        <div class="text-muted mb-2">No billing records found for this patient.</div>
+                                    </td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            @push('scripts')
+            <script>
+                $(document).ready(function() {
+                    const patientSelectAll = $('#select-all-patient-billing');
+                    const patientCheckboxes = $('.patient-billing-checkbox');
+                    const patientBulkActions = $('#patient-bulk-actions');
+                    const patientSelectedCount = $('#patient-selected-count');
+                    const patientSelectedTotal = $('#patient-selected-total');
+                    const patientPayBtn = $('#patient-pay-selected-btn');
+                    const patientPrintReceiptBtn = $('#patient-print-receipt-btn');
+                    const patientPrintInvoiceBtn = $('#patient-print-invoice-btn');
+
+                    function updatePatientBulkActions() {
+                        const checked = $('.patient-billing-checkbox:checked');
+                        const checkedCount = checked.length;
+                        
+                        if (checkedCount > 0) {
+                            patientBulkActions.css('display', 'flex'); 
+                            patientSelectedCount.text(checkedCount);
+                            
+                            const selectedIds = [];
+                            const unpaidIds = [];
+                            const paidIds = [];
+                            let totalAmount = 0;
+                            let unpaidAmount = 0;
+                            let commonRef = null;
+                            let multiRef = false;
+
+                            checked.each(function() {
+                                const id = $(this).val();
+                                const amount = parseFloat($(this).data('amount') || 0);
+                                const status = $(this).data('status'); 
+                                const ref = $(this).data('ref');
+
+                                selectedIds.push(id);
+                                totalAmount += amount;
+
+                                if (status == 0) {
+                                    unpaidIds.push(id);
+                                    unpaidAmount += amount;
+                                } else {
+                                    paidIds.push(id);
+                                }
+
+                                if (commonRef === null) commonRef = ref;
+                                else if (commonRef !== ref) multiRef = true;
+                            });
+
+                            // Update Pay Button
+                            if (unpaidIds.length > 0) {
+                                patientPayBtn.show();
+                                patientSelectedTotal.text(unpaidAmount.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                                const baseUrlPay = "{{ route('app.billing.payment_form', ':ref') }}";
+                                const urlPay = baseUrlPay.replace(':ref', multiRef ? 'bulk' : commonRef) + '?items=' + unpaidIds.join(',');
+                                patientPayBtn.attr('data-url', urlPay);
+                                patientSelectedCount.text(unpaidIds.length);
+                            } else {
+                                patientPayBtn.hide();
+                            }
+
+                            // Update Receipt Button
+                            if (paidIds.length > 0) {
+                                patientPrintReceiptBtn.show();
+                                const baseUrlReceipt = "{{ route('app.billing.receipt', ':ref') }}";
+                                const urlReceipt = baseUrlReceipt.replace(':ref', multiRef ? 'bulk' : commonRef) + '?items=' + paidIds.join(',');
+                                patientPrintReceiptBtn.attr('href', urlReceipt);
+                            } else {
+                                patientPrintReceiptBtn.hide();
+                            }
+
+                            // Update Invoice Button
+                            patientPrintInvoiceBtn.show();
+                            const baseUrlInvoice = "{{ route('app.billing.invoice', ':ref') }}";
+                            const urlInvoice = baseUrlInvoice.replace(':ref', multiRef ? 'bulk' : commonRef) + '?items=' + selectedIds.join(',');
+                            patientPrintInvoiceBtn.attr('href', urlInvoice);
+
+                        } else {
+                            patientBulkActions.hide();
+                        }
+                    }
+
+                    if (patientSelectAll.length) {
+                        patientSelectAll.on('change', function() {
+                            patientCheckboxes.prop('checked', this.checked);
+                            updatePatientBulkActions();
+                        });
+
+                        patientCheckboxes.on('change', function() {
+                            updatePatientBulkActions();
+                            if (!this.checked) patientSelectAll.prop('checked', false);
+                            if ($('.patient-billing-checkbox:checked').length === patientCheckboxes.length) patientSelectAll.prop('checked', true);
+                        });
+                    }
+                });
+            </script>
+            @endpush
+        </div>
+        <!-- /Bills Tab -->
+
+        <!-- Procedures Tab -->
+        <div class="tab-pane fade" id="procedures" role="tabpanel" aria-labelledby="procedures-tab">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">Procedure History</h5>
+                    <a href="javascript:void(0)" 
+                        class="btn btn-primary btn-sm"
+                        data-bs-toggle="modal" 
+                        data-bs-target="#global-modal" 
+                        data-url="{{ route('app.procedure-orders.create', $patient->id) }}">
+                        <i class="ti tabler-plus me-1"></i> New Procedure
+                    </a>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive text-nowrap">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Procedure</th>
+                                    <th>Status</th>
+                                    <th>Requested By</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="table-border-bottom-0">
+                                @php
+                                    $patientProcedures = \App\Models\ProcedureOrder::where('patient_id', $patient->id)->with(['procedure', 'user'])->latest()->get();
+                                @endphp
+                                @forelse($patientProcedures as $order)
+                                <tr>
+                                    <td>{{ $order->created_at->format('d M Y') }}</td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <span class="fw-medium">{{ $order->procedure->name }}</span>
+                                            <small class="text-muted">{{ $order->procedure->category->name ?? '' }}</small>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if($order->status == 'pending')
+                                            <span class="badge bg-label-warning">Pending</span>
+                                        @elseif($order->status == 'in_progress')
+                                            <span class="badge bg-label-info">In Progress</span>
+                                        @elseif($order->status == 'completed')
+                                            <span class="badge bg-label-success">Completed</span>
+                                        @elseif($order->status == 'cancelled')
+                                            <span class="badge bg-label-danger">Cancelled</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ $order->user->name }}</td>
+                                    <td>
+                                        <a href="{{ route('app.procedure-orders.show', $order->id) }}" class="btn btn-sm btn-icon btn-text-secondary rounded-pill" title="View Profile">
+                                            <i class="ti tabler-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="5" class="text-center py-5">
+                                        <div class="text-muted mb-2">No procedure records found.</div>
+                                    </td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
-        <!-- /Bills Tab -->
+        <!-- /Procedures Tab -->
 
         @if(app(App\Settings\SystemSettings::class)->show_opticals)
         <!-- Ophthalmology Tabs -->

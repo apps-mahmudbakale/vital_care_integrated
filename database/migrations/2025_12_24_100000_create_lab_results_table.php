@@ -11,17 +11,19 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('lab_results', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('patient_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('lab_request_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('lab_test_id')->constrained('lab_tests')->cascadeOnDelete();
-            $table->foreignId('lab_template_id')->nullable()->constrained('lab_templates')->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->text('pathologist_comments')->nullable();
-            $table->string('image')->nullable();
-            $table->timestamps();
-        });
+        if (!Schema::hasTable('lab_results')) {
+            Schema::create('lab_results', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('patient_id')->constrained()->cascadeOnDelete();
+                $table->foreignId('lab_request_id')->constrained()->cascadeOnDelete();
+                $table->foreignId('lab_test_id')->constrained('lab_tests')->cascadeOnDelete();
+                $table->foreignId('lab_template_id')->nullable()->constrained('lab_templates')->cascadeOnDelete();
+                $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+                $table->text('pathologist_comments')->nullable();
+                $table->string('image')->nullable();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

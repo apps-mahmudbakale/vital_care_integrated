@@ -19,4 +19,13 @@ class AntenatalPackage extends Model
     protected $casts = [
         'status' => 'boolean',
     ];
+    public function items()
+    {
+        return $this->hasMany(AntenatalPackageItem::class);
+    }
+
+    public function enrollments()
+    {
+        return $this->hasMany(AntenatalEnrollment::class);
+    }
 }

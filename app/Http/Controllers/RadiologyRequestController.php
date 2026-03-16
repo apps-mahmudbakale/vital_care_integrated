@@ -158,6 +158,26 @@ class RadiologyRequestController extends Controller
                 });
             </script>";
         }
+
+        // Check if non-admin user has radiologist profile
+        if (!auth()->user()->hasRole('admin')) {
+            $hasRadiologistProfile = \App\Models\RadiologistProfile::where('user_id', auth()->id())
+                ->where('is_active', true)
+                ->exists();
+            
+            if (!$hasRadiologistProfile) {
+                return "<script>
+                    $('#global-modal').modal('hide');
+                    Swal.fire({
+                        title: 'Profile Required!',
+                        text: 'You need an active radiologist profile to record findings. Please contact an administrator.',
+                        icon: 'warning',
+                        confirmButtonColor: '#3085d6',
+                        confirmButtonText: 'Understood'
+                    });
+                </script>";
+            }
+        }
         
         $radiologyRequest->load(['patient.user', 'test', 'result']);
         return view('radiology-requests.findings', compact('radiologyRequest'));
@@ -167,6 +187,7 @@ class RadiologyRequestController extends Controller
     {
         $request->validate([
             'radiology_request_id' => 'required|exists:radiology_requests,id',
+            'radiologist_profile_id' => 'required|exists:radiologist_profiles,id',
             'findings' => 'required',
         ]);
 
@@ -184,13 +205,43 @@ class RadiologyRequestController extends Controller
             'patient_id' => $radiologyRequest->patient_id,
             'radiology_test_id' => $radiologyRequest->radiology_test_id,
             'user_id' => auth()->id(),
+            'radiologist_profile_id' => $request->radiologist_profile_id,
             'findings' => $request->findings,
         ];
 
-        RadiologyResult::updateOrCreate(
+        $result = RadiologyResult::updateOrCreate(
             ['radiology_request_id' => $radiologyRequest->id],
             $data
         );
+
+        // Create earning record for radiologist
+        $radiologist = \App\Models\RadiologistProfile::findOrFail($request->radiologist_profile_id);
+        
+        // Get the category-specific rate or fall back to default rate
+        $test = $radiologyRequest->test;
+        $categoryId = $test->radiology_category_id;
+        $ratePerReport = $radiologist->getRateForCategory($categoryId);
+        
+        if (!$ratePerReport) {
+            return back()->with('error', 'Radiologist profile does not have a rate set for this imaging category. Please update the radiologist profile.');
+        }
+        
+        $earning = \App\Models\RadiologistEarning::updateOrCreate(
+            ['radiology_result_id' => $result->id],
+            [
+                'radiologist_profile_id' => $radiologist->id,
+                'amount' => $ratePerReport,
+                'status' => 'pending',
+            ]
+        );
+
+        \Log::info('Radiologist earning created', [
+            'earning_id' => $earning->id,
+            'radiologist_id' => $radiologist->id,
+            'amount' => $ratePerReport,
+            'result_id' => $result->id,
+            'category_id' => $categoryId,
+        ]);
 
         $radiologyRequest->update([
             'status' => 'Completed',

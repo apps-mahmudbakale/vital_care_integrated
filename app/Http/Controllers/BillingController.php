@@ -144,19 +144,23 @@ class BillingController extends Controller
       ]);
 
       \DB::transaction(function() use ($request) {
-          // Update selected items
-          Billing::whereIn('id', $request->billing_ids)->update(['status' => 1]);
+          $billings = Billing::whereIn('id', $request->billing_ids)->get();
 
-          // Store Payment Record
-          Payment::create([
-              'bill_ref' => $request->bill_ref,
-              'payment_method' => $request->payment_method,
-              'paying_amount' => $request->amount_paid,
-              'user_id' => auth()->id(),
-              'notes' => $request->notes,
-              // If we have multi-ref, we might need a better way to track IDs in Payment
-              // but for now keeping it simple.
-          ]);
+          foreach ($billings as $billing) {
+              // Update status
+              $billing->update(['status' => 1]);
+
+              // Store Payment Record per item
+              Payment::create([
+                  'billing_id' => $billing->id,
+                  'bill_ref' => $billing->bill_ref, // Use the item's original reference
+                  'payment_method' => $request->payment_method,
+                  'cashpoint_id' => $request->cashpoint_id,
+                  'paying_amount' => $billing->amount, // Use the item's specific amount
+                  'user_id' => auth()->id(),
+                  'notes' => $request->notes,
+              ]);
+          }
       });
 
       return redirect()->back()->with('success', 'Payment processed successfully.');
@@ -164,11 +168,64 @@ class BillingController extends Controller
 
   public function receipt($ref)
   {
-      $items = Billing::where('bill_ref', $ref)->get();
+      $itemIds = request('items') ? explode(',', request('items')) : [];
+      
+      $query = Billing::query();
+      
+      if (!empty($itemIds)) {
+          $query->whereIn('id', $itemIds);
+      } elseif ($ref !== 'bulk') {
+          $query->where('bill_ref', $ref);
+      } else {
+           return redirect()->back()->with('error', 'No items selected for receipt.');
+      }
+      
+      $items = $query->get();
+      
+      if ($items->isEmpty()) {
+          return redirect()->back()->with('error', 'No items found for receipt.');
+      }
+
       $billing = $items->first();
       $amount = $items->sum('amount');
       $payment = Payment::where('bill_ref', $ref)->latest()->first();
       
+      // If payment not found by ref (e.g. bulk), assume full amount paid or try to find by item's ref
+      if (!$payment && $billing->bill_ref) {
+           $payment = Payment::where('bill_ref', $billing->bill_ref)->latest()->first();
+      }
+      
       return view('billing.receipt', compact('items', 'billing', 'amount', 'payment', 'ref'));
+  }
+
+  public function invoice($ref)
+  {
+      $itemIds = request('items') ? explode(',', request('items')) : [];
+      
+      // For invoice, we might want to allow passing specific IDs from different refs if needed,
+      // but usually invoices are per ref. However, based on the request, we can select items.
+      // If we are coming from patient profile with "bulk" selection, $ref might be 'bulk' or a specific one.
+      // If 'bulk', we rely solely on itemIds.
+      
+      $query = Billing::query();
+      
+      if (!empty($itemIds)) {
+          $query->whereIn('id', $itemIds);
+      } elseif ($ref !== 'bulk') {
+          $query->where('bill_ref', $ref);
+      } else {
+           return redirect()->back()->with('error', 'No items selected for invoice.');
+      }
+      
+      $items = $query->get();
+      
+      if ($items->isEmpty()) {
+          return redirect()->back()->with('error', 'No items found.');
+      }
+
+      $billing = $items->first();
+      $amount = $items->sum('amount');
+      
+      return view('billing.invoice', compact('items', 'billing', 'amount', 'ref'));
   }
 }

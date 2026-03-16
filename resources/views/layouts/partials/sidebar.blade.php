@@ -62,6 +62,24 @@
                 <div>Appointments</div>
             </a>
         </li>
+        <li class="menu-item {{ request()->is('app/admissions*') ? 'active' : '' }}">
+            <a href="{{ route('app.admissions.index') }}" class="menu-link">
+                <i class="icon-base ti tabler-bed icon-22px me-3"></i>
+                <div>Admissions</div>
+            </a>
+        </li>
+        <li class="menu-item {{ request()->is('app/procedure-orders*') ? 'active' : '' }}">
+            <a href="{{ route('app.procedure-orders.index') }}" class="menu-link">
+                <i class="icon-base ti tabler-activity icon-22px me-3"></i>
+                <div>Procedures</div>
+            </a>
+        </li>
+        <li class="menu-item {{ request()->is('app/antenatal-enrollments*') ? 'active' : '' }}">
+            <a href="{{ route('app.antenatal-enrollments.index') }}" class="menu-link">
+                <i class="icon-base ti tabler-baby-carriage icon-22px me-3"></i>
+                <div>Antenatal</div>
+            </a>
+        </li>
 
         @unlessrole('patient')
         @if($settings->show_patients || $settings->show_admission || $settings->show_appointments)
@@ -76,7 +94,6 @@
                 @endcan 
             @endif
         @endif
-        @endunlessrole
 
         <li class="menu-item {{ request()->is('app/lab-requests*') ? 'active' : '' }}">
             <a href="{{ route('app.lab-requests.index') }}" class="menu-link">
@@ -96,17 +113,27 @@
                 <div>Pharmacy Requests</div>
             </a>
         </li>
+        <li class="menu-item {{ request()->is('app/consumable-requests*') ? 'active' : '' }}">
+            <a href="{{ route('app.consumable-requests.index') }}" class="menu-link">
+                <i class="icon-base ti tabler-first-aid-kit icon-22px me-3"></i>
+                <div>Consumable Requests</div>
+            </a>
+        </li>
 
-        @unlessrole('patient')
         <li class="menu-item {{ request()->is('app/billing*') ? 'active' : '' }}">
             <a href="{{ route('app.billing.index') }}" class="menu-link">
                 <i class="icon-base ti tabler-receipt icon-22px me-3"></i>
                 <div>Billing</div>
             </a>
         </li>
-        @endunlessrole
 
-        @unlessrole('patient')
+        <li class="menu-item {{ request()->is('app/reports*') ? 'active' : '' }}">
+            <a href="{{ route('app.reports.index') }}" class="menu-link">
+                <i class="icon-base ti tabler-chart-bar icon-22px me-3"></i>
+                <div>Reports</div>
+            </a>
+        </li>
+
         @can('read-settings')
             <li class="menu-item {{ request()->is('app/settings*') ? 'active' : '' }}">
                 <a href="{{ route('app.settings.index') }}" class="menu-link">

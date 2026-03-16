@@ -100,14 +100,85 @@
                 </tbody>
             </table>
         <div class="mt-4 px-1">
-            <label class="form-label fw-bold text-heading">
-                <i class="ti tabler-message-2 me-1"></i> Pathologist's Final Interpretation / Comments
-            </label>
-            <textarea name="pathologist_comments" class="form-control" rows="3" 
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label fw-bold text-heading mb-0">
+                    <i class="ti tabler-message-2 me-1"></i> Pathologist's Final Interpretation / Comments
+                </label>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btn-generate-ai">
+                    <i class="ti tabler-sparkles me-1"></i> Generate AI Comment
+                </button>
+            </div>
+            <textarea name="pathologist_comments" id="pathologist_comments" class="form-control" rows="3" 
                       placeholder="Enter general observations or professional interpretation here...">{{ $labRequest->findings }}</textarea>
         </div>
     </form>
 </div>
+
+<script>
+    document.getElementById('btn-generate-ai').addEventListener('click', function() {
+        let btn = this;
+        let originalContent = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Generating...';
+
+        let items = [];
+        document.querySelectorAll('input[name^="items["]').forEach(input => {
+            let row = input.closest('tr');
+            let paramName = row.querySelector('td:first-child span').innerText.trim();
+            
+             // Extract reference and unit from "Ref: 10-20 mg/dL"
+            let refText = row.querySelector('td:first-child small').innerText.replace('Ref:', '').trim();
+            // Simple split for unit if possible, or just send whole string
+            let unit = ''; 
+            
+            items.push({
+                parameter: paramName,
+                value: input.value,
+                reference: refText,
+                unit: unit // Logic to parse unit if needed, otherwise AI handles it
+            });
+        });
+
+        let payload = {
+            test_name: "{{ $labRequest->test->name }}",
+            patient_context: {
+                age: "{{ $labRequest->patient->user->dob ? \Carbon\Carbon::parse($labRequest->patient->user->dob)->age : 'Unknown' }}",
+                gender: "{{ $labRequest->patient->user->gender ?? 'Unknown' }}"
+            },
+            results: items,
+            _token: "{{ csrf_token() }}"
+        };
+
+        fetch("{{ route('app.lab-ai.analyze') }}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-TOKEN": "{{ csrf_token() }}"
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                let comments = data.analysis.technical_comment; // Or clinical_interpretation based on user preference
+                let textArea = document.getElementById('pathologist_comments');
+                textArea.value = comments;
+                // Optional: append clinical interpretation or patient explanation if needed
+                // textArea.value += "\n\nClinical: " + data.analysis.clinical_interpretation;
+            } else {
+                alert('AI Analysis failed: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while generating AI analysis.');
+        })
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerHTML = originalContent;
+        });
+    });
+</script>
 
 <div class="modal-footer border-top p-4">
     <button type="button" class="btn btn-label-secondary px-4 me-2" data-bs-dismiss="modal">Discard Changes</button>

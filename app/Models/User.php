@@ -56,6 +56,11 @@ class User extends Authenticatable
         return $this->hasOne(Patient::class);
     }
 
+    public function radiologistProfile()
+    {
+        return $this->hasOne(RadiologistProfile::class);
+    }
+
     public function nok()
     {
         return $this->hasOne(NextOfKin::class, 'patient_id');

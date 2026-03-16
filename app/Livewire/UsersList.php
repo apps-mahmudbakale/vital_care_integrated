@@ -36,12 +36,13 @@ class UsersList extends Component
     public function render()
     {
         $users = User::query()
+            ->with('roles')
             ->when($this->search, function ($query) {
                 $query->where('firstname', 'like', '%' . $this->search . '%')
                     ->orWhere('lastname', 'like', '%' . $this->search . '%')
                     ->orWhere('email', 'like', '%' . $this->search . '%');
             })
-            ->latest() // or orderBy('id', 'desc')
+            ->latest()
             ->paginate(10);
 
         return view('livewire.users-list', compact('users'));

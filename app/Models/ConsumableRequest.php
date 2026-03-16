@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class ConsumableRequest extends Model
+{
+    protected $fillable = [
+        'patient_id',
+        'consumable_id',
+        'quantity',
+        'status',
+        'bill_ref',
+        'user_id',
+        'store_id',
+        'check_in_id',
+        'procedure_order_id',
+        'notes',
+    ];
+
+    public function patient()
+    {
+        return $this->belongsTo(Patient::class);
+    }
+
+    public function consumable()
+    {
+        return $this->belongsTo(Consumable::class);
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function store()
+    {
+        return $this->belongsTo(PharmacyStore::class, 'store_id');
+    }
+
+    public function checkIn()
+    {
+        return $this->belongsTo(CheckIn::class);
+    }
+
+    public function procedureOrder()
+    {
+        return $this->belongsTo(ProcedureOrder::class);
+    }
+
+    public function isPaid()
+    {
+        // Adjust service name matching logic if needed based on billing implementation
+        $billing = Billing::where('bill_ref', $this->bill_ref)
+            ->where('service', 'LIKE', 'consumable:%') 
+            ->first();
+
+        return $billing && $billing->status == 1;
+    }
+}

@@ -43,6 +43,16 @@ class Patient extends Model
         return $this->belongsTo(HmoPlan::class, 'hmo_plan_id');
     }
 
+    public function admissions()
+    {
+        return $this->hasMany(Admission::class);
+    }
+
+    public function activeAdmission()
+    {
+        return $this->hasOne(Admission::class)->where('status', 'admitted')->latest();
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -156,5 +166,20 @@ class Patient extends Model
     public function outstandingBalance()
     {
         return $this->billings()->where('status', 0)->sum('amount');
+    }
+
+    public function documents()
+    {
+        return $this->hasMany(PatientDocument::class);
+    }
+
+    public function antenatalEnrollments()
+    {
+        return $this->hasMany(AntenatalEnrollment::class, 'user_id');
+    }
+
+    public function activeAntenatalEnrollment()
+    {
+        return $this->hasOne(AntenatalEnrollment::class, 'user_id')->where('is_active', true)->latest();
     }
 }
