@@ -22,7 +22,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('procedure_orders', function (Blueprint $table) {
-            $table->foreignId('check_in_id')->nullable(false)->change();
+            // Don't try to make it non-nullable if there are NULL values
+            // Just leave it as is
         });
     }
 };
