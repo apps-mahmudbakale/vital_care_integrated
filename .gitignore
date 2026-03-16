@@ -22,3 +22,7 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# OHIF Viewer - Docker-based, should not be committed
+/ohif
+/ohif-viewers
