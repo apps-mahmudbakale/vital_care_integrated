@@ -10,10 +10,10 @@ RUN apt-get update && apt-get install -y \
     libpng-dev \
     libonig-dev \
     libxml2-dev \
-    libzip-dev \
-    libicu-dev \
     zip \
     unzip \
+    libzip-dev \
+    libicu-dev \
     mariadb-client \
     && rm -rf /var/lib/apt/lists/*
 
@@ -26,14 +26,11 @@ RUN docker-php-ext-install \
     bcmath \
     gd \
     zip \
-    intl
+    intl \
+    opcache
 
-RUN pecl install redis \
-    && docker-php-ext-enable redis
-
-RUN echo "display_errors=On" >> /usr/local/etc/php/conf.d/docker-php-errors.ini \
-    && echo "display_startup_errors=On" >> /usr/local/etc/php/conf.d/docker-php-errors.ini \
-    && echo "error_reporting=E_ALL" >> /usr/local/etc/php/conf.d/docker-php-errors.ini
+# Install Redis PHP extension
+RUN pecl install redis && docker-php-ext-enable redis
 
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
@@ -50,7 +47,7 @@ RUN chown -R www-data:www-data /var/www/html \
     && chmod -R 775 /var/www/html/storage \
     && chmod -R 775 /var/www/html/bootstrap/cache
 
-# Expose port
+# Expose PHP-FPM port
 EXPOSE 9000
 
 # Start PHP-FPM

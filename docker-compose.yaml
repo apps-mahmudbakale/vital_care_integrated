@@ -1,5 +1,7 @@
+version: "3.8"
+
 services:
-  # Laravel Application
+  # Laravel App
   app:
     build:
       context: .
@@ -8,15 +10,17 @@ services:
     restart: unless-stopped
     working_dir: /var/www/html
     environment:
-      - APP_ENV=production
-      - APP_DEBUG=false
-      - APP_KEY=${APP_KEY}
-      - DB_CONNECTION=mysql
-      - DB_HOST=db
-      - DB_PORT=3306
-      - DB_DATABASE=${DB_DATABASE}
-      - DB_USERNAME=${DB_USERNAME}
-      - DB_PASSWORD=${DB_PASSWORD}
+      APP_ENV: production
+      APP_DEBUG: "true"
+      APP_KEY: ${APP_KEY}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     volumes:
       - ./:/var/www/html
       - ./storage:/var/www/html/storage
@@ -25,14 +29,9 @@ services:
       - emr-network
     depends_on:
       - db
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/ping"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      - redis
 
-  # Nginx Web Server
+  # Nginx
   nginx:
     image: nginx:alpine
     container_name: emr-nginx
@@ -48,14 +47,8 @@ services:
       - emr-network
     depends_on:
       - app
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
 
-  # MySQL Database
+  # MySQL
   db:
     image: mysql:8.0
     container_name: emr-db
@@ -72,13 +65,8 @@ services:
       - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
     networks:
       - emr-network
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
 
-  # Redis Cache
+  # Redis
   redis:
     image: redis:7-alpine
     container_name: emr-redis
@@ -89,13 +77,8 @@ services:
       - redisdata:/data
     networks:
       - emr-network
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
 
-  # Queue Worker (Laravel)
+  # Queue Worker
   queue:
     build:
       context: .
@@ -105,17 +88,17 @@ services:
     working_dir: /var/www/html
     command: php artisan queue:work --sleep=3 --tries=3
     environment:
-      - APP_ENV=production
-      - APP_DEBUG=false
-      - APP_KEY=${APP_KEY}
-      - DB_CONNECTION=mysql
-      - DB_HOST=db
-      - DB_PORT=3306
-      - DB_DATABASE=${DB_DATABASE}
-      - DB_USERNAME=${DB_USERNAME}
-      - DB_PASSWORD=${DB_PASSWORD}
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
+      APP_ENV: production
+      APP_DEBUG: "true"
+      APP_KEY: ${APP_KEY}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     volumes:
       - ./:/var/www/html
       - ./storage:/var/www/html/storage
@@ -125,7 +108,7 @@ services:
       - db
       - redis
 
-  # Scheduler (Laravel)
+  # Scheduler
   scheduler:
     build:
       context: .
@@ -135,15 +118,15 @@ services:
     working_dir: /var/www/html
     command: php artisan schedule:work
     environment:
-      - APP_ENV=production
-      - APP_DEBUG=false
-      - APP_KEY=${APP_KEY}
-      - DB_CONNECTION=mysql
-      - DB_HOST=db
-      - DB_PORT=3306
-      - DB_DATABASE=${DB_DATABASE}
-      - DB_USERNAME=${DB_USERNAME}
-      - DB_PASSWORD=${DB_PASSWORD}
+      APP_ENV: production
+      APP_DEBUG: "true"
+      APP_KEY: ${APP_KEY}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
     volumes:
       - ./:/var/www/html
       - ./storage:/var/www/html/storage
