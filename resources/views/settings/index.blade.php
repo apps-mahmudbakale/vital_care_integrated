@@ -172,7 +172,7 @@
 
         <div class="row g-6 mt-4">
             <div class="col-md-12">
-                <!-- <livewire:settings.icd10-manager /> -->
+               
             </div>
         </div>
         <h2>Tariffs</h2>

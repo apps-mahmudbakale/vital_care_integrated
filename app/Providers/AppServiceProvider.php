@@ -19,6 +19,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Manually register Livewire components if needed
+        try {
+            \Livewire\Livewire::component('settings.icd10-manager', \App\Livewire\Settings\Icd10Manager::class);
+        } catch (\Throwable $e) {
+            // Component registration failed, but continue
+        }
+
         // 1. Ensure SQLite database exists
         if (config('database.default') === 'sqlite') {
             $database = config('database.connections.sqlite.database');
