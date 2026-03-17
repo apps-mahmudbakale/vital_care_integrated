@@ -127,13 +127,22 @@
                 </button>
             </div>
             <div class="border rounded position-relative" id="viewer-container" style="height: 400px;">
+                <!-- Loader -->
+                <div id="viewer-loader" class="position-absolute top-50 start-50 translate-middle" style="z-index: 10;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading DICOM images...</span>
+                    </div>
+                    <p class="text-center text-muted mt-2 small">Loading DICOM images from Orthanc...</p>
+                </div>
+                
                 <iframe 
                     id="ohif-viewer"
                     src="{{ env('ORTHANC_URL', 'http://15.224.62.40:8042') }}/ohif/viewer?StudyInstanceUIDs={{ $radiologyRequest->study_instance_uid }}" 
                     width="100%" 
                     height="100%" 
                     frameborder="0"
-                    class="rounded">
+                    class="rounded"
+                    onload="hideViewerLoader()">
                 </iframe>
             </div>
             <div class="form-text">OHIF DICOM viewer for Study Instance UID: <code>{{ $radiologyRequest->study_instance_uid }}</code></div>
@@ -215,6 +224,13 @@
 </div>
 
 <script>
+    function hideViewerLoader() {
+        const loader = document.getElementById('viewer-loader');
+        if (loader) {
+            loader.style.display = 'none';
+        }
+    }
+
     function expandViewer() {
         const overlay = document.getElementById('viewer-fullscreen-overlay');
         const fullscreenIframe = document.getElementById('ohif-viewer-fullscreen');
