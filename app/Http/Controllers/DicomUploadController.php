@@ -12,7 +12,7 @@ class DicomUploadController extends Controller
 
     public function __construct()
     {
-        $this->orthancUrl = env('ORTHANC_URL', 'http://localhost:8042');
+        $this->orthancUrl = env('ORTHANC_URL', 'http://15.224.62.40:8042');
     }
 
     /**
