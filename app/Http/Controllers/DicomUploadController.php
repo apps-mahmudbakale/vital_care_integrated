@@ -20,6 +20,14 @@ class DicomUploadController extends Controller
      */
     public function upload(Request $request)
     {
+        // Check if Orthanc is configured
+        if (!env('ORTHANC_URL') && env('ORTHANC_URL') !== 'http://15.224.62.40:8042') {
+            return response()->json([
+                'success' => false,
+                'message' => 'DICOM upload service is not configured. Please set ORTHANC_URL in your environment variables or start the Orthanc service.',
+            ], 503);
+        }
+
         $request->validate([
             'dicom_file' => 'required|file|mimes:dcm,zip|max:712000', // Max 500MB
             'radiology_request_id' => 'nullable|exists:radiology_requests,id',
@@ -37,7 +45,7 @@ class DicomUploadController extends Controller
             ]);
 
             // Upload to Orthanc
-            $response = Http::withHeaders([
+            $response = Http::timeout(30)->withHeaders([
                 'Content-Type' => 'application/dicom',
             ])->withBody($fileContent, 'application/dicom')
               ->post($this->orthancUrl . '/instances');
@@ -58,7 +66,7 @@ class DicomUploadController extends Controller
                 // Get Patient ID from Orthanc
                 if ($patientOrthancId) {
                     try {
-                        $patientResponse = Http::get($this->orthancUrl . '/patients/' . $patientOrthancId);
+                        $patientResponse = Http::timeout(10)->get($this->orthancUrl . '/patients/' . $patientOrthancId);
                         if ($patientResponse->successful()) {
                             $patientData = $patientResponse->json();
                             $patientId = $patientData['MainDicomTags']['PatientID'] ?? null;
@@ -76,7 +84,7 @@ class DicomUploadController extends Controller
                 // Get Study Instance UID from Orthanc
                 if ($studyId) {
                     try {
-                        $studyResponse = Http::get($this->orthancUrl . '/studies/' . $studyId);
+                        $studyResponse = Http::timeout(10)->get($this->orthancUrl . '/studies/' . $studyId);
                         if ($studyResponse->successful()) {
                             $studyData = $studyResponse->json();
                             $studyInstanceUID = $studyData['MainDicomTags']['StudyInstanceUID'] ?? null;
