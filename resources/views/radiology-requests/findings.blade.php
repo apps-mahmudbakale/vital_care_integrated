@@ -129,7 +129,7 @@
             <div class="border rounded position-relative" id="viewer-container" style="height: 400px;">
                 <iframe 
                     id="ohif-viewer"
-                    src="http://127.0.0.1:8042/ohif/viewer?StudyInstanceUIDs={{ $radiologyRequest->study_instance_uid }}" 
+                    src="{{ env('ORTHANC_URL', 'http://15.224.62.40:8042') }}/ohif/viewer?StudyInstanceUIDs={{ $radiologyRequest->study_instance_uid }}" 
                     width="100%" 
                     height="100%" 
                     frameborder="0"
