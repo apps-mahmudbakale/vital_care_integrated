@@ -16,12 +16,79 @@ class LabRequests extends Base
     public $categoryId;
     public $startDate;
     public $endDate;
-    public $status;
+    public $status = 'pending';
     public $priority;
     public $perPage = 10;
 
     public $selectedRequestId;
     public $findings;
+
+    public $newRequestPatientId = null;
+    public $newRows = [];
+
+    public function mount()
+    {
+        $this->addNewRow();
+    }
+
+    public function setNewRequestPatient($patientId)
+    {
+        $this->newRequestPatientId = $patientId ?: null;
+    }
+
+    public function addNewRow()
+    {
+        $this->newRows[] = ['test_id' => '', 'priority' => 'Regular', 'request_note' => ''];
+    }
+
+    public function removeNewRow($index)
+    {
+        if (count($this->newRows) > 1) {
+            unset($this->newRows[$index]);
+            $this->newRows = array_values($this->newRows);
+        }
+    }
+
+    public function submitNewRequest()
+    {
+        $this->validate([
+            'newRequestPatientId' => 'required|exists:patients,id',
+            'newRows.*.test_id' => 'required|exists:lab_tests,id',
+            'newRows.*.priority' => 'required',
+        ], [
+            'newRequestPatientId.required' => 'Please select a patient.',
+            'newRows.*.test_id.required' => 'Please select a test.',
+        ]);
+
+        $serviceHandler = new \App\Services\ServiceRequestHandler();
+        $billRef = str()->random(6);
+
+        foreach ($this->newRows as $row) {
+            LabRequest::create([
+                'patient_id' => $this->newRequestPatientId,
+                'test_id' => $row['test_id'],
+                'user_id' => auth()->id(),
+                'request_ref' => $billRef,
+                'request_note' => $row['request_note'] ?? null,
+                'priority' => $row['priority'],
+                'status' => 'Pending',
+            ]);
+
+            $test = \App\Models\LabTest::find($row['test_id']);
+            $serviceHandler->handleServiceRequest(
+                $test->name,
+                $this->newRequestPatientId,
+                'laboratory',
+                $billRef,
+                1
+            );
+        }
+
+        $this->newRows = [];
+        $this->addNewRow();
+        $this->newRequestPatientId = null;
+        $this->dispatch('new-lab-request-saved');
+    }
 
     public function checkPayment($requestId)
     {
@@ -81,21 +148,22 @@ class LabRequests extends Base
 
     public function updating($field)
     {
-        if (in_array($field, ['category_id', 'status', 'startDate', 'endDate', 'patientId', 'priority'])) {
+        if (in_array($field, ['status', 'priority', 'patientId', 'categoryId', 'startDate', 'endDate'])) {
             $this->resetPage();
         }
     }
 
     public function resetFilters()
     {
-        $this->reset(['patientId', 'categoryId', 'startDate', 'endDate', 'status', 'priority']);
+        $this->reset(['patientId', 'categoryId', 'startDate', 'endDate', 'priority']);
         $this->dispatch('filtersReset');
     }
 
     public function render()
     {
         $patients = \App\Models\Patient::with('user')->get();
-        $labRequests = LabRequest::query()
+        $query = LabRequest::query()
+            ->with(['patient.user', 'test', 'user', 'result'])
             ->when(auth()->user()->hasRole('patient'), function ($query) {
                 $query->whereHas('patient', function ($q) {
                     $q->where('user_id', auth()->id());
@@ -103,9 +171,6 @@ class LabRequests extends Base
             })
             ->when($this->patientId, function ($query) {
                 $query->where('patient_id', $this->patientId);
-            })
-            ->when($this->status, function ($query) {
-                $query->where('status', $this->status);
             })
             ->when($this->priority, function ($query) {
                 $query->where('priority', $this->priority);
@@ -115,9 +180,32 @@ class LabRequests extends Base
             })
             ->when($this->startDate && $this->endDate, function ($query) {
                 $query->whereBetween('created_at', [$this->startDate, $this->endDate]);
-            })
-            ->latest()
-            ->paginate($this->perPage);
-        return view('livewire.lab-requests', compact('labRequests', 'patients'));
+            });
+
+        // Tab-based filtering
+        if ($this->status === 'pending') {
+            // Waiting for specimen collection
+            $query->whereNull('specimen_received_at');
+        } elseif ($this->status === 'received_specimen') {
+            // Specimen received, no result entered yet
+            $query->whereNotNull('specimen_received_at')
+                  ->doesntHave('result');
+        } elseif ($this->status === 'awaiting_approval') {
+            // Result entered but not yet approved
+            $query->whereHas('result', function ($q) {
+                $q->where('is_approved', false);
+            });
+        } elseif ($this->status === 'approved') {
+            // Result approved
+            $query->whereHas('result', function ($q) {
+                $q->where('is_approved', true);
+            });
+        }
+
+        $labRequests = $query->latest()->paginate($this->perPage);
+
+        $labTests = \App\Models\LabTest::orderBy('name')->get();
+
+        return view('livewire.lab-requests', compact('labRequests', 'patients', 'labTests'));
     }
 }

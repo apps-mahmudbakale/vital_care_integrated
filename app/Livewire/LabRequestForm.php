@@ -13,10 +13,12 @@ class LabRequestForm extends Component
     public $patient;
     public $rows = [];
     public $status = 'Pending';
+    public $redirectRoute = null;
 
-    public function mount(Patient $patient)
+    public function mount(Patient $patient, $redirectRoute = null)
     {
         $this->patient = $patient;
+        $this->redirectRoute = $redirectRoute;
         $this->addRow();
     }
 
@@ -73,7 +75,10 @@ class LabRequestForm extends Component
         }
 
         session()->flash('success', 'Lab tests requested and billed successfully.');
-        
+
+        if ($this->redirectRoute === 'app.lab-requests.index') {
+            return redirect()->route('app.lab-requests.index');
+        }
         return redirect()->route('app.patients.show', $this->patient->id);
     }
 

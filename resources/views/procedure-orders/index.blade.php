@@ -48,6 +48,9 @@
         <div class="card-header border-bottom">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h5 class="card-title mb-0">Procedure Orders</h5>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newProcedureModal">
+                    <i class="ti tabler-plus me-1"></i> New Procedure Request
+                </button>
             </div>
             
             <!-- Tabs -->
@@ -173,4 +176,70 @@
         </div>
     </div>
 </div>
+
+<!-- New Procedure Request Modal -->
+<div class="modal fade" id="newProcedureModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="ti tabler-plus me-2"></i> New Procedure Request</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ route('app.procedure-orders.store') }}" method="POST">
+                @csrf
+                <div class="modal-body">
+                    <!-- Patient Search -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Select Patient <span class="text-danger">*</span></label>
+                        <select name="patient_id" id="procedure-patient-select" class="form-select" required style="width:100%">
+                            <option value=""></option>
+                            @foreach(\App\Models\Patient::with('user')->get() as $patient)
+                                <option value="{{ $patient->id }}">{{ $patient->user->FullName() }} ({{ $patient->hospital_no }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <!-- Procedure -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Procedure <span class="text-danger">*</span></label>
+                        <select name="procedure_id" class="form-select" required>
+                            <option value="">-- Select Procedure --</option>
+                            @foreach($procedures as $procedure)
+                                <option value="{{ $procedure->id }}">{{ $procedure->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="mb-3">
+                        <label class="form-label">Notes <span class="text-muted">(optional)</span></label>
+                        <textarea name="notes" class="form-control" rows="3" placeholder="Any special instructions or notes..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="ti tabler-device-floppy me-1"></i> Create Procedure Order
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    document.getElementById('newProcedureModal').addEventListener('shown.bs.modal', function() {
+        if (typeof jQuery !== 'undefined' && !$('#procedure-patient-select').hasClass('select2-hidden-accessible')) {
+            $('#procedure-patient-select').select2({
+                placeholder: 'Search by name or hospital number...',
+                allowClear: true,
+                width: '100%',
+                dropdownParent: $('#newProcedureModal')
+            });
+        }
+    });
+</script>
+@endpush
+
 @endsection

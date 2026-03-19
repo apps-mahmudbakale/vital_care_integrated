@@ -80,7 +80,7 @@
             $('.select2').each(function() {
                 if (!$(this).hasClass("select2-hidden-accessible")) {
                     $(this).select2({
-                        dropdownParent: $('#global-modal'),
+                        dropdownParent: $(this).closest('.modal'),
                         width: '100%',
                         allowClear: true
                     }).on('change', function (e) {

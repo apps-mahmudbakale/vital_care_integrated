@@ -66,6 +66,17 @@
         <input type="hidden" name="lab_id" value="{{ $labRequest->id }}">
         <input type="hidden" name="lab_test_id" value="{{ $labRequest->test_id }}">
         <input type="hidden" name="lab_template_id" value="{{ $labRequest->test->template_id }}">
+
+        @if($labRequest->result)
+        <div class="alert alert-warning d-flex align-items-center mb-4">
+            <i class="ti tabler-pencil me-2 fs-5"></i>
+            <div>Editing existing result — changes will overwrite the previous entry.</div>
+        </div>
+        @endif
+
+        @php
+            $existingItems = $labRequest->result?->items->keyBy('lab_template_item_id') ?? collect();
+        @endphp
         
         <h6 class="mb-3 px-1 fw-bold"><i class="ti tabler-list-details me-1"></i> Test Parameters Result Entry</h6>
         <div class="table-responsive rounded border">
@@ -85,7 +96,9 @@
                             </td>
                             <td class="py-3 pe-3">
                                 <input type="text" name="items[{{ $item->id }}]" class="form-control"
-                                    placeholder="Enter result..." required>
+                                    placeholder="Enter result..."
+                                    value="{{ $existingItems[$item->id]->value ?? '' }}"
+                                    required>
                             </td>
                         </tr>
                     @empty
@@ -109,7 +122,7 @@
                 </button>
             </div>
             <textarea name="pathologist_comments" id="pathologist_comments" class="form-control" rows="3" 
-                      placeholder="Enter general observations or professional interpretation here...">{{ $labRequest->findings }}</textarea>
+                      placeholder="Enter general observations or professional interpretation here...">{{ $labRequest->result?->pathologist_comments ?? $labRequest->findings }}</textarea>
         </div>
     </form>
 </div>

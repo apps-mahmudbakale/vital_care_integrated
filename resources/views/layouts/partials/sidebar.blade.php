@@ -119,6 +119,12 @@
                 <div>Consumable Requests</div>
             </a>
         </li>
+        <li class="menu-item {{ request()->is('app/dialysis*') ? 'active' : '' }}">
+            <a href="{{ route('app.dialysis.index') }}" class="menu-link">
+                <i class="icon-base ti tabler-droplet icon-22px me-3"></i>
+                <div>Dialysis</div>
+            </a>
+        </li>
 
         <li class="menu-item {{ request()->is('app/billing*') ? 'active' : '' }}">
             <a href="{{ route('app.billing.index') }}" class="menu-link">

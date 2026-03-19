@@ -159,6 +159,29 @@ class ReportController extends Controller
         $startDate = $request->input('start_date', Carbon::now()->startOfMonth());
         $endDate = $request->input('end_date', Carbon::now()->endOfMonth());
 
+        // Pre-load all payment methods for lookup
+        $paymentMethods = \App\Models\PaymentMethod::pluck('name', 'id');
+
+        // Payments by method — handles both payment_method_id and legacy payment_method (stores ID)
+        $paymentsByMethod = Payment::with('paymentMethod')
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->get()
+            ->groupBy(function ($payment) use ($paymentMethods) {
+                // Try relationship first, then fall back to payment_method column as ID lookup
+                return $payment->paymentMethod?->name
+                    ?? $paymentMethods[$payment->payment_method] 
+                    ?? $payment->payment_method 
+                    ?? 'Unknown';
+            })
+            ->map(function ($group, $method) {
+                return [
+                    'method' => $method,
+                    'total' => $group->sum('paying_amount'),
+                    'count' => $group->count(),
+                ];
+            })
+            ->values();
+
         $data = [
             'total_billings' => Billing::whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
             'total_payments' => Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount'),
@@ -171,17 +194,7 @@ class ReportController extends Controller
                 ->whereBetween('created_at', [$startDate, $endDate])
                 ->groupBy('service')
                 ->get(),
-            'payments_by_method' => Payment::selectRaw('payment_method, SUM(paying_amount) as total, COUNT(*) as count')
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->groupBy('payment_method')
-                ->get()
-                ->map(function ($group) {
-                    return [
-                        'method' => $group->payment_method ?? 'Unknown',
-                        'total' => $group->total,
-                        'count' => $group->count
-                    ];
-                }),
+            'payments_by_method' => $paymentsByMethod,
             'daily_revenue' => Payment::selectRaw('DATE(created_at) as date, SUM(paying_amount) as total')
                 ->whereBetween('created_at', [$startDate, $endDate])
                 ->groupBy('date')
@@ -234,5 +247,68 @@ class ReportController extends Controller
         ];
 
         return view('reports.radiologists', $data);
+    }
+
+    public function revenue(Request $request)
+    {
+        $startDate = $request->input('start_date', Carbon::now()->startOfMonth());
+        $endDate = $request->input('end_date', Carbon::now()->endOfMonth());
+
+        // Daily revenue
+        $dailyRevenue = Payment::selectRaw('DATE(created_at) as date, SUM(paying_amount) as total')
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->groupBy('date')
+            ->orderBy('date')
+            ->get();
+
+        // Revenue by payment method — resolve IDs to names
+        $paymentMethodNames = \App\Models\PaymentMethod::pluck('name', 'id');
+        $revenueByMethod = Payment::whereBetween('created_at', [$startDate, $endDate])
+            ->get()
+            ->groupBy(function ($p) use ($paymentMethodNames) {
+                return $paymentMethodNames[$p->payment_method_id ?? $p->payment_method] 
+                    ?? $p->payment_method 
+                    ?? 'Unknown';
+            })
+            ->map(function ($group, $method) {
+                return (object)[
+                    'payment_method' => $method,
+                    'total' => $group->sum('paying_amount'),
+                    'count' => $group->count(),
+                ];
+            })
+            ->values();
+
+        // Revenue by service type
+        $revenueByService = Billing::selectRaw('service, SUM(amount) as total, COUNT(*) as count')
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->groupBy('service')
+            ->get();
+
+        // Monthly revenue comparison
+        $monthlyRevenue = Payment::selectRaw('MONTH(created_at) as month, YEAR(created_at) as year, SUM(paying_amount) as total')
+            ->whereYear('created_at', Carbon::now()->year)
+            ->groupBy('year', 'month')
+            ->orderBy('month')
+            ->get();
+
+        // Outstanding vs Paid
+        $outstandingBalance = Billing::where('status', 0)->sum('amount');
+        $paidAmount = Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount');
+
+        $data = [
+            'total_revenue' => Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount'),
+            'total_billings' => Billing::whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
+            'outstanding_balance' => $outstandingBalance,
+            'paid_amount' => $paidAmount,
+            'daily_revenue' => $dailyRevenue,
+            'revenue_by_method' => $revenueByMethod,
+            'revenue_by_service' => $revenueByService,
+            'monthly_revenue' => $monthlyRevenue,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+        ];
+
+        return view('reports.revenue', $data);
     }
 }

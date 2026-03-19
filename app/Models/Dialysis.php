@@ -9,6 +9,8 @@ class Dialysis extends Model
 {
     use HasHmoPricing;
 
+    protected $table = 'dialysis';
+
     protected $fillable = [
         'name',
         'price',

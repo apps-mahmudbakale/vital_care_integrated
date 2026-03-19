@@ -102,6 +102,11 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], func
     Route::get('consumable-requests/{consumableRequest}/fill', [\App\Http\Controllers\ConsumableRequestController::class, 'fill'])->name('consumable-requests.fill');
     Route::post('consumable-requests/{consumableRequest}/dispense', [\App\Http\Controllers\ConsumableRequestController::class, 'dispense'])->name('consumable-requests.dispense');
 
+    // Dialysis
+    Route::get('dialysis', function () {
+        return view('dialysis.index');
+    })->name('dialysis.index');
+
     // Lab AI
     Route::post('lab-ai/analyze', [\App\Http\Controllers\LabAiController::class, 'analyze'])->name('lab-ai.analyze');
     Route::post('lab-ai/{labRequest}/generate', [\App\Http\Controllers\LabAiController::class, 'generate'])->name('lab-ai.generate');
@@ -121,5 +126,6 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], func
         Route::get('/antenatal', [SettingsController::class, 'antenatal'])->name('antenatal');
         Route::get('/consumables', [SettingsController::class, 'consumables'])->name('consumables');
         Route::get('/procedure', [SettingsController::class, 'procedure'])->name('procedure');
+        Route::get('/dialysis', [SettingsController::class, 'dialysis'])->name('dialysis');
     });
 });

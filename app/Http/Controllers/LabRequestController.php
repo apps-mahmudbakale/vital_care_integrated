@@ -101,7 +101,7 @@ class LabRequestController extends Controller
 
     public function findings(LabRequest $labRequest)
     {
-        // dd($labRequest->test->template->items);
+        $labRequest->load(['result.items']);
         return view('lab-requests.findings', compact('labRequest'));
     }
 

@@ -11,12 +11,80 @@ class RadiologyRequests extends Base
     use WithPagination;
 
     public $patientId;
-    public $status;
+    public $status = 'pending';
     public $priority;
     public $perPage = 10;
+    public $searchPatient = '';
 
     public $selectedRequestId;
     public $findings;
+
+    public $newRequestPatientId = null;
+    public $newRows = [];
+
+    public function mount()
+    {
+        $this->addNewRow();
+    }
+
+    public function setNewRequestPatient($patientId)
+    {
+        $this->newRequestPatientId = $patientId ?: null;
+    }
+
+    public function addNewRow()
+    {
+        $this->newRows[] = ['radiology_test_id' => '', 'priority' => 'Regular', 'request_note' => ''];
+    }
+
+    public function removeNewRow($index)
+    {
+        if (count($this->newRows) > 1) {
+            unset($this->newRows[$index]);
+            $this->newRows = array_values($this->newRows);
+        }
+    }
+
+    public function submitNewRequest()
+    {
+        $this->validate([
+            'newRequestPatientId' => 'required|exists:patients,id',
+            'newRows.*.radiology_test_id' => 'required|exists:radiology_tests,id',
+            'newRows.*.priority' => 'required',
+        ], [
+            'newRequestPatientId.required' => 'Please select a patient.',
+            'newRows.*.radiology_test_id.required' => 'Please select a test.',
+        ]);
+
+        $serviceHandler = new \App\Services\ServiceRequestHandler();
+        $billRef = str()->random(6);
+
+        foreach ($this->newRows as $row) {
+            RadiologyRequest::create([
+                'patient_id' => $this->newRequestPatientId,
+                'radiology_test_id' => $row['radiology_test_id'],
+                'user_id' => auth()->id(),
+                'request_ref' => $billRef,
+                'request_note' => $row['request_note'] ?? null,
+                'priority' => $row['priority'],
+                'status' => 'Pending',
+            ]);
+
+            $test = \App\Models\RadiologyTest::find($row['radiology_test_id']);
+            $serviceHandler->handleServiceRequest(
+                $test->name,
+                $this->newRequestPatientId,
+                'radiology',
+                $billRef,
+                1
+            );
+        }
+
+        $this->newRows = [];
+        $this->addNewRow();
+        $this->newRequestPatientId = null;
+        $this->dispatch('new-radiology-request-saved');
+    }
 
     public function checkPayment($requestId)
     {
@@ -63,7 +131,8 @@ class RadiologyRequests extends Base
     public function render()
     {
         $patients = \App\Models\Patient::with('user')->get();
-        $radiologyRequests = RadiologyRequest::query()
+        
+        $query = RadiologyRequest::query()
             ->with(['patient.user', 'test', 'user', 'result'])
             ->when(auth()->user()->hasRole('patient'), function ($query) {
                 $query->whereHas('patient', function ($q) {
@@ -73,15 +142,35 @@ class RadiologyRequests extends Base
             ->when($this->patientId, function ($query) {
                 $query->where('patient_id', $this->patientId);
             })
-            ->when($this->status, function ($query) {
-                $query->where('status', $this->status);
-            })
             ->when($this->priority, function ($query) {
                 $query->where('priority', $this->priority);
-            })
-            ->latest()
-            ->paginate($this->perPage);
+            });
 
-        return view('livewire.radiology-requests', compact('radiologyRequests', 'patients'));
+        // Filter by tab status
+        if ($this->status === 'pending') {
+            // Pending: Requests without study_instance_uid (waiting for image upload)
+            $query->whereNull('study_instance_uid');
+        } elseif ($this->status === 'awaiting_result') {
+            // Awaiting Result Entry: Has study_instance_uid but no findings/result
+            $query->whereNotNull('study_instance_uid')
+                  ->where('status', '!=', 'Completed')
+                  ->doesntHave('result');
+        } elseif ($this->status === 'awaiting_approval') {
+            // Awaiting Approval: Has result but not approved
+            $query->whereHas('result', function ($q) {
+                $q->where('is_approved', false);
+            });
+        } elseif ($this->status === 'approved') {
+            // Approved/Completed: Has approved result
+            $query->whereHas('result', function ($q) {
+                $q->where('is_approved', true);
+            });
+        }
+
+        $radiologyRequests = $query->latest()->paginate($this->perPage);
+
+        $radiologyTests = \App\Models\RadiologyTest::orderBy('name')->get();
+
+        return view('livewire.radiology-requests', compact('radiologyRequests', 'patients', 'radiologyTests'));
     }
 }

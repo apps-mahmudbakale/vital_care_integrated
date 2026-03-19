@@ -255,7 +255,7 @@
                 <div class="card-body">
                     <h4 class="mb-2 pb-1">Dialysis</h4>
                     <p class="small">Manage Dialysis Packages, Pricing, Services</p>
-                    <a href="" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+                    <a href="{{ route('app.settings.dialysis') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
                 </div>
             </div>
         </div>

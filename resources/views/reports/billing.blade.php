@@ -122,11 +122,13 @@
                     <h5 class="card-title mb-0">Payment Methods</h5>
                 </div>
                 <div class="card-body">
-                    <div class="table-responsive">
+                    <canvas id="paymentMethodChart" style="max-height: 220px;"></canvas>
+                    <div class="table-responsive mt-3">
                         <table class="table table-sm">
                             <thead>
                                 <tr>
                                     <th>Method</th>
+                                    <th class="text-end">Count</th>
                                     <th class="text-end">Amount</th>
                                 </tr>
                             </thead>
@@ -134,6 +136,7 @@
                                 @foreach($payments_by_method as $payment)
                                 <tr>
                                     <td>{{ $payment['method'] }}</td>
+                                    <td class="text-end">{{ $payment['count'] }}</td>
                                     <td class="text-end">₦{{ number_format($payment['total'], 2) }}</td>
                                 </tr>
                                 @endforeach
@@ -179,6 +182,7 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+// Daily Revenue Bar Chart
 const ctx = document.getElementById('revenueChart').getContext('2d');
 new Chart(ctx, {
     type: 'bar',
@@ -192,12 +196,52 @@ new Chart(ctx, {
     },
     options: {
         scales: {
-            y: {
-                beginAtZero: true
-            }
+            y: { beginAtZero: true }
         }
     }
 });
+
+// Payment Methods Doughnut Chart
+const methodLabels = {!! json_encode(collect($payments_by_method)->pluck('method')->values()) !!};
+const methodTotals = {!! json_encode(collect($payments_by_method)->pluck('total')->values()) !!};
+const methodColors = ['#696cff','#71dd37','#ffab00','#ff3e1d','#03c3ec','#8592a3','#a8b1bb'];
+
+if (methodLabels.length > 0) {
+    const pmCtx = document.getElementById('paymentMethodChart').getContext('2d');
+    new Chart(pmCtx, {
+        type: 'doughnut',
+        data: {
+            labels: methodLabels,
+            datasets: [{
+                data: methodTotals,
+                backgroundColor: methodColors.slice(0, methodLabels.length),
+                borderWidth: 2,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { boxWidth: 12, padding: 10 }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(ctx) {
+                            return ctx.label + ': ₦' + Number(ctx.raw).toLocaleString();
+                        }
+                    }
+                }
+            }
+        }
+    });
+} else {
+    document.getElementById('paymentMethodChart').insertAdjacentHTML(
+        'beforebegin', '<p class="text-muted text-center py-3 mb-0">No payment data for this period.</p>'
+    );
+    document.getElementById('paymentMethodChart').style.display = 'none';
+}
 </script>
 @endpush
 @endsection

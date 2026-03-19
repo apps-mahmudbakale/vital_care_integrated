@@ -23,8 +23,9 @@ class RadiologistController extends Controller
         $users = User::whereDoesntHave('radiologistProfile')
             ->orderBy('firstname')
             ->get();
+        $categories = \App\Models\RadiologyCategory::all();
 
-        return view('radiologists.create', compact('users'));
+        return view('radiologists.create', compact('users', 'categories'));
     }
 
     public function store(Request $request)
@@ -34,15 +35,32 @@ class RadiologistController extends Controller
             'rate_per_report' => 'required|numeric|min:0',
             'license_number' => 'nullable|string|max:255',
             'specialization' => 'nullable|string|max:255',
+            'category_rates' => 'nullable|array',
+            'category_rates.*' => 'nullable|numeric|min:0',
         ]);
 
-        $radiologist = RadiologistProfile::create($request->all());
+        $radiologist = RadiologistProfile::create($request->only([
+            'user_id', 'rate_per_report', 'license_number', 'specialization'
+        ]));
 
         // Create wallet
         RadiologistWallet::create([
             'radiologist_profile_id' => $radiologist->id,
             'balance' => 0,
         ]);
+
+        // Save category-specific rates
+        if ($request->has('category_rates')) {
+            foreach ($request->category_rates as $categoryId => $rate) {
+                if ($rate !== null && $rate !== '') {
+                    \App\Models\RadiologistCategoryRate::create([
+                        'radiologist_profile_id' => $radiologist->id,
+                        'radiology_category_id' => $categoryId,
+                        'rate_per_report' => $rate,
+                    ]);
+                }
+            }
+        }
 
         return redirect()->route('app.radiologists.index')
             ->with('success', 'Radiologist added successfully.');

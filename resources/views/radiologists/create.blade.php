@@ -65,6 +65,38 @@
                             @enderror
                         </div>
 
+                        <!-- Category-Specific Rates -->
+                        @if($categories->count())
+                        <div class="mb-3">
+                            <label class="form-label">Category-Specific Rates (Optional)</label>
+                            <p class="text-muted small mb-2">Override the default rate for specific imaging modalities. Leave blank to use the default rate.</p>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-sm">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Category</th>
+                                            <th style="width: 200px;">Rate per Report (₦)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($categories as $category)
+                                        <tr>
+                                            <td>{{ $category->name }}</td>
+                                            <td>
+                                                <input type="number" step="0.01" min="0"
+                                                    name="category_rates[{{ $category->id }}]"
+                                                    class="form-control form-control-sm"
+                                                    placeholder="Use default"
+                                                    value="{{ old('category_rates.' . $category->id) }}">
+                                            </td>
+                                        </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        @endif
+
                         <div class="d-flex justify-content-end gap-2">
                             <a href="{{ route('app.radiologists.index') }}" class="btn btn-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">

@@ -1,20 +1,302 @@
 @extends('layouts.app')
 
-@section('title', 'Analytics Dashboard')
+@section('title', 'Dashboard')
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('assets/vendor/css/pages/cards-advance.css') }}" />
+<style>
+    .stat-card {
+        border-radius: 12px;
+        border: none;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.08) !important;
+    }
+    .stat-icon {
+        width: 48px; height: 48px;
+        border-radius: 12px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.4rem;
+        flex-shrink: 0;
+    }
+    .quick-link-card {
+        border-radius: 12px;
+        border: 1.5px solid #e9ecef;
+        transition: all 0.15s ease;
+        text-decoration: none;
+        color: inherit;
+        display: block;
+    }
+    .quick-link-card:hover {
+        border-color: #0d6efd;
+        background: #f0f5ff;
+        color: inherit;
+        transform: translateY(-1px);
+    }
+</style>
 @endpush
 
 @section('content')
-    <!-- Paste all the content from your original <div class="container-xxl flex-grow-1 container-p-y"> ... </div> here -->
-    <h4 class="py-3 mb-4">Analytics Dashboard</h4>
-
-    <div class="row g-6">
-        <!-- Your cards, charts, tables etc. -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="mb-0">Dashboard</h4>
+        <small class="text-muted">{{ now()->format('l, d F Y') }}</small>
     </div>
+    <div class="text-muted small">
+        <i class="ti tabler-user me-1"></i> {{ auth()->user()->firstname }} {{ auth()->user()->lastname }}
+    </div>
+</div>
+
+{{-- Stats Row --}}
+<div class="row g-4 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-label-primary">
+                    <i class="ti tabler-users text-primary"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold">{{ number_format($stats['patients_total']) }}</div>
+                    <div class="text-muted small">Total Patients</div>
+                    @if($stats['patients_today'] > 0)
+                    <div class="text-success small">+{{ $stats['patients_today'] }} today</div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-label-info">
+                    <i class="ti tabler-clipboard-check text-info"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold">{{ number_format($stats['checkins_today']) }}</div>
+                    <div class="text-muted small">Check-ins Today</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-label-warning">
+                    <i class="ti tabler-bed text-warning"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold">{{ number_format($stats['admissions_active']) }}</div>
+                    <div class="text-muted small">Active Admissions</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-label-success">
+                    <i class="ti tabler-currency-naira text-success"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold">₦{{ number_format($stats['revenue_today'], 0) }}</div>
+                    <div class="text-muted small">Revenue Today</div>
+                    <div class="text-muted small">₦{{ number_format($stats['revenue_month'], 0) }} this month</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Pending Requests Row --}}
+<div class="row g-4 mb-4">
+    <div class="col-6 col-md-4">
+        <a href="{{ route('app.lab-requests.index') }}" class="quick-link-card card shadow-sm p-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="stat-icon bg-label-danger">
+                    <i class="ti tabler-flask text-danger"></i>
+                </div>
+                <div>
+                    <div class="fs-5 fw-bold">{{ $stats['lab_pending'] }}</div>
+                    <div class="text-muted small">Lab Requests Pending</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4">
+        <a href="{{ route('app.radiology-requests.index') }}" class="quick-link-card card shadow-sm p-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="stat-icon bg-label-secondary">
+                    <i class="ti tabler-radioactive text-secondary"></i>
+                </div>
+                <div>
+                    <div class="fs-5 fw-bold">{{ $stats['radiology_pending'] }}</div>
+                    <div class="text-muted small">Radiology Pending</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4">
+        <a href="{{ route('app.drug-requests.index') }}" class="quick-link-card card shadow-sm p-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="stat-icon bg-label-warning">
+                    <i class="ti tabler-pill text-warning"></i>
+                </div>
+                <div>
+                    <div class="fs-5 fw-bold">{{ $stats['drug_pending'] }}</div>
+                    <div class="text-muted small">Pharmacy Pending</div>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+{{-- Chart + Recent Activity --}}
+<div class="row g-4 mb-4">
+    {{-- Revenue Chart --}}
+    <div class="col-md-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">Revenue — Last 6 Months</h6>
+            </div>
+            <div class="card-body">
+                <div id="revenueChart"></div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Quick Links --}}
+    <div class="col-md-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header">
+                <h6 class="mb-0">Quick Actions</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <a href="{{ route('app.patients.create') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-user-plus fs-3 text-primary d-block mb-1"></i>
+                            <small>New Patient</small>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="{{ route('app.appointments.create') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-calendar-plus fs-3 text-info d-block mb-1"></i>
+                            <small>Appointment</small>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="{{ route('app.billing.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-receipt fs-3 text-success d-block mb-1"></i>
+                            <small>Billing</small>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="{{ route('app.admissions.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-bed fs-3 text-warning d-block mb-1"></i>
+                            <small>Admissions</small>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="{{ route('app.lab-requests.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-flask fs-3 text-danger d-block mb-1"></i>
+                            <small>Laboratory</small>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="{{ route('app.reports.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-chart-bar fs-3 text-secondary d-block mb-1"></i>
+                            <small>Reports</small>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- Recent Check-ins --}}
+<div class="card shadow-sm">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Recent Check-ins</h6>
+        <a href="{{ route('app.patients.index') }}" class="btn btn-sm btn-label-primary">View All</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Patient</th>
+                    <th>Hospital No.</th>
+                    <th>Date</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($recentCheckins as $checkin)
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="avatar avatar-sm">
+                                <div class="avatar-initial rounded-circle bg-label-primary">
+                                    {{ strtoupper(substr($checkin->patient->user->firstname ?? 'P', 0, 1)) }}
+                                </div>
+                            </div>
+                            <span class="fw-medium">{{ $checkin->patient->user->firstname }} {{ $checkin->patient->user->lastname }}</span>
+                        </div>
+                    </td>
+                    <td><span class="badge bg-label-secondary">{{ $checkin->patient->hospital_no }}</span></td>
+                    <td class="text-muted small">{{ $checkin->created_at->format('d M Y, H:i') }}</td>
+                    <td>
+                        <a href="{{ route('app.patients.show', $checkin->patient_id) }}" class="btn btn-sm btn-icon btn-label-primary">
+                            <i class="ti tabler-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+                @empty
+                <tr>
+                    <td colspan="4" class="text-center text-muted py-4">No check-ins today.</td>
+                </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/js/dashboards-analytics.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const labels = @json($monthLabels);
+    const data   = @json($monthlyRevenue);
+
+    const options = {
+        series: [{ name: 'Revenue (₦)', data: data }],
+        chart: {
+            type: 'area',
+            height: 220,
+            toolbar: { show: false },
+            sparkline: { enabled: false }
+        },
+        stroke: { curve: 'smooth', width: 2 },
+        fill: {
+            type: 'gradient',
+            gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.05 }
+        },
+        colors: ['#0d6efd'],
+        xaxis: { categories: labels },
+        yaxis: {
+            labels: {
+                formatter: val => '₦' + Number(val).toLocaleString()
+            }
+        },
+        tooltip: {
+            y: { formatter: val => '₦' + Number(val).toLocaleString() }
+        },
+        dataLabels: { enabled: false },
+        grid: { borderColor: '#f1f1f1' }
+    };
+
+    new ApexCharts(document.querySelector('#revenueChart'), options).render();
+});
+</script>
 @endpush

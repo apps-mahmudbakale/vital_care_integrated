@@ -1,14 +1,21 @@
 <div>
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="mb-0">Consumable Requests</h4>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newConsumableModal">
+            <i class="ti tabler-plus me-1"></i> New Consumable Request
+        </button>
+    </div>
+
     <div class="card">
         <div class="card-header border-bottom">
-            <h5 class="card-title mb-3">Consumable Requests</h5>
             <div class="d-flex justify-content-between align-items-center row pb-2 gap-3 gap-md-0">
-                <div class="col-md-4 user_role">
-                    <input wire:model.live="search" type="text" class="form-control" placeholder="Search Patient or Consumable...">
+                <div class="col-md-4">
+                    <input wire:model.live="search" type="text" class="form-control" placeholder="Search patient or consumable...">
                 </div>
-                <div class="col-md-4 user_plan">
-                    <select wire:model.live="status" class="form-select text-capitalize">
-                        <option value=""> All Status </option>
+                <div class="col-md-3">
+                    <select wire:model.live="status" class="form-select">
+                        <option value="">All Status</option>
                         <option value="pending">Pending</option>
                         <option value="dispensed">Dispensed</option>
                         <option value="cancelled">Cancelled</option>
@@ -31,51 +38,47 @@
                 </thead>
                 <tbody>
                     @forelse($requests as $request)
-                        <tr>
-                            <td>{{ $request->created_at->format('d M Y H:i') }}</td>
-                            <td>
-                                <div class="d-flex justify-content-start align-items-center user-name">
-                                    <div class="d-flex flex-column">
-                                        <a href="{{ route('patient.show', $request->patient_id) }}" class="text-body text-truncate">
-                                            <span class="fw-semibold">{{ $request->patient->user->firstname }} {{ $request->patient->user->lastname }}</span>
-                                        </a>
-                                        <small class="text-muted">{{ $request->patient->card_number }}</small>
-                                    </div>
-                                </div>
-                            </td>
-                            <td>{{ $request->consumable->name }}</td>
-                            <td>{{ $request->quantity }}</td>
-                            <td>
-                                @if($request->status == 'pending')
-                                    <span class="badge bg-label-warning">Pending</span>
-                                @elseif($request->status == 'dispensed')
-                                    <span class="badge bg-label-success">Dispensed</span>
-                                @else
-                                    <span class="badge bg-label-danger">Cancelled</span>
-                                @endif
-                            </td>
-                            <td>{{ $request->user->firstname ?? 'System' }}</td>
-                            <td>
-                                <div class="d-flex align-items-center">
+                    <tr>
+                        <td>{{ $request->created_at->format('d M Y H:i') }}</td>
+                        <td>
+                            <a href="{{ route('app.patients.show', $request->patient_id) }}" class="fw-semibold text-primary">
+                                {{ $request->patient->user->firstname }} {{ $request->patient->user->lastname }}
+                            </a>
+                            <div><small class="text-muted">{{ $request->patient->hospital_no }}</small></div>
+                        </td>
+                        <td>{{ $request->consumable->name }}</td>
+                        <td>{{ $request->quantity }}</td>
+                        <td>
+                            <span class="badge bg-label-{{ $request->status == 'dispensed' ? 'success' : ($request->status == 'cancelled' ? 'danger' : 'warning') }}">
+                                {{ ucfirst($request->status) }}
+                            </span>
+                        </td>
+                        <td>{{ $request->user->firstname ?? 'System' }}</td>
+                        <td>
+                            <div class="dropdown">
+                                <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
+                                    <i class="icon-base ti tabler-dots-vertical icon-md"></i>
+                                </button>
+                                <div class="dropdown-menu dropdown-menu-end">
                                     @if($request->status == 'pending')
-                                        <a href="javascript:;" class="text-body me-2" onclick="openFillModal({{ $request->id }}, '{{ $request->bill_ref }}')" title="Fill Request">
-                                            <i class="ti tabler-box text-primary"></i>
-                                        </a>
-                                    @endif
-                                    <a href="javascript:;" class="text-body" data-bs-toggle="dropdown">
-                                        <i class="ti tabler-dots-vertical"></i>
+                                    <a href="javascript:;" class="dropdown-item text-primary" onclick="openFillModal({{ $request->id }}, '{{ $request->bill_ref }}')">
+                                        <i class="icon-base ti tabler-box icon-xs me-2"></i> Fill Request
                                     </a>
-                                    <div class="dropdown-menu dropdown-menu-end">
-                                        <a href="javascript:;" onclick="openShowModal({{ $request->id }})" class="dropdown-item">View Details</a>
-                                        <a href="javascript:;" onclick="openPrintModal({{ $request->id }})" class="dropdown-item">Print</a>
-                                    </div>
+                                    @endif
+                                    <a href="javascript:;" onclick="openShowModal({{ $request->id }})" class="dropdown-item">
+                                        <i class="icon-base ti tabler-eye icon-xs me-2"></i> View Details
+                                    </a>
+                                    <a href="javascript:;" onclick="openPrintModal({{ $request->id }})" class="dropdown-item">
+                                        <i class="icon-base ti tabler-printer icon-xs me-2"></i> Print
+                                    </a>
                                 </div>
-                            </td>
-                        </tr>
+                            </div>
+                        </td>
+                    </tr>
                     @empty
-                        <tr>
-                            <td colspan="7" class="text-center py-4">No requests found.</td>
-                        </tr>
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-5">No requests found.</td>
+                    </tr>
                     @endforelse
                 </tbody>
             </table>
@@ -84,4 +87,114 @@
             {{ $requests->links() }}
         </div>
     </div>
+
+    <!-- New Consumable Request Modal -->
+    <div class="modal fade" id="newConsumableModal" tabindex="-1" aria-hidden="true" wire:ignore.self>
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="ti tabler-plus me-2"></i> New Consumable Request</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Patient Search -->
+                    <div class="mb-4" wire:ignore>
+                        <label class="form-label fw-semibold">Select Patient <span class="text-danger">*</span></label>
+                        <select id="consumable-patient-select" style="width:100%">
+                            <option value=""></option>
+                            @foreach($patients as $patient)
+                                <option value="{{ $patient->id }}">{{ $patient->user->FullName() }} ({{ $patient->hospital_no }})</option>
+                            @endforeach
+                        </select>
+                        @error('newRequestPatientId') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                    </div>
+
+                    <!-- Consumable Rows -->
+                    @foreach($newRows as $index => $row)
+                    <div class="card mb-3 border border-label-primary">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="mb-0">Item #{{ $index + 1 }}</h6>
+                                @if(count($newRows) > 1)
+                                <button type="button" class="btn btn-sm btn-label-danger" wire:click="removeNewRow({{ $index }})">
+                                    <i class="ti tabler-trash icon-xs me-1"></i> Remove
+                                </button>
+                                @endif
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Consumable <span class="text-danger">*</span></label>
+                                    <select wire:model="newRows.{{ $index }}.consumable_id" class="form-select">
+                                        <option value="">-- Select Consumable --</option>
+                                        @foreach($consumables as $consumable)
+                                            <option value="{{ $consumable->id }}">{{ $consumable->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error("newRows.$index.consumable_id") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Quantity <span class="text-danger">*</span></label>
+                                    <input type="number" wire:model="newRows.{{ $index }}.quantity" class="form-control" min="1" value="1">
+                                    @error("newRows.$index.quantity") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Notes</label>
+                                    <input type="text" wire:model="newRows.{{ $index }}.notes" class="form-control" placeholder="Optional...">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    @endforeach
+
+                    <button type="button" class="btn btn-label-primary btn-sm" wire:click="addNewRow">
+                        <i class="ti tabler-plus icon-xs me-1"></i> Add Another Item
+                    </button>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" wire:click="submitNewRequest" wire:loading.attr="disabled">
+                        <span wire:loading wire:target="submitNewRequest" class="spinner-border spinner-border-sm me-1"></span>
+                        Submit Request
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @push('scripts')
+    <script>
+        (function() {
+            function initConsumablePatientSelect() {
+                if (typeof jQuery === 'undefined') return;
+                const $sel = $('#consumable-patient-select');
+                if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+                $sel.select2({
+                    placeholder: 'Search by name or hospital number...',
+                    allowClear: true,
+                    width: '100%',
+                    dropdownParent: $('#newConsumableModal')
+                }).on('change', function() {
+                    @this.call('setNewRequestPatient', $(this).val() || null);
+                });
+            }
+
+            document.getElementById('newConsumableModal').addEventListener('shown.bs.modal', function() {
+                initConsumablePatientSelect();
+            });
+
+            document.getElementById('newConsumableModal').addEventListener('hidden.bs.modal', function() {
+                if (typeof jQuery !== 'undefined') {
+                    const $sel = $('#consumable-patient-select');
+                    if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
+                }
+                @this.call('setNewRequestPatient', null);
+            });
+
+            Livewire.on('new-request-saved', () => {
+                $('#newConsumableModal').modal('hide');
+                Swal.fire({ title: 'Success!', text: 'Consumable request submitted.', icon: 'success', timer: 2000, showConfirmButton: false });
+            });
+        })();
+    </script>
+    @endpush
 </div>

@@ -1,5 +1,40 @@
 <div>
-     <div class="card mb-4">
+    <!-- Header with New Request Button -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="mb-0">Radiology Requests</h4>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newRequestModal">
+            <i class="ti tabler-plus me-1"></i> New Investigation Request
+        </button>
+    </div>
+
+    <!-- Tabs for Status -->
+    <div class="card mb-4">
+        <div class="card-header border-bottom">
+            <ul class="nav nav-tabs" role="tablist">
+                <li class="nav-item">
+                    <a class="nav-link {{ $status === 'pending' ? 'active' : '' }}" wire:click="$set('status', 'pending')" href="javascript:void(0)">
+                        <i class="ti tabler-clock me-1"></i> Pending Requests
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ $status === 'awaiting_result' ? 'active' : '' }}" wire:click="$set('status', 'awaiting_result')" href="javascript:void(0)">
+                        <i class="ti tabler-hourglass-high me-1"></i> Awaiting Result Entry
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ $status === 'awaiting_approval' ? 'active' : '' }}" wire:click="$set('status', 'awaiting_approval')" href="javascript:void(0)">
+                        <i class="ti tabler-alert-circle me-1"></i> Awaiting Approval
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ $status === 'approved' ? 'active' : '' }}" wire:click="$set('status', 'approved')" href="javascript:void(0)">
+                        <i class="ti tabler-check me-1"></i> Approved / Completed
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Filters -->
         <div class="card-body">
             <div class="row g-3 align-items-end">
                 <div class="col-md-4" wire:ignore>
@@ -12,16 +47,6 @@
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label">Status</label>
-                    <select wire:model.live="status" class="form-select">
-                        <option value="">All Status</option>
-                        <option value="Pending">Pending</option>
-                        <option value="Processing">Processing</option>
-                        <option value="Completed">Completed</option>
-                        <option value="Cancelled">Cancelled</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
                     <label class="form-label">Priority</label>
                     <select wire:model.live="priority" class="form-select">
                         <option value="">All Priorities</option>
@@ -30,7 +55,7 @@
                         <option value="Emergency">Emergency</option>
                     </select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-6">
                     <button type="button" wire:click="$refresh" class="btn btn-primary me-2">
                         <i class="icon-base ti tabler-refresh me-1"></i> Refresh
                     </button>
@@ -111,7 +136,7 @@
                                     <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                                 </button>
                                 <div class="dropdown-menu dropdown-menu-end">
-                                    @if(!$request->study_instance_uid && $request->status !== 'Completed')
+                                    @if($request->study_instance_uid == '')
                                     <a class="dropdown-item" href="javascript:void(0)"
                                         onclick="openUploadModal({{ $request->id }}, '{{ $request->patient->hospital_no }}', '{{ $request->test->name }}')">
                                         <i class="icon-base ti tabler-upload icon-xs me-2"></i> Upload Images
@@ -130,6 +155,15 @@
                                         data-bs-target="#global-modal"
                                         data-url="{{ route('app.radiology-requests.findings', $request->id) }}">
                                         <i class="icon-base ti tabler-notebook icon-xs me-2"></i> Record Result / Findings
+                                    </a>
+                                    @endif
+
+                                    @if($request->result && !$request->result->is_approved && $status === 'awaiting_approval')
+                                    <a class="dropdown-item text-warning" href="javascript:void(0)"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#global-modal"
+                                        data-url="{{ route('app.radiology-requests.findings', $request->id) }}">
+                                        <i class="icon-base ti tabler-pencil icon-xs me-2"></i> Edit Result
                                     </a>
                                     @endif
 
@@ -160,14 +194,14 @@
                                     </a>
                                     @endif
 
-                                    @if($request->status !== 'Completed' && !$request->result)
+                                    @if($status === 'awaiting_approval')
                                     <a class="dropdown-item" href="javascript:void(0)" 
                                         data-bs-toggle="modal" 
                                         data-bs-target="#global-modal" 
                                         data-url="{{ route('app.radiology-requests.edit', $request->id) }}">
                                         <i class="icon-base ti tabler-edit icon-xs me-2"></i> Edit
                                     </a>
-                                     @endif
+                                    @endif
                                     <form action="{{ route('app.radiology-requests.destroy', $request->id) }}" method="POST" class="delete-form">
                                         @csrf
                                         @method('DELETE')
@@ -469,4 +503,120 @@
         })();
     </script>
     @endpush
+
+    <!-- New Radiology Request Modal -->
+    <div class="modal fade" id="newRequestModal" tabindex="-1" aria-hidden="true" wire:ignore.self>
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="ti tabler-plus me-2"></i> New Investigation Request
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Patient Search -->
+                    <div class="mb-4" wire:ignore>
+                        <label class="form-label fw-semibold">Select Patient <span class="text-danger">*</span></label>
+                        <select id="new-request-patient-select" class="form-select" style="width:100%">
+                            <option value=""></option>
+                            @foreach($patients as $patient)
+                                <option value="{{ $patient->id }}">
+                                    {{ $patient->user->FullName() }} ({{ $patient->hospital_no }})
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('newRequestPatientId') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                        <div class="form-text">Search by patient name or hospital number</div>
+                    </div>
+
+                    <!-- Test Rows -->
+                    @foreach($newRows as $index => $row)
+                    <div class="card mb-3 border border-label-primary">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="mb-0">Test #{{ $index + 1 }}</h6>
+                                @if(count($newRows) > 1)
+                                <button type="button" class="btn btn-sm btn-label-danger" wire:click="removeNewRow({{ $index }})">
+                                    <i class="ti tabler-trash icon-xs me-1"></i> Remove
+                                </button>
+                                @endif
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Radiology Test <span class="text-danger">*</span></label>
+                                    <select wire:model="newRows.{{ $index }}.radiology_test_id" class="form-select">
+                                        <option value="">-- Select Test --</option>
+                                        @foreach($radiologyTests as $test)
+                                            <option value="{{ $test->id }}">{{ $test->name }} (₦{{ number_format($test->price, 2) }})</option>
+                                        @endforeach
+                                    </select>
+                                    @error("newRows.$index.radiology_test_id") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Priority</label>
+                                    <select wire:model="newRows.{{ $index }}.priority" class="form-select">
+                                        <option value="Regular">Regular</option>
+                                        <option value="Urgent">Urgent</option>
+                                        <option value="Emergency">Emergency</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Note</label>
+                                    <input type="text" wire:model="newRows.{{ $index }}.request_note" class="form-control" placeholder="Optional...">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    @endforeach
+
+                    <button type="button" class="btn btn-label-primary btn-sm" wire:click="addNewRow">
+                        <i class="ti tabler-plus icon-xs me-1"></i> Add Another Test
+                    </button>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" wire:click="submitNewRequest" wire:loading.attr="disabled">
+                        <span wire:loading wire:target="submitNewRequest" class="spinner-border spinner-border-sm me-1"></span>
+                        Submit Request
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            function initNewRequestSelect2() {
+                if (typeof jQuery === 'undefined') return;
+                const $sel = $('#new-request-patient-select');
+                if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+                $sel.select2({
+                    placeholder: 'Search by name or hospital number...',
+                    allowClear: true,
+                    width: '100%',
+                    dropdownParent: $('#newRequestModal')
+                }).on('change', function() {
+                    @this.set('newRequestPatientId', $(this).val() || null);
+                });
+            }
+
+            document.getElementById('newRequestModal').addEventListener('shown.bs.modal', function() {
+                initNewRequestSelect2();
+            });
+
+            document.getElementById('newRequestModal').addEventListener('hidden.bs.modal', function() {
+                if (typeof jQuery !== 'undefined') {
+                    const $sel = $('#new-request-patient-select');
+                    if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
+                }
+                @this.set('newRequestPatientId', null);
+            });
+
+            Livewire.on('new-radiology-request-saved', () => {
+                $('#newRequestModal').modal('hide');
+                Swal.fire({ title: 'Success!', text: 'Radiology request submitted successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
+            });
+        })();
+    </script>
 </div>

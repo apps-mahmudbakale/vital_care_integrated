@@ -83,4 +83,9 @@ class SettingsController extends Controller
     {
         return view('settings.procedure.index');
     }
+
+    public function dialysis()
+    {
+        return view('settings.dialysis.index');
+    }
 }

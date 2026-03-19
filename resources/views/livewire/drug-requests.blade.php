@@ -1,4 +1,12 @@
 <div>
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="mb-0">Pharmacy Requests</h4>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newDrugRequestModal">
+            <i class="ti tabler-plus me-1"></i> New Drug Request
+        </button>
+    </div>
+
     <div class="card mb-4">
         <div class="card-body">
             <div class="row g-3 align-items-end">
@@ -240,4 +248,147 @@
         });
     </script>
     @endpush
+
+    <!-- New Drug Request Modal -->
+    <div class="modal fade" id="newDrugRequestModal" tabindex="-1" aria-hidden="true" wire:ignore.self>
+        <div class="modal-dialog modal-dialog-centered modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="ti tabler-plus me-2"></i> New Drug Request</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Patient Search -->
+                    <div class="mb-4" wire:ignore>
+                        <label class="form-label fw-semibold">Select Patient <span class="text-danger">*</span></label>
+                        <select id="new-drug-patient-select" style="width:100%">
+                            <option value=""></option>
+                            @foreach($patients as $patient)
+                                <option value="{{ $patient->id }}">{{ $patient->user->FullName() }} ({{ $patient->hospital_no }})</option>
+                            @endforeach
+                        </select>
+                        @error('newRequestPatientId') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                    </div>
+
+                    <!-- Drug Rows -->
+                    @foreach($newRows as $index => $row)
+                    <div class="card mb-3 border border-label-primary">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="mb-0">Drug #{{ $index + 1 }}</h6>
+                                @if(count($newRows) > 1)
+                                <button type="button" class="btn btn-sm btn-label-danger" wire:click="removeNewRow({{ $index }})">
+                                    <i class="ti tabler-trash icon-xs me-1"></i> Remove
+                                </button>
+                                @endif
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label">Drug (Generic) <span class="text-danger">*</span></label>
+                                    <select wire:model="newRows.{{ $index }}.generic_id" class="form-select">
+                                        <option value="">-- Select Drug --</option>
+                                        @foreach($drugGenerics as $generic)
+                                            <option value="{{ $generic->id }}">{{ $generic->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error("newRows.$index.generic_id") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Qty <span class="text-danger">*</span></label>
+                                    <input type="number" wire:model="newRows.{{ $index }}.quantity" class="form-control" min="1">
+                                    @error("newRows.$index.quantity") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Dosage <span class="text-danger">*</span></label>
+                                    <input type="text" wire:model="newRows.{{ $index }}.dosage" class="form-control" placeholder="e.g. 500mg">
+                                    @error("newRows.$index.dosage") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Frequency <span class="text-danger">*</span></label>
+                                    <select wire:model="newRows.{{ $index }}.frequency" class="form-select">
+                                        <option value="">-- Select --</option>
+                                        <option value="Once daily">Once daily</option>
+                                        <option value="Twice daily">Twice daily</option>
+                                        <option value="Three times daily">Three times daily</option>
+                                        <option value="Four times daily">Four times daily</option>
+                                        <option value="Every 6 hours">Every 6 hours</option>
+                                        <option value="Every 8 hours">Every 8 hours</option>
+                                        <option value="Every 12 hours">Every 12 hours</option>
+                                        <option value="As needed">As needed (PRN)</option>
+                                        <option value="At bedtime">At bedtime</option>
+                                        <option value="Stat">Stat (immediately)</option>
+                                    </select>
+                                    @error("newRows.$index.frequency") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Duration <span class="text-danger">*</span></label>
+                                    <input type="number" wire:model="newRows.{{ $index }}.duration" class="form-control" min="1" placeholder="e.g. 7">
+                                    @error("newRows.$index.duration") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Unit</label>
+                                    <select wire:model="newRows.{{ $index }}.duration_unit" class="form-select">
+                                        <option value="days">Days</option>
+                                        <option value="weeks">Weeks</option>
+                                        <option value="months">Months</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label">Notes / Instructions</label>
+                                    <input type="text" wire:model="newRows.{{ $index }}.notes" class="form-control" placeholder="e.g. Take after meals">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    @endforeach
+
+                    <button type="button" class="btn btn-label-primary btn-sm" wire:click="addNewRow">
+                        <i class="ti tabler-plus icon-xs me-1"></i> Add Another Drug
+                    </button>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" wire:click="submitNewRequest" wire:loading.attr="disabled">
+                        <span wire:loading wire:target="submitNewRequest" class="spinner-border spinner-border-sm me-1"></span>
+                        Submit Request
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            function initNewDrugSelect2() {
+                if (typeof jQuery === 'undefined') return;
+                const $sel = $('#new-drug-patient-select');
+                if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+                $sel.select2({
+                    placeholder: 'Search by name or hospital number...',
+                    allowClear: true,
+                    width: '100%',
+                    dropdownParent: $('#newDrugRequestModal')
+                }).on('change', function() {
+                    @this.set('newRequestPatientId', $(this).val() || null);
+                });
+            }
+
+            document.getElementById('newDrugRequestModal').addEventListener('shown.bs.modal', function() {
+                initNewDrugSelect2();
+            });
+
+            document.getElementById('newDrugRequestModal').addEventListener('hidden.bs.modal', function() {
+                if (typeof jQuery !== 'undefined') {
+                    const $sel = $('#new-drug-patient-select');
+                    if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
+                }
+                @this.set('newRequestPatientId', null);
+            });
+
+            Livewire.on('new-drug-request-saved', () => {
+                $('#newDrugRequestModal').modal('hide');
+                Swal.fire({ title: 'Success!', text: 'Drug request submitted successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
+            });
+        })();
+    </script>
 </div>

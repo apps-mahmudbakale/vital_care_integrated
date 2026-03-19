@@ -13,10 +13,12 @@ class RadiologyRequestForm extends Component
     public $patient;
     public $rows = [];
     public $status = 'Pending';
+    public $redirectRoute = null; // Optional override redirect route
 
-    public function mount(Patient $patient)
+    public function mount(Patient $patient, $redirectRoute = null)
     {
         $this->patient = $patient;
+        $this->redirectRoute = $redirectRoute;
         $this->addRow();
     }
 
@@ -74,6 +76,10 @@ class RadiologyRequestForm extends Component
 
         session()->flash('success', 'Radiology tests requested and billed successfully.');
         
+        $route = $this->redirectRoute ?? 'app.patients.show';
+        if ($this->redirectRoute === 'app.radiology-requests.index') {
+            return redirect()->route('app.radiology-requests.index');
+        }
         return redirect()->route('app.patients.show', $this->patient->id);
     }
 
