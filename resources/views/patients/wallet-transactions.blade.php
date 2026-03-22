@@ -102,15 +102,21 @@
                         <td>{{ $txn->created_at->format('d M Y H:i') }}</td>
                         <td><code class="small">{{ $txn->transaction_id }}</code></td>
                         <td>
-                            <span class="badge bg-label-{{ $txn->transaction_type === 'credit' ? 'success' : 'danger' }}">
-                                {{ ucfirst($txn->transaction_type) }}
+                            <span class="badge bg-label-{{ $txn->transaction_type === 'credit' ? 'success' : ($txn->transaction_type === 'credit_used' ? 'warning' : ($txn->transaction_type === 'credit_settlement' ? 'info' : 'danger')) }}">
+                                {{ match($txn->transaction_type) {
+                                    'credit' => 'Top Up',
+                                    'debit' => 'Payment',
+                                    'credit_used' => 'Credit Used',
+                                    'credit_settlement' => 'Credit Settled',
+                                    default => ucfirst($txn->transaction_type)
+                                } }}
                             </span>
                         </td>
                         <td>{{ $txn->payment_method ?? '—' }}</td>
                         <td>{{ $txn->cashPoint?->name ?? '—' }}</td>
                         <td class="text-muted small">{{ $txn->notes ?? '—' }}</td>
-                        <td class="text-end fw-semibold {{ $txn->transaction_type === 'credit' ? 'text-success' : 'text-danger' }}">
-                            {{ $txn->transaction_type === 'credit' ? '+' : '-' }}₦{{ number_format($txn->transaction_amount, 2) }}
+                        <td class="text-end fw-semibold {{ in_array($txn->transaction_type, ['credit', 'credit_settlement']) ? 'text-success' : 'text-danger' }}">
+                            {{ in_array($txn->transaction_type, ['credit', 'credit_settlement']) ? '+' : '-' }}₦{{ number_format($txn->transaction_amount, 2) }}
                         </td>
                     </tr>
                     @empty

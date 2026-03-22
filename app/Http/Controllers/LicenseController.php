@@ -9,7 +9,7 @@ class LicenseController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'role:super-admin']);
+        $this->middleware(['auth']);
     }
 
     public function show()

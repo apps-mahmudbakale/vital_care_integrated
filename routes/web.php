@@ -159,7 +159,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     });
 
     // License & Feature Unlock
-    Route::prefix('license')->name('license.')->middleware('role:super-admin')->group(function () {
+    Route::prefix('license')->name('license.')->group(function () {
         Route::get('/', [\App\Http\Controllers\LicenseController::class, 'show'])->name('index');
         Route::post('activate', [\App\Http\Controllers\LicenseController::class, 'activate'])->name('activate');
         Route::post('unlock', [\App\Http\Controllers\LicenseController::class, 'unlock'])->name('unlock');
