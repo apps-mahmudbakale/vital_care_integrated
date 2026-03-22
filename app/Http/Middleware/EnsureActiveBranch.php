@@ -16,6 +16,11 @@ class EnsureActiveBranch
             return $next($request);
         }
 
+        // Patients use the patient portal — no branch assignment needed
+        if ($user->hasRole('patient')) {
+            return $next($request);
+        }
+
         $branches = $user->branches()->active()->get();
 
         // 0 branches — deny access
