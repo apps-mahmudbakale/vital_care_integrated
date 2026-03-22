@@ -105,6 +105,99 @@
                     <a href="{{ route('app.settings.branches.index') }}" class="btn btn-label-secondary">Cancel</a>
                 </div>
             </form>
+
+            {{-- Service Availability --}}
+            <hr class="my-4">
+            <h6 class="text-uppercase text-muted mb-3">Service Availability</h6>
+            <p class="text-muted small mb-4">Control which services are available at this branch. Unchecked items will not appear when ordering for patients at this branch.</p>
+
+            <form method="POST" action="{{ route('app.settings.branches.settings.update', $branch->id) }}">
+                @csrf
+                @method('PUT')
+                {{-- Re-submit toggle settings unchanged --}}
+                @foreach(['show_laboratory','show_pharmacy','show_radiology','show_billing','show_admission','show_appointments','auto_checkin','ris_mode_enabled','show_ophthalmology','show_dental'] as $toggle)
+                    <input type="hidden" name="{{ $toggle }}" value="{{ $settings->$toggle ? '1' : '0' }}">
+                @endforeach
+                <input type="hidden" name="clinic_type" value="{{ $settings->clinic_type }}">
+
+                @php
+                $servicePanels = [
+                    ['key' => 'lab_test',       'input' => 'lab_tests',       'label' => 'Laboratory Tests',   'icon' => 'tabler-microscope',   'items' => $labTests],
+                    ['key' => 'radiology_test',  'input' => 'radiology_tests',  'label' => 'Radiology Tests',    'icon' => 'tabler-radioactive',  'items' => $radiologyTests],
+                    ['key' => 'drug',            'input' => 'drugs',            'label' => 'Pharmacy (Drugs)',   'icon' => 'tabler-pill',         'items' => $drugs],
+                    ['key' => 'procedure',       'input' => 'procedures',       'label' => 'Procedures',         'icon' => 'tabler-stethoscope',  'items' => $procedures],
+                    ['key' => 'consumable',      'input' => 'consumables',      'label' => 'Consumables',        'icon' => 'tabler-box',          'items' => $consumables],
+                ];
+                @endphp
+
+                <div class="row g-4">
+                    @foreach($servicePanels as $panel)
+                    @php
+                        $ids = $availableIds[$panel['key']];
+                        $total = $panel['items']->count();
+                        $enabled = count($ids);
+                        $cssKey = str_replace('_', '-', $panel['key']);
+                    @endphp
+                    <div class="col-md-6 col-xl-4">
+                        <div class="card border h-100">
+                            <div class="card-header d-flex align-items-center justify-content-between py-2">
+                                <h6 class="mb-0">
+                                    <i class="ti {{ $panel['icon'] }} me-1"></i>
+                                    {{ $panel['label'] }}
+                                    <span class="badge bg-label-primary ms-1">{{ $enabled }}/{{ $total }}</span>
+                                </h6>
+                                <div class="d-flex gap-1">
+                                    <button type="button" class="btn btn-xs btn-outline-success px-2 py-1"
+                                        onclick="toggleAll('{{ $cssKey }}', true)" title="Enable all">
+                                        <i class="ti tabler-check fs-6"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-xs btn-outline-danger px-2 py-1"
+                                        onclick="toggleAll('{{ $cssKey }}', false)" title="Disable all">
+                                        <i class="ti tabler-x fs-6"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="card-body p-2" style="max-height: 300px; overflow-y: auto;">
+                                @forelse($panel['items'] as $item)
+                                <div class="form-check mb-1 px-3 py-1 rounded {{ in_array($item->id, $ids) || empty($ids) ? 'bg-label-success' : '' }}"
+                                    style="transition: background 0.2s;">
+                                    <input class="form-check-input {{ $cssKey }}-check" type="checkbox"
+                                        name="{{ $panel['input'] }}[]"
+                                        value="{{ $item->id }}"
+                                        id="{{ $cssKey }}_{{ $item->id }}"
+                                        {{ in_array($item->id, $ids) || empty($ids) ? 'checked' : '' }}
+                                        onchange="this.closest('.form-check').classList.toggle('bg-label-success', this.checked)">
+                                    <label class="form-check-label small" for="{{ $cssKey }}_{{ $item->id }}">
+                                        {{ $item->name }}
+                                        @if($item->category)
+                                            <span class="text-muted"> — {{ $item->category->name }}</span>
+                                        @endif
+                                    </label>
+                                </div>
+                                @empty
+                                <p class="text-muted small text-center py-3">No items found. Add them in the tariff settings first.</p>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                    @endforeach
+                </div>
+
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="ti tabler-device-floppy me-1"></i> Save Service Availability
+                    </button>
+                </div>
+            </form>
+
+            <script>
+                function toggleAll(type, state) {
+                    document.querySelectorAll('.' + type + '-check').forEach(cb => {
+                        cb.checked = state;
+                        cb.closest('.form-check').classList.toggle('bg-label-success', state);
+                    });
+                }
+            </script>
         </div>
     </div>
 </div>

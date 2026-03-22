@@ -30,19 +30,41 @@
                     </td>
                     <td>
                         @if($item->type == 'Visit')
+                        @php
+                            $isCharted = $item->status === 'completed' && $item->charted_at;
+                            $withinWindow = $isCharted && now()->diffInHours($item->charted_at, false) <= 3;
+                        @endphp
                         <div class="d-inline-block">
                             <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
                               <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                             </a>
                             <div class="dropdown-menu dropdown-menu-end m-0">
-                                <a href="javascript:;" 
-                                    class="dropdown-item" 
-                                    data-bs-toggle="modal" 
+                                @if(!$isCharted)
+                                    <a href="javascript:;"
+                                        class="dropdown-item"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#global-modal"
+                                        data-url="{{ route('app.checkins.complaint', $item->id) }}">
+                                        <i class="ti tabler-clipboard-text me-1"></i> Chart
+                                    </a>
+                                @elseif($withinWindow)
+                                    <a href="javascript:;"
+                                        class="dropdown-item"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#global-modal"
+                                        data-url="{{ route('app.checkins.complaint', $item->id) }}">
+                                        <i class="ti tabler-edit me-1"></i> Edit Chart
+                                    </a>
+                                @else
+                                    <span class="dropdown-item text-muted disabled">
+                                        <i class="ti tabler-lock me-1"></i> Chart Locked
+                                    </span>
+                                @endif
+                                <a href="javascript:;"
+                                    class="dropdown-item"
+                                    data-bs-toggle="modal"
                                     data-bs-target="#global-modal"
-                                    data-url="{{ route('app.checkins.complaint', $item->id) }}">
-                                    <i class="ti tabler-clipboard-text me-1"></i> Chart Complaint
-                                </a>
-                                <a href="javascript:void(0)" class="dropdown-item">
+                                    data-url="{{ route('app.checkins.view', $item->id) }}">
                                     <i class="ti tabler-eye me-1"></i> View
                                 </a>
                             </div>

@@ -17,7 +17,7 @@ class VisitHistory extends Component
 
     public function render()
     {
-        $checkIns = $this->patient->checkIns()->with(['clinic', 'appointmentType', 'specialty', 'appointment'])->get()->map(function($item) {
+        $checkIns = $this->patient->checkIns()->with(['clinic', 'appointmentType', 'specialty', 'appointment'])->latest('check_in_date')->get()->map(function($item) {
             $item->type = 'Visit';
             $item->date = $item->check_in_date;
             return $item;

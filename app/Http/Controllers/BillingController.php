@@ -11,8 +11,12 @@ use App\Models\Speciality;
 use App\Models\DrugRequest;
 use App\Models\Payment;
 use App\Models\CashPoint;
+use App\Models\Patient;
+use App\Models\Wallet;
+use App\Models\WalletTransaction;
 use Illuminate\Http\Request;
 use App\Services\ServiceRequestHandler;
+use Illuminate\Support\Str;
 
 class BillingController extends Controller
 {
@@ -128,40 +132,84 @@ class BillingController extends Controller
       $amount = $items->sum('amount');
       $billing = $items->first(); // For patient info
       $cashpoints = CashPoint::all();
+      $patient = $billing->patient ?? null;
+      $walletBalance = $patient?->wallet?->balance ?? 0;
+      $creditAvailable = $patient?->wallet?->available_credit ?? 0;
+      $creditExpiry = $patient?->wallet?->credit_expires_at;
       
-      return view('billing.payment', compact('amount', 'items', 'billing', 'ref', 'cashpoints'));
+      return view('billing.payment', compact('amount', 'items', 'billing', 'ref', 'cashpoints', 'walletBalance', 'creditAvailable', 'creditExpiry'));
   }
 
   public function processPayment(Request $request)
   {
       $request->validate([
-          'bill_ref' => 'required',
-          'billing_ids' => 'required|array',
+          'bill_ref'      => 'required',
+          'billing_ids'   => 'required|array',
           'billing_ids.*' => 'exists:billings,id',
-          'amount_paid' => 'required|numeric',
-          'payment_method' => 'required',
-          'cashpoint_id' => 'required|exists:cash_points,id',
+          'amount_paid'   => 'required|numeric',
+          'payment_method'=> 'required',
+          'cashpoint_id'  => 'nullable|exists:cash_points,id',
       ]);
 
-      \DB::transaction(function() use ($request) {
-          $billings = Billing::whereIn('id', $request->billing_ids)->get();
+      $isWallet = $request->payment_method === 'wallet';
+      $isCredit = $request->payment_method === 'credit';
 
-          foreach ($billings as $billing) {
-              // Update status
-              $billing->update(['status' => 1]);
+      try {
+          \DB::transaction(function() use ($request, $isWallet, $isCredit) {
+              $billings = Billing::whereIn('id', $request->billing_ids)->get();
+              $totalAmount = $billings->sum('amount');
 
-              // Store Payment Record per item
-              Payment::create([
-                  'billing_id' => $billing->id,
-                  'bill_ref' => $billing->bill_ref, // Use the item's original reference
-                  'payment_method' => $request->payment_method,
-                  'cashpoint_id' => $request->cashpoint_id,
-                  'paying_amount' => $billing->amount, // Use the item's specific amount
-                  'user_id' => auth()->id(),
-                  'notes' => $request->notes,
-              ]);
-          }
-      });
+              if ($isWallet) {
+                  $patient = $billings->first()?->patient;
+                  if (!$patient) throw new \Exception('Patient not found for wallet payment.');
+                  $wallet = Wallet::firstOrCreate(['patient_id' => $patient->id], ['balance' => 0]);
+                  if ($wallet->balance < $totalAmount) throw new \Exception('Insufficient wallet balance.');
+                  $wallet->decrement('balance', $totalAmount);
+                  WalletTransaction::create([
+                      'wallet_id'          => $wallet->id,
+                      'transaction_type'   => 'debit',
+                      'transaction_amount' => $totalAmount,
+                      'transaction_id'     => 'WP-' . strtoupper(Str::random(10)),
+                      'payment_method'     => 'Wallet',
+                      'notes'              => 'Bill payment — ref: ' . $request->bill_ref,
+                      'recorded_by'        => auth()->id(),
+                  ]);
+              }
+
+              if ($isCredit) {
+                  $patient = $billings->first()?->patient;
+                  if (!$patient) throw new \Exception('Patient not found for credit payment.');
+                  $wallet = Wallet::firstOrCreate(['patient_id' => $patient->id], ['balance' => 0, 'credit_limit' => 0, 'credit_used' => 0]);
+                  if (!$wallet->hasCreditActive()) throw new \Exception('Patient does not have an active credit limit.');
+                  if ($wallet->available_credit < $totalAmount) throw new \Exception('Insufficient credit. Available: ₦' . number_format($wallet->available_credit, 2));
+                  $wallet->increment('credit_used', $totalAmount);
+                  WalletTransaction::create([
+                      'wallet_id'          => $wallet->id,
+                      'transaction_type'   => 'credit_used',
+                      'transaction_amount' => $totalAmount,
+                      'transaction_id'     => 'CR-' . strtoupper(Str::random(10)),
+                      'payment_method'     => 'Credit',
+                      'notes'              => 'Billed on credit — ref: ' . $request->bill_ref,
+                      'recorded_by'        => auth()->id(),
+                  ]);
+              }
+
+              foreach ($billings as $billing) {
+                  $billing->update(['status' => 1]);
+                  Payment::create([
+                      'billing_id'     => $billing->id,
+                      'bill_ref'       => $billing->bill_ref,
+                      'payment_method' => $isWallet ? 'Wallet' : ($isCredit ? 'Credit' : $request->payment_method),
+                      'cashpoint_id'   => ($isWallet || $isCredit) ? null : $request->cashpoint_id,
+                      'paying_amount'  => $billing->amount,
+                      'user_id'        => auth()->id(),
+                      'notes'          => $request->notes,
+                  ]);
+              }
+          });
+      } catch (\Exception $e) {
+          return redirect()->back()->with('error', $e->getMessage());
+      }
 
       return redirect()->back()->with('success', 'Payment processed successfully.');
   }

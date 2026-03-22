@@ -1,0 +1,230 @@
+@php $patient = $checkIn->patient; @endphp
+
+<div class="p-1">
+    {{-- Patient Header --}}
+    <div class="card mb-4 border-0 shadow-none bg-label-primary">
+        <div class="card-body py-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="avatar">
+                    <span class="avatar-initial rounded bg-primary"><i class="ti tabler-user"></i></span>
+                </div>
+                <div class="flex-grow-1">
+                    <h5 class="mb-0 fw-bold text-primary">{{ $patient->user->FullName() }}</h5>
+                    <div class="d-flex flex-wrap gap-3 mt-1 small text-muted">
+                        <span><i class="ti tabler-id-badge me-1"></i>{{ $patient->hospital_no }}</span>
+                        <span><i class="ti tabler-calendar me-1"></i>{{ $patient->getAge() }}</span>
+                        <span><i class="ti tabler-gender-{{ strtolower($patient->gender) == 'male' ? 'male' : 'female' }} me-1"></i>{{ $patient->gender }}</span>
+                        <span><i class="ti tabler-shield-check me-1"></i>{{ $patient->hmo->name ?? 'Self Pay' }}</span>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <small class="text-muted d-block">Visit Date</small>
+                    <span class="fw-bold">{{ $checkIn->created_at->format('d M Y, H:i') }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Tabs --}}
+    <ul class="nav nav-tabs nav-fill mb-3" id="viewChartTabs" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#vc-vitals" type="button">
+                <i class="ti tabler-activity me-1"></i> Vitals
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#vc-complaint" type="button">
+                <i class="ti tabler-notes me-1"></i> Complaint
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#vc-diagnosis" type="button">
+                <i class="ti tabler-report-medical me-1"></i> Diagnosis
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#vc-plan" type="button">
+                <i class="ti tabler-stethoscope me-1"></i> Plan
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#vc-investigations" type="button">
+                <i class="ti tabler-microscope me-1"></i> Investigations
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#vc-prescriptions" type="button">
+                <i class="ti tabler-pill me-1"></i> Prescriptions
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" style="min-height: 300px; max-height: 60vh; overflow-y: auto;">
+
+        {{-- Vitals --}}
+        <div class="tab-pane fade show active" id="vc-vitals">
+            @if($vitals->isEmpty())
+                <p class="text-muted text-center py-4"><i class="ti tabler-activity me-1"></i> No vitals recorded.</p>
+            @else
+            <div class="row g-3">
+                @foreach($vitals as $v)
+                @php $colors = ['primary','success','info','warning','danger','secondary']; $c = $colors[$loop->index % count($colors)]; @endphp
+                <div class="col-md-4 col-6">
+                    <div class="card border-top border-3 border-{{ $c }} text-center mb-0">
+                        <div class="card-body py-3">
+                            <p class="text-{{ $c }} fw-bold small mb-1 text-truncate">{{ $v->reference->name ?? '—' }}</p>
+                            <h4 class="mb-0">{{ $v->value }}</h4>
+                            <small class="text-muted">{{ $v->reference->unit ?? '' }}</small>
+                        </div>
+                    </div>
+                </div>
+                @endforeach
+            </div>
+            @endif
+        </div>
+
+        {{-- Complaint --}}
+        <div class="tab-pane fade" id="vc-complaint">
+            <h6 class="fw-bold mb-2">Presenting Complaint</h6>
+            @if($checkIn->presenting_complaint)
+                <div class="border rounded p-3 bg-light">
+                    {!! $checkIn->presenting_complaint !!}
+                </div>
+            @else
+                <p class="text-muted">No complaint recorded.</p>
+            @endif
+        </div>
+
+        {{-- Diagnosis --}}
+        <div class="tab-pane fade" id="vc-diagnosis">
+            @if($diagnoses->isEmpty())
+                <p class="text-muted text-center py-4">No diagnoses recorded.</p>
+            @else
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead><tr><th>ICD-10</th><th>Diagnosis</th><th>Status</th><th>Notes</th></tr></thead>
+                    <tbody>
+                        @foreach($diagnoses as $d)
+                        <tr>
+                            <td><span class="badge bg-label-primary">{{ $d->icd10->number ?? '—' }}</span></td>
+                            <td>{{ $d->icd10->name ?? '—' }}</td>
+                            <td>
+                                <span class="badge bg-label-{{ $d->status == 'confirmed' ? 'success' : ($d->status == 'suspected' ? 'warning' : 'secondary') }}">
+                                    {{ ucfirst(str_replace('_', ' ', $d->status)) }}
+                                </span>
+                            </td>
+                            <td class="text-muted small">{{ $d->notes ?: '—' }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @endif
+        </div>
+
+        {{-- Plan --}}
+        <div class="tab-pane fade" id="vc-plan">
+            <h6 class="fw-bold mb-2">Treatment Plan</h6>
+            @if($checkIn->treatment_plan)
+                <div class="border rounded p-3 bg-light mb-4">
+                    {!! $checkIn->treatment_plan !!}
+                </div>
+            @else
+                <p class="text-muted mb-4">No treatment plan recorded.</p>
+            @endif
+
+            @if($procedures->isNotEmpty())
+            <h6 class="fw-bold mb-2">Procedures</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead><tr><th>Procedure</th><th>ICD-10</th><th>Notes</th></tr></thead>
+                    <tbody>
+                        @foreach($procedures as $p)
+                        <tr>
+                            <td>{{ $p->procedure->name ?? '—' }}</td>
+                            <td class="small text-muted">{{ $p->icd10 ? $p->icd10->number . ' - ' . $p->icd10->name : '—' }}</td>
+                            <td class="small text-muted">{{ $p->notes ?: '—' }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @endif
+        </div>
+
+        {{-- Investigations --}}
+        <div class="tab-pane fade" id="vc-investigations">
+            @if($labRequests->isEmpty() && $radiologyRequests->isEmpty())
+                <p class="text-muted text-center py-4">No investigations ordered.</p>
+            @else
+                @if($labRequests->isNotEmpty())
+                <h6 class="fw-bold mb-2"><i class="ti tabler-flask me-1"></i> Lab</h6>
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm table-hover">
+                        <thead><tr><th>Test</th><th>Priority</th><th>Status</th><th>Notes</th></tr></thead>
+                        <tbody>
+                            @foreach($labRequests as $lr)
+                            <tr>
+                                <td>{{ $lr->test->name ?? '—' }}</td>
+                                <td><span class="badge bg-label-info">{{ $lr->priority }}</span></td>
+                                <td><span class="badge bg-label-{{ $lr->status == 'Completed' ? 'success' : 'warning' }}">{{ $lr->status }}</span></td>
+                                <td class="small text-muted">{{ $lr->request_note ?: '—' }}</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @endif
+
+                @if($radiologyRequests->isNotEmpty())
+                <h6 class="fw-bold mb-2"><i class="ti tabler-scan me-1"></i> Radiology</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover">
+                        <thead><tr><th>Test</th><th>Priority</th><th>Status</th><th>Notes</th></tr></thead>
+                        <tbody>
+                            @foreach($radiologyRequests as $rr)
+                            <tr>
+                                <td>{{ $rr->test->name ?? '—' }}</td>
+                                <td><span class="badge bg-label-info">{{ $rr->priority }}</span></td>
+                                <td><span class="badge bg-label-{{ $rr->status == 'Completed' ? 'success' : 'warning' }}">{{ $rr->status }}</span></td>
+                                <td class="small text-muted">{{ $rr->request_note ?: '—' }}</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @endif
+            @endif
+        </div>
+
+        {{-- Prescriptions --}}
+        <div class="tab-pane fade" id="vc-prescriptions">
+            @if($drugRequests->isEmpty())
+                <p class="text-muted text-center py-4">No prescriptions recorded.</p>
+            @else
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead><tr><th>Drug</th><th>Dose</th><th>Frequency</th><th>Duration</th><th>Notes</th></tr></thead>
+                    <tbody>
+                        @foreach($drugRequests as $dr)
+                        <tr>
+                            <td>
+                                <span class="fw-medium">{{ $dr->drug->name ?? $dr->generic->name ?? '—' }}</span>
+                                @if($dr->drug && $dr->generic)
+                                    <small class="text-muted d-block">{{ $dr->generic->name }}</small>
+                                @endif
+                            </td>
+                            <td>{{ $dr->dosage ?: '—' }}</td>
+                            <td>{{ $dr->frequency ?: '—' }}</td>
+                            <td>{{ $dr->duration ? $dr->duration . ' ' . $dr->duration_unit : '—' }}</td>
+                            <td class="small text-muted">{{ $dr->notes ?: '—' }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @endif
+        </div>
+
+    </div>
+</div>

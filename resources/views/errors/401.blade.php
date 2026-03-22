@@ -4,7 +4,7 @@
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>401 – Unauthorized</title>
-    <link rel="icon" type="image/x-icon" href="{{ asset('assets/img/favicon/favicon.ico') }}"/>
+    <link rel="icon" type="image/png" href="{{ asset('assets/img/favicon/favicon.png') }}"/>
     <link rel="stylesheet" href="{{ asset('assets/vendor/fonts/iconify-icons.css') }}"/>
     <link rel="stylesheet" href="{{ asset('assets/vendor/css/core.css') }}"/>
     <link rel="stylesheet" href="{{ asset('assets/css/demo.css') }}"/>

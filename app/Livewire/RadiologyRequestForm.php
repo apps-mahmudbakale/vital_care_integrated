@@ -85,8 +85,24 @@ class RadiologyRequestForm extends Component
 
     public function render()
     {
-        return view('livewire.radiology-request-form', [
-            'radiologyTests' => RadiologyTest::orderBy('name')->get()
-        ]);
+        $branchId = session('active_branch_id');
+
+        // Check if this branch has any service availability configured
+        $hasAvailabilityConfig = \App\Models\BranchServiceAvailability::where('branch_id', $branchId)
+            ->where('service_type', 'radiology_test')
+            ->exists();
+
+        if ($hasAvailabilityConfig) {
+            $availableIds = \App\Models\BranchServiceAvailability::where('branch_id', $branchId)
+                ->where('service_type', 'radiology_test')
+                ->where('is_available', true)
+                ->pluck('service_id');
+
+            $radiologyTests = RadiologyTest::whereIn('id', $availableIds)->orderBy('name')->get();
+        } else {
+            $radiologyTests = RadiologyTest::orderBy('name')->get();
+        }
+
+        return view('livewire.radiology-request-form', compact('radiologyTests'));
     }
 }

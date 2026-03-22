@@ -30,7 +30,7 @@ class AppointmentController extends Controller
             'clinic_id' => 'required|exists:clinics,id',
             'specialty_id' => 'required|exists:specialties,id',
             'start_at' => 'required|date',
-            'end_at' => 'required|date|after:start_at',
+            'end_at' => 'required|date',
             'is_all_day' => 'boolean',
             'is_follow_up' => 'boolean',
             'notes' => 'nullable|string',

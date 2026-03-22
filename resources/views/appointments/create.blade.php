@@ -52,10 +52,14 @@
                 <label class="form-label">
                     Specialty <span class="text-danger">*</span>
                 </label>
-                <select name="specialty_id" class="select2 form-select" required>
+                <select name="specialty_id" class="select2 form-select" id="specialty_select" required>
                     <option value="">Select Specialty</option>
                     @foreach($specialties as $specialty)
-                        <option value="{{ $specialty->id }}">{{ strtoupper($specialty->name) }}</option>
+                        <option value="{{ $specialty->id }}"
+                            data-price="{{ $specialty->price ?? 0 }}"
+                            data-followup="{{ $specialty->follow_up_price ?? 0 }}">
+                            {{ strtoupper($specialty->name) }}
+                        </option>
                     @endforeach
                 </select>
             </div>
@@ -70,6 +74,7 @@
                         Follow Up Appointment?
                     </label>
                 </div>
+                <div id="followup-price-info" class="text-muted small mt-1 d-none"></div>
             </div>
 
             <!-- All Day -->
@@ -89,7 +94,7 @@
                 <label class="form-label">
                     Start <span class="text-danger">*</span>
                 </label>
-                <input type="date" class="form-control" name="start_at" required>
+                <input type="datetime-local" class="form-control" name="start_at" id="start_at" required>
             </div>
 
             <!-- End Time -->
@@ -97,7 +102,7 @@
                 <label class="form-label">
                     End <span class="text-danger">*</span>
                 </label>
-                <input type="date" class="form-control" name="end_at" required>
+                <input type="datetime-local" class="form-control" name="end_at" id="end_at" required>
             </div>
         </div>
 
@@ -133,7 +138,6 @@ $(document).ready(function() {
                 Livewire.dispatch('refreshAppointments');
                 
                 if (response.check_in_prompt) {
-                    // Trigger the confirm-checkin event that AppointmentList listens for
                     Livewire.dispatch('confirm-checkin', {
                         id: response.appointment_id,
                         patient: response.patient_name
@@ -161,5 +165,37 @@ $(document).ready(function() {
             dropdownParent: $('#global-modal')
         });
     }
+
+    // All-day: set start and end to same date, different times (00:00 / 23:59)
+    $('#id_all_day').on('change', function() {
+        if (this.checked) {
+            const today = new Date();
+            const dateStr = today.toISOString().slice(0, 10);
+            $('#start_at').val(dateStr + 'T00:00');
+            $('#end_at').val(dateStr + 'T23:59');
+            $('#start_at, #end_at').prop('readonly', true);
+        } else {
+            $('#start_at, #end_at').prop('readonly', false).val('');
+        }
+    });
+
+    // Follow-up: show the follow-up price for the selected specialty
+    function updateFollowUpInfo() {
+        const selected = $('#specialty_select option:selected');
+        const isFollowUp = $('#id_follow_up').is(':checked');
+        const infoEl = $('#followup-price-info');
+
+        if (selected.val() && isFollowUp) {
+            const price = parseFloat(selected.data('followup') || 0);
+            infoEl.text('Follow-up charge: ₦' + price.toLocaleString('en-NG', {minimumFractionDigits: 2})).removeClass('d-none');
+        } else if (selected.val() && !isFollowUp) {
+            const price = parseFloat(selected.data('price') || 0);
+            infoEl.text('Consultation charge: ₦' + price.toLocaleString('en-NG', {minimumFractionDigits: 2})).removeClass('d-none');
+        } else {
+            infoEl.addClass('d-none');
+        }
+    }
+
+    $('#id_follow_up, #specialty_select').on('change', updateFollowUpInfo);
 });
 </script>

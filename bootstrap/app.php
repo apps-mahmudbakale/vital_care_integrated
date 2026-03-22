@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
             'ensure-active-branch' => \App\Http\Middleware\EnsureActiveBranch::class,
             'ris.enabled' => \App\Http\Middleware\EnsureRisEnabled::class,
+            'license' => \App\Http\Middleware\EnsureLicenseValid::class,
         ]);
         
         // Exclude Orthanc webhook routes from CSRF protection

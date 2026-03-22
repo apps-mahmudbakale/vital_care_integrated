@@ -17,6 +17,12 @@
 @endphp
 
 <div>
+    @if($readOnly ?? false)
+    <div class="alert alert-secondary d-flex align-items-center mb-4">
+        <i class="ti tabler-lock me-2 fs-5"></i>
+        <span>This chart is <strong>view only</strong>. The 3-hour edit window has passed.</span>
+    </div>
+    @endif
     <form action="{{ route('app.checkins.charting.store', $checkIn) }}" method="POST" id="chartingForm">
         @csrf
 
@@ -417,7 +423,11 @@
                             </div>
                         <div class="d-flex justify-content-between mt-4">
                             <button type="button" class="btn btn-secondary prev-tab"><i class="ti tabler-chevron-left me-1"></i> Previous</button>
+                            @if(!($readOnly ?? false))
                             <button type="submit" class="btn btn-success"><i class="ti tabler-device-floppy me-1"></i> Complete Charting</button>
+                            @else
+                            <span class="text-muted small"><i class="ti tabler-lock me-1"></i> Chart locked — read only</span>
+                            @endif
                         </div>
                     </div>
                 </div>

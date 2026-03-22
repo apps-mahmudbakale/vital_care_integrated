@@ -56,4 +56,21 @@ class Appointment extends Model
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
+    public function checkIn()
+    {
+        return $this->hasOne(\App\Models\CheckIn::class, 'appointment_id');
+    }
+
+    public function isCharted(): bool
+    {
+        return $this->checkIn?->status === 'completed';
+    }
+
+    public function canEditChart(): bool
+    {
+        $chartedAt = $this->checkIn?->charted_at;
+        if (!$chartedAt) return false;
+        return now()->diffInHours($chartedAt, false) <= 3;
+    }
 }

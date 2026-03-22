@@ -84,8 +84,24 @@ class LabRequestForm extends Component
 
     public function render()
     {
-        return view('livewire.lab-request-form', [
-            'labTests' => LabTest::orderBy('name')->get()
-        ]);
+        $branchId = session('active_branch_id');
+
+        // Check if this branch has any service availability configured
+        $hasAvailabilityConfig = \App\Models\BranchServiceAvailability::where('branch_id', $branchId)
+            ->where('service_type', 'lab_test')
+            ->exists();
+
+        if ($hasAvailabilityConfig) {
+            $availableIds = \App\Models\BranchServiceAvailability::where('branch_id', $branchId)
+                ->where('service_type', 'lab_test')
+                ->where('is_available', true)
+                ->pluck('service_id');
+
+            $labTests = LabTest::whereIn('id', $availableIds)->orderBy('name')->get();
+        } else {
+            $labTests = LabTest::orderBy('name')->get();
+        }
+
+        return view('livewire.lab-request-form', compact('labTests'));
     }
 }

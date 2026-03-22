@@ -12,6 +12,30 @@
         </a>
     </div>
 
+    <!-- Tab Navigation -->
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+            <a class="nav-link active" href="{{ route('app.reports.billing') }}">
+                <i class="ti tabler-receipt me-1"></i> Billing Overview
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{{ route('app.reports.revenue') }}">
+                <i class="ti tabler-chart-bar me-1"></i> Revenue Report
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{{ route('app.reports.cashpoint-revenue') }}">
+                <i class="ti tabler-building-bank me-1"></i> Cash Point Revenue
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{{ route('app.reports.cashier-end-of-day') }}">
+                <i class="ti tabler-clock-check me-1"></i> Cashier End of Day
+            </a>
+        </li>
+    </ul>
+
     <!-- Date Filter -->
     <div class="card mb-4">
         <div class="card-body">

@@ -107,8 +107,6 @@
                                 @error('description') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                         </div>
-
-                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal" wire:click="resetForm">Cancel</button>
@@ -153,9 +151,3 @@
         });
     </script>
 </div>
-
-@push('css')
-@endpush
- 
-@push('scripts')
-@endpush

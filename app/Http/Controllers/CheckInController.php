@@ -18,6 +18,30 @@ use App\Models\RadiologyRequest;
 
 class CheckInController extends Controller
 {
+    public function viewChart(CheckIn $checkIn)
+    {
+        $patient = $checkIn->patient;
+        $vitals = \App\Models\VitalReading::where('patient_id', $patient->id)
+            ->whereDate('created_at', $checkIn->created_at->toDateString())
+            ->with('reference')
+            ->get();
+        $diagnoses = $checkIn->diagnoses()->with('icd10')->get();
+        $labRequests = \App\Models\LabRequest::where('patient_id', $patient->id)
+            ->whereDate('created_at', $checkIn->created_at->toDateString())
+            ->with('test')
+            ->get();
+        $radiologyRequests = \App\Models\RadiologyRequest::where('patient_id', $patient->id)
+            ->whereDate('created_at', $checkIn->created_at->toDateString())
+            ->with('test')
+            ->get();
+        $drugRequests = $checkIn->drugRequests()->with(['drug', 'generic'])->get();
+        $procedures = \App\Models\ProcedureOrder::where('check_in_id', $checkIn->id)
+            ->with(['procedure', 'icd10'])
+            ->get();
+
+        return view('checkins.view', compact('checkIn', 'patient', 'vitals', 'diagnoses', 'labRequests', 'radiologyRequests', 'drugRequests', 'procedures'));
+    }
+
     public function complaint(CheckIn $checkIn)
     {
         $currentStep = 1;
@@ -29,8 +53,15 @@ class CheckInController extends Controller
             ->get()
             ->unique('vital_reference_id');
         $icds = ICD10::all();
-        
-        return view('checkins.complaint', compact('checkIn', 'currentStep', 'totalSteps',  'icds',  'vitalReferences'));
+        $readOnly = request()->boolean('view') || ($checkIn->status === 'completed' && !$this->withinEditWindow($checkIn));
+
+        return view('checkins.complaint', compact('checkIn', 'currentStep', 'totalSteps', 'icds', 'vitalReferences', 'readOnly'));
+    }
+
+    private function withinEditWindow(CheckIn $checkIn): bool
+    {
+        if (!$checkIn->charted_at) return false;
+        return now()->diffInHours($checkIn->charted_at, false) <= 3;
     }
 
     public function storeCharting(Request $request, CheckIn $checkIn)
@@ -170,7 +201,8 @@ class CheckInController extends Controller
         }
 
         $checkIn->update([
-            'status' => 'completed',
+            'status'     => 'completed',
+            'charted_at' => now(),
         ]);
         $checkIn->appointment()->update([
             'status' => 'completed',

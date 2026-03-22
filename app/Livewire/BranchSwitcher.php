@@ -23,7 +23,11 @@ class BranchSwitcher extends Component
     public function render()
     {
         $activeBranchId = session('active_branch_id');
-        $branches = auth()->user()->branches()->where('is_active', true)->get();
+        $branches = auth()->user()
+            ->branches()
+            ->where('branches.is_active', true)
+            ->orderBy('branches.name')
+            ->get();
         $activeBranch = $branches->firstWhere('id', $activeBranchId);
 
         return view('livewire.branch-switcher', compact('branches', 'activeBranch'));

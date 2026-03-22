@@ -81,83 +81,111 @@
                             <hr class="my-4">
 
                             <!-- Feature Toggles -->
-                            <h5 class="mb-3">Feature Toggles</h5>
+                            @php $featureUnlocked = \App\Services\LicenseService::isFeatureUnlocked(); @endphp
 
-                            <div class="row">
-                                <!-- Clinical Services -->
-                                <div class="col-md-4 mb-4">
-                                    <label class="form-label fw-bold text-primary mb-2">Clinical Services</label>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="show_laboratory" name="show_laboratory" value="1" {{ $settings->show_laboratory ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="show_laboratory">Laboratory</label>
-                                    </div>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="show_pharmacy" name="show_pharmacy" value="1" {{ $settings->show_pharmacy ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="show_pharmacy">Pharmacy</label>
-                                    </div>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="show_radiology" name="show_radiology" value="1" {{ $settings->show_radiology ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="show_radiology">Radiology</label>
-                                    </div>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="show_opticals" name="show_opticals" value="1" {{ $settings->show_opticals ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="show_opticals">Opticals</label>
-                                    </div>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="show_ophthalmology" name="show_ophthalmology" value="1" {{ $settings->show_ophthalmology ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="show_ophthalmology">Ophthalmology</label>
-                                    </div>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="show_dental" name="show_dental" value="1" {{ $settings->show_dental ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="show_dental">Dental</label>
-                                    </div>
-                                </div>
-
-                                <!-- Patient Management -->
-                                <div class="col-md-4 mb-4">
-                                    <label class="form-label fw-bold text-primary mb-2">Patient Management</label>
-                                    @if($settings->show_patients)
-                                        <div class="form-check form-switch mb-2">
-                                            <input class="form-check-input" type="checkbox" id="show_patients" name="show_patients" value="1" {{ $settings->show_patients ? 'checked' : '' }}>
-                                            <label class="form-check-label" for="show_patients">Patients</label>
-                                        </div>
-                                    @else
-                                         <div class="form-check form-switch mb-2">
-                                            <input class="form-check-input" type="checkbox" id="show_patients" name="show_patients" value="1" {{ $settings->show_patients ? 'checked' : '' }}>
-                                            <label class="form-check-label" for="show_patients">Patients</label>
-                                        </div>
+                            <div class="position-relative">
+                                <div class="d-flex align-items-center justify-content-between mb-3">
+                                    <h5 class="mb-0">Feature Toggles</h5>
+                                    @role('super-admin')
+                                    @if(!$featureUnlocked)
+                                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#featureUnlockModal">
+                                        <i class="ti tabler-lock me-1"></i>Unlock Feature Toggles
+                                    </button>
                                     @endif
+                                    @endrole
+                                </div>
 
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="show_admission" name="show_admission" value="1" {{ $settings->show_admission ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="show_admission">Admission</label>
-                                    </div>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="show_appointments" name="show_appointments" value="1" {{ $settings->show_appointments ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="show_appointments">Appointments</label>
+                                {{-- Blur overlay when locked --}}
+                                <div id="feature-toggles-wrapper" style="{{ !$featureUnlocked ? 'filter: blur(4px); pointer-events: none; user-select: none;' : '' }}">
+                                    <div class="row">
+                                        <!-- Clinical Services -->
+                                        <div class="col-md-4 mb-4">
+                                            <label class="form-label fw-bold text-primary mb-2">Clinical Services</label>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_laboratory" name="show_laboratory" value="1" {{ $settings->show_laboratory ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_laboratory">Laboratory</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_pharmacy" name="show_pharmacy" value="1" {{ $settings->show_pharmacy ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_pharmacy">Pharmacy</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_radiology" name="show_radiology" value="1" {{ $settings->show_radiology ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_radiology">Radiology</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_opticals" name="show_opticals" value="1" {{ $settings->show_opticals ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_opticals">Opticals</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_ophthalmology" name="show_ophthalmology" value="1" {{ $settings->show_ophthalmology ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_ophthalmology">Ophthalmology</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_dental" name="show_dental" value="1" {{ $settings->show_dental ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_dental">Dental</label>
+                                            </div>
+                                        </div>
+
+                                        <!-- Patient Management -->
+                                        <div class="col-md-4 mb-4">
+                                            <label class="form-label fw-bold text-primary mb-2">Patient Management</label>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_patients" name="show_patients" value="1" {{ $settings->show_patients ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_patients">Patients</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_admission" name="show_admission" value="1" {{ $settings->show_admission ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_admission">Admission</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_appointments" name="show_appointments" value="1" {{ $settings->show_appointments ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_appointments">Appointments</label>
+                                            </div>
+                                        </div>
+
+                                        <!-- Operations & Admin -->
+                                        <div class="col-md-4 mb-4">
+                                            <label class="form-label fw-bold text-primary mb-2">Operations & Admin</label>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_billing" name="show_billing" value="1" {{ $settings->show_billing ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_billing">Billing</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_reports" name="show_reports" value="1" {{ $settings->show_reports ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_reports">Reports</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="ris_mode_enabled" name="ris_mode_enabled" value="1" {{ $settings->ris_mode_enabled ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="ris_mode_enabled">Standalone RIS Mode</label>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
-                                <!-- Operations & Admin -->
-                                <div class="col-md-4 mb-4">
-                                    <label class="form-label fw-bold text-primary mb-2">Operations & Admin</label>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="show_billing" name="show_billing" value="1" {{ $settings->show_billing ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="show_billing">Billing</label>
+                                {{-- Lock overlay shown to non-admins or when locked --}}
+                                @if(!$featureUnlocked)
+                                <div class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center rounded" style="background: rgba(255,255,255,0.4); backdrop-filter: blur(2px); z-index: 10;">
+                                    @role('super-admin')
+                                    <div class="text-center">
+                                        <i class="ti tabler-lock" style="font-size: 2.5rem; color: #696cff;"></i>
+                                        <p class="mt-2 mb-3 fw-semibold">Feature toggles are locked</p>
+                                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#featureUnlockModal">
+                                            Enter Access Key to Unlock
+                                        </button>
                                     </div>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="show_reports" name="show_reports" value="1" {{ $settings->show_reports ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="show_reports">Reports</label>
+                                    @else
+                                    <div class="text-center">
+                                        <i class="ti tabler-lock" style="font-size: 2.5rem; color: #696cff;"></i>
+                                        <p class="mt-2 mb-0 fw-semibold text-muted">Feature toggles are restricted</p>
                                     </div>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="ris_mode_enabled" name="ris_mode_enabled" value="1" {{ $settings->ris_mode_enabled ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="ris_mode_enabled">Standalone RIS Mode</label>
-                                    </div>
+                                    @endrole
                                 </div>
+                                @endif
                             </div>
-                            
+
                             <div class="mt-2">
-                                <button type="submit" class="btn btn-primary me-2">Save changes</button>
+                                <button type="submit" class="btn btn-primary me-2" {{ !$featureUnlocked ? 'disabled' : '' }}>Save changes</button>
                             </div>
                         </form>
                     </div>
@@ -331,4 +359,64 @@
             <livewire:settings.hmo.hmo-group-plan-manager />
         </div>
     </div>
+
+@role('super-admin')
+{{-- Feature Unlock Modal --}}
+<div class="modal fade" id="featureUnlockModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="ti tabler-lock me-2"></i>Unlock Feature Toggles</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-3">Enter your access key to unlock feature toggles for 2 hours.</p>
+                <div id="unlock-error" class="alert alert-danger d-none mb-3"></div>
+                <input type="password" id="unlock-key-input" class="form-control" placeholder="Access key" autofocus>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="unlock-submit-btn">
+                    <i class="ti tabler-lock-open me-1"></i>Unlock
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('unlock-submit-btn')?.addEventListener('click', function () {
+    const key = document.getElementById('unlock-key-input').value;
+    const errEl = document.getElementById('unlock-error');
+    errEl.classList.add('d-none');
+
+    fetch('{{ route("app.license.unlock") }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({ access_key: key })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            window.location.reload();
+        } else {
+            errEl.textContent = data.message || 'Invalid access key.';
+            errEl.classList.remove('d-none');
+        }
+    })
+    .catch(() => {
+        errEl.textContent = 'Something went wrong. Try again.';
+        errEl.classList.remove('d-none');
+    });
+});
+
+document.getElementById('unlock-key-input')?.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') document.getElementById('unlock-submit-btn').click();
+});
+</script>
+@endrole
+
 @endsection

@@ -239,6 +239,13 @@ class PatientController extends Controller
     }, 'allergies', 'diagnoses']);
     $outstanding_balance = Billing::where('user_id', $patient->id)->where('status', 0)->sum('amount');
     $wallet_balance = $patient->wallet ? $patient->wallet->balance : 0;
-        return view('patients.show', compact('patient', 'outstanding_balance', 'wallet_balance'));
+    $credit_limit = $patient->wallet ? $patient->wallet->credit_limit : 0;
+    $credit_used = $patient->wallet ? $patient->wallet->credit_used : 0;
+    $wallet_transactions = $patient->wallet
+        ? $patient->wallet->transactions()->latest()->take(10)->get()
+        : collect();
+    $cash_points = \App\Models\CashPoint::orderBy('name')->get();
+    $payment_methods = \App\Models\PaymentMethod::orderBy('name')->get();
+        return view('patients.show', compact('patient', 'outstanding_balance', 'wallet_balance', 'credit_limit', 'credit_used', 'wallet_transactions', 'cash_points', 'payment_methods'));
     }
 }

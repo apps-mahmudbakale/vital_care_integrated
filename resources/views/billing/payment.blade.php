@@ -28,10 +28,10 @@
                     @foreach($items as $item)
                     <tr>
                         <td>
-                            <input class="form-check-input pay-item-checkbox" 
-                                type="checkbox" 
-                                name="billing_ids[]" 
-                                value="{{ $item->id }}" 
+                            <input class="form-check-input pay-item-checkbox"
+                                type="checkbox"
+                                name="billing_ids[]"
+                                value="{{ $item->id }}"
                                 data-amount="{{ $item->amount }}"
                                 checked>
                         </td>
@@ -46,13 +46,13 @@
             </table>
         </div>
 
-        <div class="mb-3">
+        <div class="mb-3" id="cashpoint-wrapper">
             <label for="cashpoint" class="form-label">Cash Point</label>
             <select id="cashpoint" name="cashpoint_id" class="form-select" required>
                 <option value="">Select Cash Point</option>
-               @foreach(\App\Models\CashPoint::all() as $point)
-               <option value="{{$point->id}}">{{$point->name}}</option>
-               @endforeach
+                @foreach(\App\Models\CashPoint::all() as $point)
+                <option value="{{ $point->id }}">{{ $point->name }}</option>
+                @endforeach
             </select>
         </div>
 
@@ -61,10 +61,25 @@
             <select id="payment_method" name="payment_method" class="form-select" required>
                 <option value="">Select Method</option>
                 @foreach(\App\Models\PaymentMethod::all() as $method)
-                <option value="{{$method->id}}">{{$method->name}}</option>
+                <option value="{{ $method->id }}" data-name="{{ strtolower($method->name) }}">{{ $method->name }}</option>
                 @endforeach
+                <option value="wallet" data-name="wallet" data-balance="{{ $walletBalance }}">
+                    Wallet (Balance: ₦{{ number_format($walletBalance, 2) }})
+                </option>
+                @if(($creditAvailable ?? 0) > 0)
+                <option value="credit" data-name="credit" data-credit="{{ $creditAvailable }}"
+                    data-expiry="{{ $creditExpiry ? $creditExpiry->format('d M Y') : '' }}">
+                    Credit (Available: ₦{{ number_format($creditAvailable, 2) }}{{ $creditExpiry ? ' · Expires ' . $creditExpiry->format('d M Y') : '' }})
+                </option>
+                @endif
             </select>
         </div>
+
+        <div id="payment-notice" class="alert d-none mb-3">
+            <i class="ti tabler-info-circle me-1"></i>
+            <span id="payment-notice-text"></span>
+        </div>
+
         <div class="mb-3">
             <label for="amount_paid" class="form-label">Total Payment Amount</label>
             <div class="input-group input-group-merge">
@@ -73,45 +88,84 @@
             </div>
             <small class="text-muted">Amount is calculated automatically based on selected items.</small>
         </div>
-        
+
         <div class="mb-3">
             <label for="notes" class="form-label">Notes (Optional)</label>
             <textarea class="form-control" id="notes" name="notes" rows="2" placeholder="Enter any payment details..."></textarea>
         </div>
 
 <script>
-    (function() {
-        const itemCheckboxes = document.querySelectorAll('.pay-item-checkbox');
-        const selectAll = document.getElementById('pay-select-all');
-        const amountPaidInput = document.getElementById('amount_paid');
-        const displayTotal = document.getElementById('display-total');
+(function() {
+    const itemCheckboxes = document.querySelectorAll('.pay-item-checkbox');
+    const selectAll      = document.getElementById('pay-select-all');
+    const amountInput    = document.getElementById('amount_paid');
+    const displayTotal   = document.getElementById('display-total');
+    const methodSelect   = document.getElementById('payment_method');
+    const notice         = document.getElementById('payment-notice');
+    const noticeText     = document.getElementById('payment-notice-text');
+    const cashpointWrap  = document.getElementById('cashpoint-wrapper');
+    const cashpointSel   = document.getElementById('cashpoint');
 
-        function updateTotal() {
-            let total = 0;
-            itemCheckboxes.forEach(cb => {
-                if (cb.checked) {
-                    total += parseFloat(cb.getAttribute('data-amount') || 0);
-                }
-            });
-            
-            const formattedTotal = total.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            displayTotal.textContent = formattedTotal;
-            amountPaidInput.value = total.toFixed(2);
-        }
+    function fmt(n) { return Number(n).toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2}); }
 
-        selectAll.addEventListener('change', function() {
-            itemCheckboxes.forEach(cb => cb.checked = this.checked);
+    function updateTotal() {
+        let total = 0;
+        itemCheckboxes.forEach(cb => { if (cb.checked) total += parseFloat(cb.dataset.amount || 0); });
+        displayTotal.textContent = fmt(total);
+        amountInput.value = total.toFixed(2);
+        handleMethodChange();
+    }
+
+    selectAll.addEventListener('change', function() {
+        itemCheckboxes.forEach(cb => cb.checked = this.checked);
+        updateTotal();
+    });
+    itemCheckboxes.forEach(cb => {
+        cb.addEventListener('change', function() {
             updateTotal();
+            const allChecked = document.querySelectorAll('.pay-item-checkbox:checked').length === itemCheckboxes.length;
+            selectAll.checked = allChecked;
         });
+    });
 
-        itemCheckboxes.forEach(cb => {
-            cb.addEventListener('change', function() {
-                updateTotal();
-                if (!this.checked) selectAll.checked = false;
-                if (document.querySelectorAll('.pay-item-checkbox:checked').length === itemCheckboxes.length) selectAll.checked = true;
-            });
-        });
-    })();
+    function handleMethodChange() {
+        const selected = methodSelect.options[methodSelect.selectedIndex];
+        const name     = selected?.dataset?.name || '';
+        const total    = parseFloat(amountInput.value || 0);
+
+        notice.className = 'alert d-none mb-3';
+
+        if (name === 'wallet') {
+            cashpointWrap.style.display = 'none';
+            cashpointSel.removeAttribute('required');
+            const balance = parseFloat(selected.dataset.balance || 0);
+            if (balance < total) {
+                noticeText.textContent = `Insufficient wallet balance. Balance: ₦${fmt(balance)} — Required: ₦${fmt(total)}`;
+                notice.className = 'alert alert-warning mb-3';
+            } else {
+                noticeText.textContent = `₦${fmt(total)} will be deducted from wallet.`;
+                notice.className = 'alert alert-info mb-3';
+            }
+        } else if (name === 'credit') {
+            cashpointWrap.style.display = 'none';
+            cashpointSel.removeAttribute('required');
+            const available = parseFloat(selected.dataset.credit || 0);
+            const expiry    = selected.dataset.expiry || '';
+            if (available < total) {
+                noticeText.textContent = `Insufficient credit. Available: ₦${fmt(available)} — Required: ₦${fmt(total)}`;
+                notice.className = 'alert alert-warning mb-3';
+            } else {
+                noticeText.textContent = `₦${fmt(total)} will be charged to patient credit.${expiry ? ' Credit expires ' + expiry + '.' : ''}`;
+                notice.className = 'alert alert-warning mb-3';
+            }
+        } else {
+            cashpointWrap.style.display = '';
+            cashpointSel.setAttribute('required', 'required');
+        }
+    }
+
+    methodSelect?.addEventListener('change', handleMethodChange);
+})();
 </script>
     </div>
     <div class="modal-footer">

@@ -127,7 +127,7 @@ class AppointmentList extends Component
 
     public function render()
     {
-        $appointments = Appointment::with(['patient.user', 'appointmentType', 'clinic', 'specialty'])
+        $appointments = Appointment::with(['patient.user', 'appointmentType', 'clinic', 'specialty', 'checkIn'])
             ->when(auth()->user()->hasRole('patient'), function($query) {
                  $query->whereHas('patient', function($q) {
                      $q->where('user_id', auth()->id());

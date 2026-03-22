@@ -124,10 +124,23 @@ class DrugRequestForm extends Component
 
     public function render()
     {
+        $branchId = session('active_branch_id');
+
+        $hasConfig = \App\Models\BranchServiceAvailability::where('branch_id', $branchId)
+            ->where('service_type', 'drug')->exists();
+
+        if ($hasConfig) {
+            $availableIds = \App\Models\BranchServiceAvailability::where('branch_id', $branchId)
+                ->where('service_type', 'drug')->where('is_available', true)->pluck('service_id');
+            $drugGenerics = DrugGeneric::with('category')->whereIn('id', $availableIds)->orderBy('name')->get();
+        } else {
+            $drugGenerics = DrugGeneric::with('category')->orderBy('name')->get();
+        }
+
         return view('livewire.drug-request-form', [
-            'drugGenerics' => DrugGeneric::with('category')->orderBy('name')->get(),
-            'drugs' => Drug::with('generic')->where('is_active', true)->orderBy('name')->get(),
-            'pharmacyStores' => PharmacyStore::orderBy('name')->get()
+            'drugGenerics'    => $drugGenerics,
+            'drugs'           => Drug::with('generic')->where('is_active', true)->orderBy('name')->get(),
+            'pharmacyStores'  => PharmacyStore::orderBy('name')->get(),
         ]);
     }
 }

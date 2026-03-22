@@ -29,18 +29,23 @@ Route::get('editor', function () {
 })->name('editor');
 
 Auth::routes();
-// Branch selector routes — auth only, exempt from EnsureActiveBranch
+// Branch selector + backup routes — auth only, exempt from EnsureActiveBranch and license check
 Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], function () {
     Route::get('select-branch', [\App\Http\Controllers\BranchSelectorController::class, 'show'])->name('select-branch');
     Route::post('select-branch', [\App\Http\Controllers\BranchSelectorController::class, 'store'])->name('select-branch.store');
+    Route::get('backup/download', [\App\Http\Controllers\BackupController::class, 'download'])->name('backup.download');
 });
 
-Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensure-active-branch']], function () {
+Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensure-active-branch', 'license']], function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('trix/attachments', [\App\Http\Controllers\TrixAttachmentController::class, 'store'])->name('trix.attachments');
     Route::resource('users', UserController::class);
     Route::resource('roles', RoleController::class);
     Route::resource('patients', \App\Http\Controllers\PatientController::class);
+    Route::post('patients/{patient}/wallet/fund', [\App\Http\Controllers\WalletController::class, 'fund'])->name('patients.wallet.fund');
+    Route::post('patients/{patient}/wallet/set-limit', [\App\Http\Controllers\WalletController::class, 'setLimit'])->name('patients.wallet.set-limit');
+    Route::post('patients/{patient}/wallet/settle-credit', [\App\Http\Controllers\WalletController::class, 'settleCredit'])->name('patients.wallet.settle-credit');
+    Route::get('patients/{patient}/wallet/transactions', [\App\Http\Controllers\WalletController::class, 'transactions'])->name('patients.wallet.transactions');
     Route::get('admissions/create/{patient}', [\App\Http\Controllers\AdmissionController::class, 'create'])->name('admissions.create');
     Route::resource('admissions', \App\Http\Controllers\AdmissionController::class)->except(['create']);
     Route::get('procedure-orders/create/{patient}', [\App\Http\Controllers\ProcedureOrderController::class, 'create'])->name('procedure-orders.create');
@@ -49,6 +54,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::resource('appointments', \App\Http\Controllers\AppointmentController::class);
     Route::get('vitals/create/{patient}', [\App\Http\Controllers\VitalsController::class, 'create'])->name('vitals.create');
     Route::get('checkins/complaint/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'complaint'])->name('checkins.complaint');
+    Route::get('checkins/view/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'viewChart'])->name('checkins.view');
     Route::post('checkins/charting/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'storeCharting'])->name('checkins.charting.store');
     Route::get('checkins/charting/drugs/{store}', [\App\Http\Controllers\CheckInController::class, 'getDrugsByStore'])->name('checkins.charting.drugs');
     Route::get('allergies/create/{patient}', [\App\Http\Controllers\AllergyController::class, 'create'])->name('allergies.create');
@@ -97,6 +103,11 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('/pharmacy', [\App\Http\Controllers\ReportController::class, 'pharmacy'])->name('pharmacy');
         Route::get('/billing', [\App\Http\Controllers\ReportController::class, 'billing'])->name('billing');
         Route::get('/radiologists', [\App\Http\Controllers\ReportController::class, 'radiologists'])->name('radiologists');
+        Route::get('/revenue', [\App\Http\Controllers\ReportController::class, 'revenue'])->name('revenue');
+        Route::get('/cashpoint-revenue', [\App\Http\Controllers\ReportController::class, 'cashpointRevenue'])->name('cashpoint-revenue');
+        Route::get('/cashier-end-of-day', [\App\Http\Controllers\ReportController::class, 'cashierEndOfDay'])->name('cashier-end-of-day');
+        Route::get('/revenue/export', [\App\Http\Controllers\ReportController::class, 'exportRevenue'])->name('revenue.export');
+        Route::get('/cashier-end-of-day/export', [\App\Http\Controllers\ReportController::class, 'exportCashierEndOfDay'])->name('cashier-end-of-day.export');
     });
 
     // Radiologists Routes
@@ -145,6 +156,15 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::resource('branches', \App\Http\Controllers\BranchController::class);
         Route::get('branches/{branch}/settings', [\App\Http\Controllers\BranchSettingsController::class, 'edit'])->name('branches.settings.edit');
         Route::put('branches/{branch}/settings', [\App\Http\Controllers\BranchSettingsController::class, 'update'])->name('branches.settings.update');
+    });
+
+    // License & Feature Unlock
+    Route::prefix('license')->name('license.')->middleware('role:super-admin')->group(function () {
+        Route::get('/', [\App\Http\Controllers\LicenseController::class, 'show'])->name('index');
+        Route::post('activate', [\App\Http\Controllers\LicenseController::class, 'activate'])->name('activate');
+        Route::post('unlock', [\App\Http\Controllers\LicenseController::class, 'unlock'])->name('unlock');
+        Route::post('unlock-license-panel', [\App\Http\Controllers\LicenseController::class, 'unlockLicensePanel'])->name('unlock-license-panel');
+        Route::post('lock', [\App\Http\Controllers\LicenseController::class, 'lock'])->name('lock');
     });
 
     // RIS Routes

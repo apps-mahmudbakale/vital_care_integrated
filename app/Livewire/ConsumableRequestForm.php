@@ -65,7 +65,19 @@ class ConsumableRequestForm extends Component
 
     public function render()
     {
-        $consumables = Consumable::where('is_active', true)->orderBy('name')->get();
+        $branchId = session('active_branch_id');
+
+        $hasConfig = \App\Models\BranchServiceAvailability::where('branch_id', $branchId)
+            ->where('service_type', 'consumable')->exists();
+
+        if ($hasConfig) {
+            $availableIds = \App\Models\BranchServiceAvailability::where('branch_id', $branchId)
+                ->where('service_type', 'consumable')->where('is_available', true)->pluck('service_id');
+            $consumables = Consumable::whereIn('id', $availableIds)->where('is_active', true)->orderBy('name')->get();
+        } else {
+            $consumables = Consumable::where('is_active', true)->orderBy('name')->get();
+        }
+
         return view('livewire.consumable-request-form', compact('consumables'));
     }
 }

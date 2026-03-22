@@ -5,6 +5,12 @@
 @section('content')
 <!-- Content -->
 <div class="container-xxl flex-grow-1 container-p-y">
+    @if(session('success'))
+    <div class="alert alert-success alert-dismissible mb-4" role="alert">
+        <i class="ti tabler-circle-check me-2"></i>{{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    @endif
     <!-- Header -->
     <div class="row">
         <div class="col-12">
@@ -87,9 +93,15 @@
                         <h4 class="mb-0">₦{{ number_format($wallet_balance, 2) }}</h4>
                     </div>
                     <p class="mb-0">Wallet Balance</p>
-                    <a href="javascript:void(0)" class="btn btn-xs btn-label-primary mt-3">
-                        <i class="icon-base ti tabler-plus icon-xs me-1"></i> Fund
-                    </a>
+                    <div class="d-flex gap-2 mt-3">
+                        <button type="button" class="btn btn-xs btn-label-primary" data-bs-toggle="modal" data-bs-target="#fundWalletModal">
+                            <i class="icon-base ti tabler-plus icon-xs me-1"></i> Fund
+                        </button>
+                        <a href="{{ route('app.patients.wallet.transactions', $patient->id) }}" class="btn btn-xs btn-label-secondary">
+                            <i class="icon-base ti tabler-list icon-xs me-1"></i> History
+                        </a>
+                    </div>
+
                 </div>
             </div>
         </div>
@@ -117,12 +129,28 @@
                                 <i class="icon-base ti tabler-credit-card icon-lg"></i>
                             </span>
                         </div>
-                        <h4 class="mb-0">₦ 0.00</h4>
+                        <h4 class="mb-0">₦{{ number_format($credit_limit, 2) }}</h4>
                     </div>
                     <p class="mb-0">Credit Limit</p>
-                    <a href="javascript:void(0)" class="btn btn-xs btn-label-warning mt-3">
-                        <i class="icon-base ti tabler-adjustments icon-xs me-1"></i> Set Limit
-                    </a>
+                    @if($credit_limit > 0)
+                        <small class="text-muted d-block mt-1">Used: ₦{{ number_format($credit_used, 2) }}</small>
+                        @if($patient->wallet?->credit_expires_at)
+                            <small class="{{ $patient->wallet->credit_expires_at->isPast() ? 'text-danger' : 'text-muted' }} d-block">
+                                {{ $patient->wallet->credit_expires_at->isPast() ? 'Expired' : 'Expires' }}:
+                                {{ $patient->wallet->credit_expires_at->format('d M Y') }}
+                            </small>
+                        @endif
+                    @endif
+                    <div class="d-flex gap-1 mt-3 flex-wrap">
+                        <button type="button" class="btn btn-xs btn-label-warning" data-bs-toggle="modal" data-bs-target="#setCreditLimitModal">
+                            <i class="icon-base ti tabler-adjustments icon-xs me-1"></i> Set Limit
+                        </button>
+                        @if($credit_used > 0)
+                        <button type="button" class="btn btn-xs btn-label-success" data-bs-toggle="modal" data-bs-target="#settleCreditModal">
+                            <i class="icon-base ti tabler-cash icon-xs me-1"></i> Settle
+                        </button>
+                        @endif
+                    </div>
                 </div>
             </div>
         </div>
@@ -1161,3 +1189,149 @@
     @endif
 </script>
 @endpush
+
+{{-- Fund Wallet Modal --}}
+<div class="modal fade" id="fundWalletModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="ti tabler-wallet me-2"></i>Fund Wallet — {{ $patient->user->FullName() }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ route('app.patients.wallet.fund', $patient->id) }}">
+                @csrf
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Amount (₦) <span class="text-danger">*</span></label>
+                        <input type="number" name="amount" class="form-control" placeholder="0.00" min="1" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Payment Method <span class="text-danger">*</span></label>
+                        <select name="payment_method" class="form-select" required>
+                            <option value="">Select method</option>
+                            @foreach($payment_methods as $pm)
+                                <option value="{{ $pm->name }}">{{ $pm->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cash Point</label>
+                        <select name="cashpoint_id" class="form-select">
+                            <option value="">Select cash point</option>
+                            @foreach($cash_points as $cp)
+                                <option value="{{ $cp->id }}">{{ $cp->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <textarea name="notes" class="form-control" rows="2" placeholder="Optional note..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="ti tabler-check me-1"></i>Fund Wallet
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Set Credit Limit Modal --}}
+<div class="modal fade" id="setCreditLimitModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="ti tabler-credit-card me-2"></i>Set Credit Limit — {{ $patient->user->FullName() }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ route('app.patients.wallet.set-limit', $patient->id) }}">
+                @csrf
+                <div class="modal-body">
+                    <p class="text-muted small mb-3">Set the maximum amount this patient can owe on credit. Set to 0 to disable credit.</p>
+                    <div class="mb-3">
+                        <label class="form-label">Credit Limit (₦) <span class="text-danger">*</span></label>
+                        <input type="number" name="credit_limit" class="form-control" placeholder="0.00"
+                               min="0" step="0.01" value="{{ $credit_limit }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Expiry Date <span class="text-muted small">(optional)</span></label>
+                        <input type="date" name="credit_expires_at" class="form-control"
+                               value="{{ $patient->wallet?->credit_expires_at?->format('Y-m-d') }}"
+                               min="{{ now()->addDay()->format('Y-m-d') }}">
+                        <small class="text-muted">Leave blank for no expiry.</small>
+                    </div>
+                    @if($credit_used > 0)
+                    <div class="alert alert-warning py-2 small">
+                        <i class="ti tabler-alert-triangle me-1"></i>
+                        This patient currently has ₦{{ number_format($credit_used, 2) }} in credit used.
+                    </div>
+                    @endif
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="ti tabler-check me-1"></i>Save Limit
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Settle Credit Modal --}}
+@if($credit_used > 0)
+<div class="modal fade" id="settleCreditModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="ti tabler-cash me-2"></i>Settle Credit — {{ $patient->user->FullName() }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ route('app.patients.wallet.settle-credit', $patient->id) }}">
+                @csrf
+                <div class="modal-body">
+                    <div class="alert alert-info py-2 small mb-3">
+                        Outstanding credit: <strong>₦{{ number_format($credit_used, 2) }}</strong>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Amount to Settle (₦) <span class="text-danger">*</span></label>
+                        <input type="number" name="amount" class="form-control" placeholder="0.00"
+                               min="0.01" step="0.01" max="{{ $credit_used }}" value="{{ $credit_used }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Payment Method <span class="text-danger">*</span></label>
+                        <select name="payment_method" class="form-select" required>
+                            <option value="">Select Method</option>
+                            @foreach($payment_methods as $pm)
+                            <option value="{{ $pm->name }}">{{ $pm->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cash Point</label>
+                        <select name="cashpoint_id" class="form-select">
+                            <option value="">Select Cash Point</option>
+                            @foreach($cash_points as $cp)
+                            <option value="{{ $cp->id }}">{{ $cp->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <input type="text" name="notes" class="form-control" placeholder="Optional notes">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="ti tabler-check me-1"></i>Settle Credit
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endif

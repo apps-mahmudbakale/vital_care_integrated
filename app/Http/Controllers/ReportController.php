@@ -11,6 +11,9 @@ use App\Models\Payment;
 use App\Models\CheckIn;
 use App\Models\RadiologistProfile;
 use App\Models\RadiologistEarning;
+use App\Models\CashPoint;
+use App\Models\PaymentMethod;
+use App\Models\Branch;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 
@@ -265,64 +268,386 @@ class ReportController extends Controller
 
     public function revenue(Request $request)
     {
-        $startDate = $request->input('start_date', Carbon::now()->startOfMonth());
-        $endDate = $request->input('end_date', Carbon::now()->endOfMonth());
+        $startDate       = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
+        $endDate         = $request->input('end_date',   Carbon::now()->endOfMonth()->toDateString());
+        $cashpointId     = $request->input('cashpoint_id');
+        $paymentMethodId = $request->input('payment_method_id');
+        $branchId        = $request->input('branch_id');
+        $service         = $request->input('service');
+        $isSuperAdmin    = auth()->user()->hasRole('super-admin');
 
-        // Daily revenue
-        $dailyRevenue = Payment::selectRaw('DATE(created_at) as date, SUM(paying_amount) as total')
-            ->whereBetween('created_at', [$startDate, $endDate])
+        // Validate date order
+        if ($startDate > $endDate) {
+            return back()
+                ->withErrors(['date_range' => 'Start date must be before or equal to end date.'])
+                ->withInput();
+        }
+
+        // Base query — join billings for branch scoping
+        $base = Payment::query()
+            ->join('billings', 'payments.billing_id', '=', 'billings.id')
+            ->whereBetween('payments.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+
+        // Branch scoping
+        if (!$isSuperAdmin) {
+            $base->where('billings.branch_id', session('active_branch_id'));
+        } elseif ($branchId) {
+            $base->where('billings.branch_id', $branchId);
+        }
+
+        // Optional filters
+        if ($cashpointId) $base->where('payments.cashpoint_id', $cashpointId);
+        if ($service) $base->where('billings.service', 'LIKE', $service . '%');
+        if ($paymentMethodId) {
+            // payment_method column stores either a name string or a PaymentMethod id
+            $pm = PaymentMethod::find($paymentMethodId);
+            if ($pm) {
+                $base->where(function ($q) use ($paymentMethodId, $pm) {
+                    $q->where('payments.payment_method', $pm->name)
+                      ->orWhere('payments.payment_method', (string) $paymentMethodId);
+                });
+            }
+        }
+
+        // Aggregations
+        $totalRevenue = (clone $base)->sum('payments.paying_amount');
+
+        $dailyRevenue = (clone $base)
+            ->selectRaw('DATE(payments.created_at) as date, SUM(payments.paying_amount) as total')
             ->groupBy('date')
             ->orderBy('date')
             ->get();
 
-        // Revenue by payment method — resolve IDs to names
-        $paymentMethodNames = \App\Models\PaymentMethod::pluck('name', 'id');
-        $revenueByMethod = Payment::whereBetween('created_at', [$startDate, $endDate])
+        // Pre-load payment methods for name resolution
+        $allPaymentMethods = PaymentMethod::pluck('name', 'id');
+
+        $revenueByMethod = (clone $base)
+            ->selectRaw('payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
+            ->groupBy('payments.payment_method')
             ->get()
-            ->groupBy(function ($p) use ($paymentMethodNames) {
-                return $paymentMethodNames[$p->payment_method_id ?? $p->payment_method] 
-                    ?? $p->payment_method 
-                    ?? 'Unknown';
-            })
-            ->map(function ($group, $method) {
-                return (object)[
-                    'payment_method' => $method,
-                    'total' => $group->sum('paying_amount'),
-                    'count' => $group->count(),
-                ];
-            })
-            ->values();
+            ->map(function ($row) use ($allPaymentMethods) {
+                // payment_method may be a name or a numeric ID string
+                $name = is_numeric($row->payment_method)
+                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
+                    : ($row->payment_method ?? 'Unknown');
+                $row->method_name = $name;
+                return $row;
+            });
 
-        // Revenue by service type
-        $revenueByService = Billing::selectRaw('service, SUM(amount) as total, COUNT(*) as count')
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->groupBy('service')
+        $revenueByCashpoint = (clone $base)
+            ->selectRaw('payments.cashpoint_id, SUM(payments.paying_amount) as total, COUNT(*) as count')
+            ->groupBy('payments.cashpoint_id')
             ->get();
 
-        // Monthly revenue comparison
-        $monthlyRevenue = Payment::selectRaw('MONTH(created_at) as month, YEAR(created_at) as year, SUM(paying_amount) as total')
-            ->whereYear('created_at', Carbon::now()->year)
-            ->groupBy('year', 'month')
-            ->orderBy('month')
+        $revenueByService = (clone $base)
+            ->selectRaw('billings.service, SUM(payments.paying_amount) as total, COUNT(*) as count')
+            ->groupBy('billings.service')
             ->get();
 
-        // Outstanding vs Paid
-        $outstandingBalance = Billing::where('status', 0)->sum('amount');
-        $paidAmount = Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount');
-
-        $data = [
-            'total_revenue' => Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount'),
-            'total_billings' => Billing::whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'outstanding_balance' => $outstandingBalance,
-            'paid_amount' => $paidAmount,
-            'daily_revenue' => $dailyRevenue,
-            'revenue_by_method' => $revenueByMethod,
-            'revenue_by_service' => $revenueByService,
-            'monthly_revenue' => $monthlyRevenue,
-            'start_date' => $startDate,
-            'end_date' => $endDate,
+        // Dropdown data
+        $cashPoints     = CashPoint::orderBy('name')->get();
+        $paymentMethods = PaymentMethod::orderBy('name')->get();
+        $branches       = $isSuperAdmin ? Branch::orderBy('name')->get() : collect();
+        $services = [
+            'consultations' => 'Consultations',
+            'laboratory'    => 'Laboratory',
+            'radiology'     => 'Radiology',
+            'procedures'    => 'Procedures',
+            'pharmacy'      => 'Pharmacy',
+            'consumable'    => 'Consumables',
+            'Bed Fee'       => 'Bed Fees',
+            'Antenatal Package' => 'Antenatal Packages',
         ];
 
-        return view('reports.revenue', $data);
+        return view('reports.revenue', [
+            'total_revenue'        => $totalRevenue,
+            'daily_revenue'        => $dailyRevenue,
+            'revenue_by_method'    => $revenueByMethod,
+            'revenue_by_cashpoint' => $revenueByCashpoint,
+            'revenue_by_service'   => $revenueByService,
+            'cash_points'          => $cashPoints,
+            'payment_methods'      => $paymentMethods,
+            'branches'             => $branches,
+            'services'             => $services,
+            'is_super_admin'       => $isSuperAdmin,
+            'start_date'           => $startDate,
+            'end_date'             => $endDate,
+            'cashpoint_id'         => $cashpointId,
+            'payment_method_id'    => $paymentMethodId,
+            'branch_id'            => $branchId,
+            'service'              => $service,
+        ]);
+    }
+
+    public function cashpointRevenue(Request $request)
+    {
+        $startDate   = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
+        $endDate     = $request->input('end_date',   Carbon::now()->endOfMonth()->toDateString());
+        $cashpointId = $request->input('cashpoint_id');
+        $isSuperAdmin = auth()->user()->hasRole('super-admin');
+
+        $cashPoints = CashPoint::orderBy('name')->get();
+
+        $base = Payment::query()
+            ->join('billings', 'payments.billing_id', '=', 'billings.id')
+            ->whereBetween('payments.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+
+        if (!$isSuperAdmin) {
+            $base->where('billings.branch_id', session('active_branch_id'));
+        }
+
+        if ($cashpointId) {
+            $base->where('payments.cashpoint_id', $cashpointId);
+        }
+
+        $allPaymentMethods = PaymentMethod::pluck('name', 'id');
+
+        // Revenue per cash point
+        $revenueByCashpoint = (clone $base)
+            ->selectRaw('payments.cashpoint_id, SUM(payments.paying_amount) as total, COUNT(*) as count')
+            ->groupBy('payments.cashpoint_id')
+            ->get()
+            ->map(function ($row) use ($cashPoints) {
+                $row->cashpoint_name = optional($cashPoints->firstWhere('id', $row->cashpoint_id))->name ?? 'Unknown';
+                return $row;
+            });
+
+        // Daily breakdown per cash point
+        $dailyByCashpoint = (clone $base)
+            ->selectRaw('payments.cashpoint_id, DATE(payments.created_at) as date, SUM(payments.paying_amount) as total, COUNT(*) as count')
+            ->groupBy('payments.cashpoint_id', 'date')
+            ->orderBy('date')
+            ->get()
+            ->map(function ($row) use ($cashPoints) {
+                $row->cashpoint_name = optional($cashPoints->firstWhere('id', $row->cashpoint_id))->name ?? 'Unknown';
+                return $row;
+            });
+
+        // Payment method breakdown per cash point
+        $methodByCashpoint = (clone $base)
+            ->selectRaw('payments.cashpoint_id, payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
+            ->groupBy('payments.cashpoint_id', 'payments.payment_method')
+            ->get()
+            ->map(function ($row) use ($cashPoints, $allPaymentMethods) {
+                $row->cashpoint_name = optional($cashPoints->firstWhere('id', $row->cashpoint_id))->name ?? 'Unknown';
+                $row->method_name = is_numeric($row->payment_method)
+                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
+                    : ($row->payment_method ?? 'Unknown');
+                return $row;
+            });
+
+        $totalRevenue = (clone $base)->sum('payments.paying_amount');
+
+        return view('reports.cashpoint-revenue', [
+            'cash_points'          => $cashPoints,
+            'revenue_by_cashpoint' => $revenueByCashpoint,
+            'daily_by_cashpoint'   => $dailyByCashpoint,
+            'method_by_cashpoint'  => $methodByCashpoint,
+            'total_revenue'        => $totalRevenue,
+            'start_date'           => $startDate,
+            'end_date'             => $endDate,
+            'cashpoint_id'         => $cashpointId,
+            'is_super_admin'       => $isSuperAdmin,
+        ]);
+    }
+
+    public function exportRevenue(Request $request)
+    {
+        $startDate       = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
+        $endDate         = $request->input('end_date',   Carbon::now()->endOfMonth()->toDateString());
+        $cashpointId     = $request->input('cashpoint_id');
+        $paymentMethodId = $request->input('payment_method_id');
+        $branchId        = $request->input('branch_id');
+        $service         = $request->input('service');
+        $isSuperAdmin    = auth()->user()->hasRole('super-admin');
+
+        $base = Payment::query()
+            ->join('billings', 'payments.billing_id', '=', 'billings.id')
+            ->whereBetween('payments.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
+
+        if (!$isSuperAdmin) {
+            $base->where('billings.branch_id', session('active_branch_id'));
+        } elseif ($branchId) {
+            $base->where('billings.branch_id', $branchId);
+        }
+
+        if ($cashpointId) $base->where('payments.cashpoint_id', $cashpointId);
+        if ($service)     $base->where('billings.service', 'LIKE', $service . '%');
+        if ($paymentMethodId) {
+            $pm = PaymentMethod::find($paymentMethodId);
+            if ($pm) {
+                $base->where(function ($q) use ($paymentMethodId, $pm) {
+                    $q->where('payments.payment_method', $pm->name)
+                      ->orWhere('payments.payment_method', (string) $paymentMethodId);
+                });
+            }
+        }
+
+        $allPaymentMethods = PaymentMethod::pluck('name', 'id');
+        $cashPoints        = CashPoint::pluck('name', 'id');
+
+        $rows = (clone $base)
+            ->selectRaw('payments.bill_ref, payments.paying_amount, payments.payment_method, payments.cashpoint_id, payments.created_at, billings.service')
+            ->orderBy('payments.created_at')
+            ->get();
+
+        $filename = 'revenue_' . $startDate . '_to_' . $endDate . '.csv';
+        $headers  = [
+            'Content-Type'        => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ];
+
+        $callback = function () use ($rows, $allPaymentMethods, $cashPoints) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['Date', 'Bill Ref', 'Service', 'Cash Point', 'Payment Method', 'Amount (₦)']);
+            foreach ($rows as $row) {
+                $method = is_numeric($row->payment_method)
+                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
+                    : ($row->payment_method ?? 'Unknown');
+                fputcsv($handle, [
+                    Carbon::parse($row->created_at)->format('d/m/Y H:i'),
+                    $row->bill_ref,
+                    $row->service ?? '',
+                    $cashPoints[$row->cashpoint_id] ?? 'Unknown',
+                    $method,
+                    number_format($row->paying_amount, 2),
+                ]);
+            }
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    public function exportCashierEndOfDay(Request $request)
+    {
+        $date        = $request->input('date', Carbon::now()->toDateString());
+        $cashpointId = $request->input('cashpoint_id');
+        $userId      = $request->input('user_id');
+        $isSuperAdmin = auth()->user()->hasRole('super-admin');
+
+        $allPaymentMethods = PaymentMethod::pluck('name', 'id');
+        $cashPoints        = CashPoint::pluck('name', 'id');
+
+        $base = Payment::query()
+            ->join('billings', 'payments.billing_id', '=', 'billings.id')
+            ->join('users', 'payments.user_id', '=', 'users.id')
+            ->whereBetween('payments.created_at', [$date . ' 00:00:00', $date . ' 23:59:59']);
+
+        if (!$isSuperAdmin) {
+            $base->where('billings.branch_id', session('active_branch_id'));
+        }
+
+        if ($cashpointId) $base->where('payments.cashpoint_id', $cashpointId);
+        if ($userId)      $base->where('payments.user_id', $userId);
+
+        $rows = (clone $base)
+            ->selectRaw('payments.bill_ref, payments.paying_amount, payments.payment_method, payments.cashpoint_id, payments.created_at, billings.service, users.firstname, users.lastname')
+            ->orderBy('payments.created_at')
+            ->get();
+
+        $filename = 'cashier_end_of_day_' . $date . '.csv';
+        $headers  = [
+            'Content-Type'        => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ];
+
+        $callback = function () use ($rows, $allPaymentMethods, $cashPoints) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['Time', 'Bill Ref', 'Service', 'Cashier', 'Cash Point', 'Payment Method', 'Amount (₦)']);
+            foreach ($rows as $row) {
+                $method = is_numeric($row->payment_method)
+                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
+                    : ($row->payment_method ?? 'Unknown');
+                fputcsv($handle, [
+                    Carbon::parse($row->created_at)->format('d/m/Y H:i'),
+                    $row->bill_ref,
+                    $row->service ?? '',
+                    $row->firstname . ' ' . $row->lastname,
+                    $cashPoints[$row->cashpoint_id] ?? 'Unknown',
+                    $method,
+                    number_format($row->paying_amount, 2),
+                ]);
+            }
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    public function cashierEndOfDay(Request $request)
+    {
+        $date        = $request->input('date', Carbon::now()->toDateString());
+        $cashpointId = $request->input('cashpoint_id');
+        $userId      = $request->input('user_id');
+        $isSuperAdmin = auth()->user()->hasRole('super-admin');
+
+        $cashPoints = CashPoint::orderBy('name')->get();
+        $allPaymentMethods = PaymentMethod::pluck('name', 'id');
+
+        $base = Payment::query()
+            ->join('billings', 'payments.billing_id', '=', 'billings.id')
+            ->join('users', 'payments.user_id', '=', 'users.id')
+            ->whereBetween('payments.created_at', [$date . ' 00:00:00', $date . ' 23:59:59']);
+
+        if (!$isSuperAdmin) {
+            $base->where('billings.branch_id', session('active_branch_id'));
+        }
+
+        if ($cashpointId) $base->where('payments.cashpoint_id', $cashpointId);
+        if ($userId)      $base->where('payments.user_id', $userId);
+
+        // Summary per cashier (user)
+        $cashierSummary = (clone $base)
+            ->selectRaw('payments.user_id, users.firstname, users.lastname, payments.cashpoint_id, SUM(payments.paying_amount) as total, COUNT(*) as count')
+            ->groupBy('payments.user_id', 'users.firstname', 'users.lastname', 'payments.cashpoint_id')
+            ->get()
+            ->map(function ($row) use ($cashPoints) {
+                $row->cashpoint_name = optional($cashPoints->firstWhere('id', $row->cashpoint_id))->name ?? 'Unknown';
+                return $row;
+            });
+
+        // Detailed transactions
+        $transactions = (clone $base)
+            ->selectRaw('payments.id, payments.bill_ref, payments.paying_amount, payments.payment_method, payments.cashpoint_id, payments.created_at, payments.user_id, users.firstname, users.lastname, billings.service')
+            ->orderBy('payments.created_at')
+            ->get()
+            ->map(function ($row) use ($cashPoints, $allPaymentMethods) {
+                $row->cashpoint_name = optional($cashPoints->firstWhere('id', $row->cashpoint_id))->name ?? 'Unknown';
+                $row->method_name = is_numeric($row->payment_method)
+                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
+                    : ($row->payment_method ?? 'Unknown');
+                return $row;
+            });
+
+        // Payment method breakdown
+        $methodBreakdown = (clone $base)
+            ->selectRaw('payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
+            ->groupBy('payments.payment_method')
+            ->get()
+            ->map(function ($row) use ($allPaymentMethods) {
+                $row->method_name = is_numeric($row->payment_method)
+                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
+                    : ($row->payment_method ?? 'Unknown');
+                return $row;
+            });
+
+        // Cashier list for filter dropdown — all users
+        $cashiers = \App\Models\User::orderBy('firstname')->get();
+
+        $totalRevenue = (clone $base)->sum('payments.paying_amount');
+
+        return view('reports.cashier-end-of-day', [
+            'cash_points'      => $cashPoints,
+            'cashier_summary'  => $cashierSummary,
+            'transactions'     => $transactions,
+            'method_breakdown' => $methodBreakdown,
+            'total_revenue'    => $totalRevenue,
+            'cashiers'         => $cashiers,
+            'date'             => $date,
+            'cashpoint_id'     => $cashpointId,
+            'user_id'          => $userId,
+            'is_super_admin'   => $isSuperAdmin,
+        ]);
     }
 }

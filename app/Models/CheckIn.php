@@ -27,6 +27,12 @@ class CheckIn extends Model
     'specialty_id',
     'appointment_id',
     'branch_id',
+    'status',
+    'charted_at',
+  ];
+
+  protected $casts = [
+    'charted_at' => 'datetime',
   ];
 
   public function patient()

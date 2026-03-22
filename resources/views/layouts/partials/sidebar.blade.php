@@ -159,6 +159,14 @@
                 </a>
             </li>
         @endcan
+        @role('super-admin')
+            <li class="menu-item {{ request()->is('app/license*') ? 'active' : '' }}">
+                <a href="{{ route('app.license.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-license icon-22px me-3"></i>
+                    <div>License</div>
+                </a>
+            </li>
+        @endrole
         @endunlessrole
     </ul>
 </aside>
