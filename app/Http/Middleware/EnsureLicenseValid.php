@@ -13,6 +13,9 @@ class EnsureLicenseValid
     private const ALLOWED_ROUTES = [
         'app.license.index',
         'app.license.activate',
+        'app.license.unlock',
+        'app.license.unlock-license-panel',
+        'app.license.lock',
         'app.backup.download',
         'login',
         'logout',
