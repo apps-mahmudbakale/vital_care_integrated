@@ -187,121 +187,143 @@
                
             </div>
         </div>
-        <h2>Tariffs</h2>
-        <div class="row">
-             <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Admissions</h4>
-                    <p class="small">Manage Wards, Beds, Routes for Fluid Chart</p>
-                    <a href="{{ route('app.settings.admissions') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+        <h2 class="mt-4 mb-3">Tariffs</h2>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4 mb-4">
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Admissions</h5>
+                            <p class="card-text text-muted small">Manage Wards, Beds, Routes for Fluid Chart</p>
+                        </div>
+                        <a href="{{ route('app.settings.admissions') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Consultation</h4>
-                    <p class="small">Configure Consultation Locations, Manage Specialties, Consultation Documentation
-                        Templates</p>
-                    <a href="{{ route('app.settings.consultation') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Consultation</h5>
+                            <p class="card-text text-muted small">Configure Consultation Locations, Manage Specialties, Documentation Templates</p>
+                        </div>
+                        <a href="{{ route('app.settings.consultation') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Pharmacy</h4>
-                    <p class="small">Manage Pharmacy Items, Pricing, Stock</p>
-                    <a href="{{ route('app.settings.pharmacy') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Pharmacy</h5>
+                            <p class="card-text text-muted small">Manage Pharmacy Items, Pricing, Stock</p>
+                        </div>
+                        <a href="{{ route('app.settings.pharmacy') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Radiology</h4>
-                    <p class="small">Manage Radiology Items, Pricing, Stock</p>
-                    <a href="{{ route('app.settings.radiology') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Radiology</h5>
+                            <p class="card-text text-muted small">Manage Radiology Items, Pricing, Stock</p>
+                        </div>
+                        <a href="{{ route('app.settings.radiology') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Laboratory</h4>
-                    <p class="small">Manage Laboratory Items, Pricing, Stock</p>
-                    <a href="{{ route('app.settings.lab') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Laboratory</h5>
+                            <p class="card-text text-muted small">Manage Laboratory Items, Pricing, Stock</p>
+                        </div>
+                        <a href="{{ route('app.settings.lab') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Consumables</h4>
-                    <p class="small">Manage Consumables Items, Pricing, Stock</p>
-                    <a href="{{ route('app.settings.consumables') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Consumables</h5>
+                            <p class="card-text text-muted small">Manage Consumables Items, Pricing, Stock</p>
+                        </div>
+                        <a href="{{ route('app.settings.consumables') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Procedures</h4>
-                    <p class="small">Manage Procedures, Pricing, Template</p>
-                    <a href="{{ route('app.settings.procedure') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Procedures</h5>
+                            <p class="card-text text-muted small">Manage Procedures, Pricing, Templates</p>
+                        </div>
+                        <a href="{{ route('app.settings.procedure') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Ophthalmology</h4>
-                    <p class="small">Manage Ophthalmology Services, Procedures, Pricing</p>
-                    <a href="{{ route('app.settings.ophthalmology') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Antenatal</h5>
+                            <p class="card-text text-muted small">Manage ANC Packages, Pricing</p>
+                        </div>
+                        <a href="{{ route('app.settings.antenatal') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Dental</h4>
-                    <p class="small">Manage Dental Services, Procedures, Pricing</p>
-                    <a href="{{ route('app.settings.dental') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Dialysis</h5>
+                            <p class="card-text text-muted small">Manage Dialysis Packages, Pricing, Services</p>
+                        </div>
+                        <a href="{{ route('app.settings.dialysis') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Antenatal</h4>
-                    <p class="small">Manage ANC Packages, Pricing</p>
-                    <a href="{{ route('app.settings.antenatal') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Ophthalmology</h5>
+                            <p class="card-text text-muted small">Manage Ophthalmology Services, Procedures, Pricing</p>
+                        </div>
+                        <a href="{{ route('app.settings.ophthalmology') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Dialysis</h4>
-                    <p class="small">Manage Dialysis Packages, Pricing, Services</p>
-                    <a href="{{ route('app.settings.dialysis') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Dental</h5>
+                            <p class="card-text text-muted small">Manage Dental Services, Procedures, Pricing</p>
+                        </div>
+                        <a href="{{ route('app.settings.dental') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
-        </div>
-        @role('super-admin')
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Branches</h4>
-                    <p class="small">Manage hospital branches, codes, and prefixes</p>
-                    <a href="{{ route('app.settings.branches.index') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+            @role('super-admin')
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Branches</h5>
+                            <p class="card-text text-muted small">Manage hospital branches, codes, and prefixes</p>
+                        </div>
+                        <a href="{{ route('app.settings.branches.index') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
                 </div>
             </div>
+            @endrole
         </div>
-        @endrole
-    </div>
 
     <h2 class="mt-4">HMO & Insurance</h2>
     <div class="row g-6 mb-6">

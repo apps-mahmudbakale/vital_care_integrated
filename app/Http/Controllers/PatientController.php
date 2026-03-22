@@ -107,9 +107,14 @@ class PatientController extends Controller
 
        
 
+        $activeBranchId = session('active_branch_id');
+        if (!$activeBranchId) {
+            abort(403, 'No active branch selected. Please select a branch first.');
+        }
+
         // Create Patient
         $patient = $user->patient()->create([
-            'branch_id' => session('active_branch_id'),
+            'branch_id' => $activeBranchId,
             'hospital_no' => $validated['hospital_no'],
             'middlename' => $validated['middlename'],
             'date_of_birth' => $validated['date_of_birth'],
