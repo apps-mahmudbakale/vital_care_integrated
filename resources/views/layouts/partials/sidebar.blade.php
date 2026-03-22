@@ -144,6 +144,17 @@
             </a>
         </li>
 
+        <li class="menu-item {{ request()->is('app/online-consultations*') ? 'active' : '' }}">
+            <a href="{{ route('app.online-consultations.index') }}" class="menu-link">
+                <i class="icon-base ti tabler-video icon-22px me-3"></i>
+                <div>Online Consultations</div>
+                @php $pendingConsultations = \App\Models\OnlineConsultation::where('status', 'pending')->count(); @endphp
+                @if($pendingConsultations > 0)
+                    <span class="badge bg-danger rounded-pill ms-auto">{{ $pendingConsultations }}</span>
+                @endif
+            </a>
+        </li>
+
         <li class="menu-item {{ request()->is('app/reports*') ? 'active' : '' }}">
             <a href="{{ route('app.reports.index') }}" class="menu-link">
                 <i class="icon-base ti tabler-chart-bar icon-22px me-3"></i>

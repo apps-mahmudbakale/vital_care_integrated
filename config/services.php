@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'videosdk' => [
+        'api_key' => env('VIDEOSDK_API_KEY'),
+        'secret'  => env('VIDEOSDK_SECRET'),
+    ],
+
 ];

@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'ensure-active-branch' => \App\Http\Middleware\EnsureActiveBranch::class,
             'ris.enabled' => \App\Http\Middleware\EnsureRisEnabled::class,
             'license' => \App\Http\Middleware\EnsureLicenseValid::class,
+            'not-patient' => \App\Http\Middleware\EnsureNotPatient::class,
         ]);
         
         // Exclude Orthanc webhook routes from CSRF protection

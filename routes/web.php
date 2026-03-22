@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
+    if (auth()->check() && auth()->user()->hasRole('patient')) {
+        return redirect()->route('patient.dashboard');
+    }
     return redirect()->route('app.dashboard');
 });
 
@@ -17,6 +20,9 @@ Route::prefix('api/orthanc')->group(function () {
     Route::any('debug', [\App\Http\Controllers\OrthancWebhookController::class, 'debug'])->name('api.orthanc.debug');
     Route::get('test', [\App\Http\Controllers\OrthancWebhookController::class, 'test'])->name('api.orthanc.test');
 });
+
+// VideoSDK Recording Webhook (no auth)
+Route::post('api/videosdk/webhook', [\App\Http\Controllers\OnlineConsultationController::class, 'recordingWebhook'])->name('api.videosdk.webhook');
 
 // DICOM Upload Routes (outside auth middleware for API)
 Route::prefix('api/dicom')->group(function () {
@@ -36,7 +42,20 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], func
     Route::get('backup/download', [\App\Http\Controllers\BackupController::class, 'download'])->name('backup.download');
 });
 
-Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensure-active-branch', 'license']], function () {
+// Patient Portal Routes
+Route::group(['prefix' => 'patient', 'as' => 'patient.', 'middleware' => ['auth', 'license', 'role:patient']], function () {
+    Route::get('dashboard', [\App\Http\Controllers\PatientPortalController::class, 'dashboard'])->name('dashboard');
+    Route::get('appointments', [\App\Http\Controllers\PatientPortalController::class, 'appointments'])->name('appointments');
+    Route::get('lab-results', [\App\Http\Controllers\PatientPortalController::class, 'labResults'])->name('lab-results');
+    Route::get('billing', [\App\Http\Controllers\PatientPortalController::class, 'billing'])->name('billing');
+    Route::get('consultations', [\App\Http\Controllers\PatientPortalController::class, 'consultations'])->name('consultations');
+    Route::get('consultations/create', [\App\Http\Controllers\PatientPortalController::class, 'createConsultation'])->name('consultations.create');
+    Route::post('consultations', [\App\Http\Controllers\PatientPortalController::class, 'storeConsultation'])->name('consultations.store');
+    Route::get('consultations/{id}/join', [\App\Http\Controllers\PatientPortalController::class, 'joinConsultation'])->name('consultations.join');
+    Route::get('consultations/{id}/precall', [\App\Http\Controllers\PatientPortalController::class, 'precall'])->name('consultations.precall');
+});
+
+Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensure-active-branch', 'license', 'not-patient']], function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('trix/attachments', [\App\Http\Controllers\TrixAttachmentController::class, 'store'])->name('trix.attachments');
     Route::resource('users', UserController::class);
@@ -93,6 +112,20 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('drug-requests/{drugRequest}/dispense', [\App\Http\Controllers\DrugRequestController::class, 'dispense'])->name('drug-requests.dispense');
 
     Route::get('consumable-requests/create/{patient}', [\App\Http\Controllers\ConsumableRequestController::class, 'create'])->name('consumable-requests.create');
+
+    // Online Consultations (staff management)
+    Route::get('online-consultations', [\App\Http\Controllers\OnlineConsultationController::class, 'index'])->name('online-consultations.index');
+    Route::get('online-consultations/{id}', [\App\Http\Controllers\OnlineConsultationController::class, 'show'])->name('online-consultations.show');
+    Route::put('online-consultations/{id}', [\App\Http\Controllers\OnlineConsultationController::class, 'update'])->name('online-consultations.update');
+    Route::post('online-consultations/{id}/accept', [\App\Http\Controllers\OnlineConsultationController::class, 'accept'])->name('online-consultations.accept');
+    Route::post('online-consultations/{id}/decline', [\App\Http\Controllers\OnlineConsultationController::class, 'decline'])->name('online-consultations.decline');
+    Route::get('online-consultations/{id}/room', [\App\Http\Controllers\OnlineConsultationController::class, 'startRoom'])->name('online-consultations.room');
+    Route::get('online-consultations/{id}/room/join', [\App\Http\Controllers\OnlineConsultationController::class, 'joinRoom'])->name('online-consultations.room.join');
+    Route::get('online-consultations/{id}/precall', [\App\Http\Controllers\OnlineConsultationController::class, 'precall'])->name('online-consultations.precall');
+    Route::post('online-consultations/{id}/recording/start', [\App\Http\Controllers\OnlineConsultationController::class, 'startRecording'])->name('online-consultations.recording.start');
+    Route::post('online-consultations/{id}/recording/stop', [\App\Http\Controllers\OnlineConsultationController::class, 'stopRecording'])->name('online-consultations.recording.stop');
+    Route::get('notifications/read/{id}', [\App\Http\Controllers\NotificationController::class, 'markRead'])->name('notifications.read');
+    Route::post('notifications/read-all', [\App\Http\Controllers\NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 
     // Reports Routes
     Route::prefix('reports')->name('reports.')->group(function () {
