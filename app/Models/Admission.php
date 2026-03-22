@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Model;
 
 class Admission extends Model
 {
+    use BranchAware;
+
     protected $fillable = [
         'patient_id',
         'ward_id',
@@ -14,6 +17,7 @@ class Admission extends Model
         'reason',
         'admitted_at',
         'discharged_at',
+        'branch_id',
     ];
 
     protected $casts = [

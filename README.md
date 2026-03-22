@@ -1,8 +1,8 @@
-# <div align="center"><img src="public/assets/img/branding/logo.png" alt="EMR Logo" width="80" height="auto"></div>
+# <div align="center"><img src="public/assets/img/branding/logo.png" alt="Nova Venus Core Logo" width="80" height="auto"></div>
 
-# Electronic Medical Record (EMR) System
+# Nova Venus Core
 
-A comprehensive, Lara-based Electronic Medical Record (EMR) system designed to streamline hospital operations, including patient management, clinical charting, laboratory & radiology requests, billing, and pharmacy management.
+A comprehensive, Laravel-based Electronic Medical Record (EMR) system designed to streamline hospital operations, including patient management, clinical charting, laboratory & radiology requests, billing, and pharmacy management.
 
 ## Key Features
 

@@ -1059,16 +1059,6 @@ class TemplateCustomizer {
 // Colors
 TemplateCustomizer.COLORS = [
   {
-    name: 'primary',
-    title: 'Primary',
-    color: rootStyles.getPropertyValue('--bs-primary').trim()
-  },
-  {
-    name: 'success',
-    title: 'Success',
-    color: '#0D9394'
-  },
-  {
     name: 'warning',
     title: 'Warning',
     color: '#FFAB1D'

@@ -44,7 +44,17 @@
                 <input wire:model.live.debounce.300ms="search" type="text" class="form-control" placeholder="Search patients..." aria-label="Search..." aria-describedby="basic-addon-search31">
             </div>
         </div>
-         <div class="col-md-8 text-md-end mt-3 mt-md-0">
+        @if($isSuperAdmin && $branches->isNotEmpty())
+        <div class="col-md-3">
+            <select wire:model.live="filterBranchId" class="form-select">
+                <option value="">All Branches</option>
+                @foreach($branches as $branch)
+                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        @endif
+         <div class="col-md-{{ $isSuperAdmin && $branches->isNotEmpty() ? '5' : '8' }} text-md-end mt-3 mt-md-0">
             <a href="{{ route('app.patients.create') }}" class="btn btn-primary">
                 <i class="ti tabler-plus me-1"></i> Add Patient
             </a>

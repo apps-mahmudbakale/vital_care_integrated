@@ -1,0 +1,174 @@
+@extends('layouts.app')
+
+@section('title', 'Edit Dental Record')
+
+@section('content')
+    <div class="container-xxl flex-grow-1 container-p-y">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h4 class="py-3 mb-0"><span class="text-muted fw-light">Clinical /</span> Edit Dental Record</h4>
+        </div>
+
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">Edit Dental Record</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ route('app.dental.update', $record->id) }}" method="POST">
+                            @csrf
+                            @method('PUT')
+
+                            <!-- Visit Information -->
+                            <div class="mb-3">
+                                <label for="visit_date" class="form-label">Visit Date <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control @error('visit_date') is-invalid @enderror" 
+                                    id="visit_date" name="visit_date" value="{{ old('visit_date', $record->visit_date->format('Y-m-d')) }}" required>
+                                @error('visit_date')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="chief_complaint" class="form-label">Chief Complaint</label>
+                                <textarea class="form-control @error('chief_complaint') is-invalid @enderror" 
+                                    id="chief_complaint" name="chief_complaint" rows="2">{{ old('chief_complaint', $record->chief_complaint) }}</textarea>
+                                @error('chief_complaint')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <!-- Examination -->
+                            <div class="mb-3">
+                                <label for="extraoral_examination" class="form-label">Extraoral Examination</label>
+                                <textarea class="form-control @error('extraoral_examination') is-invalid @enderror" 
+                                    id="extraoral_examination" name="extraoral_examination" rows="2">{{ old('extraoral_examination', $record->extraoral_examination) }}</textarea>
+                                @error('extraoral_examination')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="intraoral_examination" class="form-label">Intraoral Examination</label>
+                                <textarea class="form-control @error('intraoral_examination') is-invalid @enderror" 
+                                    id="intraoral_examination" name="intraoral_examination" rows="3">{{ old('intraoral_examination', $record->intraoral_examination) }}</textarea>
+                                @error('intraoral_examination')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <!-- Periodontal & Occlusion -->
+                            <div class="mb-3">
+                                <label for="periodontal_status" class="form-label">Periodontal Status</label>
+                                <textarea class="form-control @error('periodontal_status') is-invalid @enderror" 
+                                    id="periodontal_status" name="periodontal_status" rows="2">{{ old('periodontal_status', $record->periodontal_status) }}</textarea>
+                                @error('periodontal_status')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="occlusion" class="form-label">Occlusion</label>
+                                <textarea class="form-control @error('occlusion') is-invalid @enderror" 
+                                    id="occlusion" name="occlusion" rows="2">{{ old('occlusion', $record->occlusion) }}</textarea>
+                                @error('occlusion')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <!-- Radiographs -->
+                            <div class="mb-3">
+                                <label for="radiographs" class="form-label">Radiographs</label>
+                                <textarea class="form-control @error('radiographs') is-invalid @enderror" 
+                                    id="radiographs" name="radiographs" rows="2">{{ old('radiographs', $record->radiographs) }}</textarea>
+                                @error('radiographs')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <!-- Diagnosis & Treatment -->
+                            <div class="mb-3">
+                                <label for="diagnosis" class="form-label">Diagnosis</label>
+                                <textarea class="form-control @error('diagnosis') is-invalid @enderror" 
+                                    id="diagnosis" name="diagnosis" rows="2">{{ old('diagnosis', $record->diagnosis) }}</textarea>
+                                @error('diagnosis')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="treatment_plan" class="form-label">Treatment Plan</label>
+                                <textarea class="form-control @error('treatment_plan') is-invalid @enderror" 
+                                    id="treatment_plan" name="treatment_plan" rows="2">{{ old('treatment_plan', $record->treatment_plan) }}</textarea>
+                                @error('treatment_plan')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="medications" class="form-label">Medications</label>
+                                <textarea class="form-control @error('medications') is-invalid @enderror" 
+                                    id="medications" name="medications" rows="2">{{ old('medications', $record->medications) }}</textarea>
+                                @error('medications')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <!-- Procedures -->
+                            @if ($procedures->count() > 0)
+                                <div class="mb-3">
+                                    <label class="form-label">Procedures Performed</label>
+                                    <div class="border rounded p-3">
+                                        @php
+                                            $performedProcedureIds = $record->proceduresPerformed->pluck('procedure_id')->toArray();
+                                        @endphp
+                                        @foreach ($procedures as $procedure)
+                                            <div class="form-check mb-2">
+                                                <input class="form-check-input" type="checkbox" name="procedures[]" 
+                                                    value="{{ $procedure->id }}" id="procedure_{{ $procedure->id }}"
+                                                    {{ in_array($procedure->id, $performedProcedureIds) ? 'checked' : '' }}>
+                                                <label class="form-check-label" for="procedure_{{ $procedure->id }}">
+                                                    {{ $procedure->name }}
+                                                </label>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            <!-- Follow-up -->
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label for="follow_up_date" class="form-label">Follow-up Date</label>
+                                    <input type="date" class="form-control @error('follow_up_date') is-invalid @enderror" 
+                                        id="follow_up_date" name="follow_up_date" value="{{ old('follow_up_date', $record->follow_up_date?->format('Y-m-d')) }}">
+                                    @error('follow_up_date')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="follow_up_notes" class="form-label">Follow-up Notes</label>
+                                    <textarea class="form-control @error('follow_up_notes') is-invalid @enderror" 
+                                        id="follow_up_notes" name="follow_up_notes" rows="1">{{ old('follow_up_notes', $record->follow_up_notes) }}</textarea>
+                                    @error('follow_up_notes')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <!-- Form Actions -->
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="ti tabler-check me-2"></i>Update Record
+                                </button>
+                                <a href="{{ route('app.dental.show', $record->id) }}" class="btn btn-secondary">
+                                    <i class="ti tabler-x me-2"></i>Cancel
+                                </a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection

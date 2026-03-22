@@ -15,6 +15,8 @@ class SystemSettings extends Settings
     public bool $show_appointments;
     public bool $show_patients;
     public bool $show_opticals;
+    public bool $show_ophthalmology;
+    public bool $show_dental;
     
     public ?string $system_email;
     public ?string $system_phone;

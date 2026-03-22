@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Model;
 
 class LabRequest extends Model
 {
+    use BranchAware;
+
     protected $fillable = [
         'patient_id',
         'test_id',
@@ -16,6 +19,7 @@ class LabRequest extends Model
         'status',
         'findings',
         'specimen_received_at',
+        'branch_id',
     ];
 
     protected $casts = [

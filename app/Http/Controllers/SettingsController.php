@@ -39,6 +39,8 @@ class SettingsController extends Controller
         $settings->show_appointments = $request->boolean('show_appointments');
         $settings->show_patients = $request->boolean('show_patients');
         $settings->show_opticals = $request->boolean('show_opticals');
+        $settings->show_ophthalmology = $request->boolean('show_ophthalmology');
+        $settings->show_dental = $request->boolean('show_dental');
 
         $settings->save();
 
@@ -87,5 +89,15 @@ class SettingsController extends Controller
     public function dialysis()
     {
         return view('settings.dialysis.index');
+    }
+
+    public function ophthalmology()
+    {
+        return view('settings.ophthalmology.index');
+    }
+
+    public function dental()
+    {
+        return view('settings.dental.index');
     }
 }

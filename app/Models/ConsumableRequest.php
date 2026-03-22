@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Model;
 
 class ConsumableRequest extends Model
 {
+    use BranchAware;
+
     protected $fillable = [
         'patient_id',
         'consumable_id',
@@ -17,6 +20,7 @@ class ConsumableRequest extends Model
         'check_in_id',
         'procedure_order_id',
         'notes',
+        'branch_id',
     ];
 
     public function patient()

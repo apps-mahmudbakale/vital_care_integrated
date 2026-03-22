@@ -135,7 +135,13 @@
                                     <i class="ti tabler-dots-vertical"></i>
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        <a class="dropdown-item" href="{{ route('app.dialysis.show', $session->id) }}">
+                                            <i class="ti tabler-eye me-2"></i> View Profile
+                                        </a>
+                                    </li>
                                     @if($session->status === 'scheduled')
+                                    <li><hr class="dropdown-divider"></li>
                                     <li>
                                         <a class="dropdown-item" href="javascript:void(0)"
                                             wire:click="updateStatus({{ $session->id }}, 'in_progress')">
@@ -150,6 +156,7 @@
                                     </li>
                                     @endif
                                     @if($session->status === 'in_progress')
+                                    <li><hr class="dropdown-divider"></li>
                                     <li>
                                         <a class="dropdown-item" href="javascript:void(0)"
                                             wire:click="updateStatus({{ $session->id }}, 'completed')">

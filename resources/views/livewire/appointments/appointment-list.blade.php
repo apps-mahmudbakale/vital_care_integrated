@@ -271,4 +271,4 @@
             });
         </script>
     @endpush
-</div>@
+</div>

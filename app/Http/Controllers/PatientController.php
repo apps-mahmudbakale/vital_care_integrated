@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Billing;
+use App\Models\Scopes\BranchScope;
 
 class PatientController extends Controller
 {
@@ -80,11 +81,19 @@ class PatientController extends Controller
 
         // Generate Hospital No if not provided
         if (empty($validated['hospital_no'])) {
-            // Logic to generate hospital no, e.g., incremental ID or timestamp
-            // For now, using a simple timestamp based generator or leaving it to be handled
-            // Ideally, this should be better. Let's use a random string or count based.
-            // Using logic: EMR + timestamp for uniqueness
-             $validated['hospital_no'] = 'PAT-' . time();
+            $system = app(\App\Settings\SystemSettings::class);
+            $branch = \App\Models\Branch::find(session('active_branch_id'));
+            $prefix = ($branch?->hospital_number_prefix) ?: ($system->hospital_number_prefix ?: 'PAT');
+
+            // Count globally across all branches for uniqueness
+            $count = \App\Models\Patient::withoutGlobalScopes()->count() + 1;
+            $validated['hospital_no'] = $prefix . str_pad($count, 5, '0', STR_PAD_LEFT);
+
+            // Ensure uniqueness in case of collision
+            while (\App\Models\Patient::withoutGlobalScopes()->where('hospital_no', $validated['hospital_no'])->exists()) {
+                $count++;
+                $validated['hospital_no'] = $prefix . str_pad($count, 5, '0', STR_PAD_LEFT);
+            }
         }
 
         // Create User
@@ -131,6 +140,9 @@ class PatientController extends Controller
 
     public function edit(\App\Models\Patient $patient)
     {
+        // Load patient without branch scoping to allow access from any branch
+        $patient = \App\Models\Patient::withoutGlobalScope(\App\Models\Scopes\BranchScope::class)->find($patient->id);
+        
         $settings = app(\App\Settings\SystemSettings::class);
         $religions = \App\Models\Religion::all();
         $hmoPlans = \App\Models\HmoPlan::with('hmoGroup')->get();
@@ -209,6 +221,9 @@ class PatientController extends Controller
 
     public function show(\App\Models\Patient $patient)
     {
+        // Load patient without branch scoping to allow access from any branch
+        $patient = \App\Models\Patient::withoutGlobalScope(\App\Models\Scopes\BranchScope::class)->find($patient->id);
+        
         $patient->load(['user', 'religion', 'hmo', 'checkIns' => function($query) {
         $query->latest();
     }, 'wallet', 'transactions' => function($query) {

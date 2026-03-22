@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Model;
 
 class Billing extends Model
 {
-    //
+    use BranchAware;
+
     protected $fillable = [
         'service',
         'service_id',
@@ -16,6 +18,7 @@ class Billing extends Model
         'payer_id',
         'status',
         'bill_ref',
+        'branch_id',
     ];
 
     public function user()

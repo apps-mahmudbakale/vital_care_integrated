@@ -2,16 +2,18 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Patient extends Model
 {
-    use HasFactory;
+    use HasFactory, BranchAware;
 
     protected $fillable = [
         'user_id',
+        'branch_id',
         'hospital_no',
         'middlename',
         'phone',

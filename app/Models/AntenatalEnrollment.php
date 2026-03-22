@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class AntenatalEnrollment extends Model
 {
-    use HasFactory;
+    use HasFactory, BranchAware;
 
     protected $fillable = [
         'user_id',
@@ -23,6 +24,7 @@ class AntenatalEnrollment extends Model
         'start_date',
         'is_active',
         'completed_at',
+        'branch_id',
     ];
 
     protected $casts = [

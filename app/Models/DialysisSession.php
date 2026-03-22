@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DialysisSession extends Model
 {
+    use BranchAware;
+
     protected $fillable = [
         'patient_id',
         'dialysis_id',
@@ -17,6 +20,7 @@ class DialysisSession extends Model
         'status',
         'notes',
         'amount_billed',
+        'branch_id',
     ];
 
     protected $casts = [

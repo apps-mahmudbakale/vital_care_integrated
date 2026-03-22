@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -11,6 +12,7 @@ class CheckIn extends Model
 {
   use HasFactory;
   use HasRichText;
+  use BranchAware;
 
   protected $richTextAttributes = [
     'presenting_complaint',
@@ -24,6 +26,7 @@ class CheckIn extends Model
     'appointment_type_id',
     'specialty_id',
     'appointment_id',
+    'branch_id',
   ];
 
   public function patient()

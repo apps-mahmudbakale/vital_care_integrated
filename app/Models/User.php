@@ -65,6 +65,11 @@ class User extends Authenticatable
     {
         return $this->hasOne(NextOfKin::class, 'patient_id');
     }
+
+    public function branches()
+    {
+        return $this->belongsToMany(Branch::class);
+    }
     protected $appends = ['last_message', 'last_message_time'];
 
     public function getLastMessageAttribute()

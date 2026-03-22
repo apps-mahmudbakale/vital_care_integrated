@@ -2,9 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Models\Branch;
+use App\Models\Patient;
+use App\Models\Scopes\BranchScope;
 use Livewire\Component;
 use Livewire\WithPagination;
-use App\Models\Patient;
 
 class PatientsList extends Component
 {
@@ -12,25 +14,33 @@ class PatientsList extends Component
 
     protected $paginationTheme = 'bootstrap';
     public $search = '';
+    public $filterBranchId = '';
 
     public function render()
     {
         $settings = app(\App\Settings\SystemSettings::class);
-        $patients = Patient::with('user')
-            ->where(function ($query) {
-                $query->where('hospital_no', 'like', '%' . $this->search . '%')
+        $isSuperAdmin = auth()->user()->hasRole('super-admin');
+
+        // Query all patients without branch scoping
+        $query = Patient::withoutGlobalScope(BranchScope::class)->with('user');
+
+        if ($isSuperAdmin && $this->filterBranchId) {
+            $query->where('branch_id', $this->filterBranchId);
+        }
+
+        $patients = $query->where(function ($q) {
+                $q->where('hospital_no', 'like', '%' . $this->search . '%')
                     ->orWhere('phone', 'like', '%' . $this->search . '%')
-                    ->orWhereHas('user', function ($q) {
-                        $q->where('firstname', 'like', '%' . $this->search . '%')
+                    ->orWhereHas('user', function ($q2) {
+                        $q2->where('firstname', 'like', '%' . $this->search . '%')
                             ->orWhere('lastname', 'like', '%' . $this->search . '%');
                     });
             })
             ->latest()
             ->paginate(12);
 
-        return view('livewire.patients-list', [
-            'patients' => $patients,
-            'settings' => $settings
-        ]);
+        $branches = $isSuperAdmin ? Branch::orderBy('name')->get() : collect();
+
+        return view('livewire.patients-list', compact('patients', 'settings', 'branches', 'isSuperAdmin'));
     }
 }

@@ -60,7 +60,9 @@ class DashboardController extends Controller
                 ->sum('paying_amount');
         }
 
-        return view('dashboard', compact('stats', 'recentCheckins', 'monthlyRevenue', 'monthLabels'));
+        $activeBranch = \App\Models\Branch::find(session('active_branch_id'));
+
+        return view('dashboard', compact('stats', 'recentCheckins', 'monthlyRevenue', 'monthLabels', 'activeBranch'));
     }
 
     public function getLga($state)

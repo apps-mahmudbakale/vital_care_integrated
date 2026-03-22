@@ -22,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
         // Manually register Livewire components if needed
         try {
             \Livewire\Livewire::component('settings.icd10-manager', \App\Livewire\Settings\Icd10Manager::class);
+            \Livewire\Livewire::component('ris.worklist', \App\Livewire\Ris\RisWorklist::class);
         } catch (\Throwable $e) {
             // Component registration failed, but continue
         }

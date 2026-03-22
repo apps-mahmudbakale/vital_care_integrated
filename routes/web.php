@@ -29,7 +29,13 @@ Route::get('editor', function () {
 })->name('editor');
 
 Auth::routes();
+// Branch selector routes — auth only, exempt from EnsureActiveBranch
 Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], function () {
+    Route::get('select-branch', [\App\Http\Controllers\BranchSelectorController::class, 'show'])->name('select-branch');
+    Route::post('select-branch', [\App\Http\Controllers\BranchSelectorController::class, 'store'])->name('select-branch.store');
+});
+
+Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensure-active-branch']], function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('trix/attachments', [\App\Http\Controllers\TrixAttachmentController::class, 'store'])->name('trix.attachments');
     Route::resource('users', UserController::class);
@@ -106,6 +112,13 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], func
     Route::get('dialysis', function () {
         return view('dialysis.index');
     })->name('dialysis.index');
+    Route::get('dialysis/{dialysisSession}', [\App\Http\Controllers\DialysisSessionController::class, 'show'])->name('dialysis.show');
+
+    // Dental Module
+    Route::resource('dental', \App\Http\Controllers\DentalController::class);
+
+    // Ophthalmology Module
+    Route::resource('ophthalmology', \App\Http\Controllers\OphthalmologyController::class);
 
     // Lab AI
     Route::post('lab-ai/analyze', [\App\Http\Controllers\LabAiController::class, 'analyze'])->name('lab-ai.analyze');
@@ -127,5 +140,34 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth']], func
         Route::get('/consumables', [SettingsController::class, 'consumables'])->name('consumables');
         Route::get('/procedure', [SettingsController::class, 'procedure'])->name('procedure');
         Route::get('/dialysis', [SettingsController::class, 'dialysis'])->name('dialysis');
+        Route::get('/ophthalmology', [SettingsController::class, 'ophthalmology'])->name('ophthalmology');
+        Route::get('/dental', [SettingsController::class, 'dental'])->name('dental');
+        Route::resource('branches', \App\Http\Controllers\BranchController::class);
+        Route::get('branches/{branch}/settings', [\App\Http\Controllers\BranchSettingsController::class, 'edit'])->name('branches.settings.edit');
+        Route::put('branches/{branch}/settings', [\App\Http\Controllers\BranchSettingsController::class, 'update'])->name('branches.settings.update');
+    });
+
+    // RIS Routes
+    Route::prefix('ris')->name('ris.')->middleware('ris.enabled')->group(function () {
+        // RisOrderController routes
+        Route::get('orders', [\App\Http\Controllers\RisOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/create', [\App\Http\Controllers\RisOrderController::class, 'create'])->name('orders.create');
+        Route::post('orders', [\App\Http\Controllers\RisOrderController::class, 'store'])->name('orders.store');
+        Route::get('orders/{risOrder}', [\App\Http\Controllers\RisOrderController::class, 'show'])->name('orders.show');
+        Route::get('orders/{risOrder}/edit', [\App\Http\Controllers\RisOrderController::class, 'edit'])->name('orders.edit');
+        Route::put('orders/{risOrder}', [\App\Http\Controllers\RisOrderController::class, 'update'])->name('orders.update');
+        Route::post('orders/{risOrder}/assign', [\App\Http\Controllers\RisOrderController::class, 'assign'])->name('orders.assign');
+        Route::post('orders/{risOrder}/link-patient', [\App\Http\Controllers\RisOrderController::class, 'linkPatient'])->name('orders.link-patient');
+        Route::get('orders/{risOrder}/add-study-uid', [\App\Http\Controllers\RisOrderController::class, 'addStudyUid'])->name('orders.add-study-uid');
+        Route::post('orders/{risOrder}/store-study-uid', [\App\Http\Controllers\RisOrderController::class, 'storeStudyUid'])->name('orders.store-study-uid');
+        Route::get('orders/{risOrder}/viewer', [\App\Http\Controllers\RisOrderController::class, 'viewer'])->name('orders.viewer');
+
+        // RisReportController routes
+        Route::get('orders/{risOrder}/report', [\App\Http\Controllers\RisReportController::class, 'create'])->name('reports.create');
+        Route::post('orders/{risOrder}/report', [\App\Http\Controllers\RisReportController::class, 'store'])->name('reports.store');
+        Route::get('reports/{risReport}/edit', [\App\Http\Controllers\RisReportController::class, 'edit'])->name('reports.edit');
+        Route::put('reports/{risReport}', [\App\Http\Controllers\RisReportController::class, 'update'])->name('reports.update');
+        Route::post('reports/{risReport}/approve', [\App\Http\Controllers\RisReportController::class, 'approve'])->name('reports.approve');
+        Route::get('reports/{risReport}/print', [\App\Http\Controllers\RisReportController::class, 'print'])->name('reports.print');
     });
 });

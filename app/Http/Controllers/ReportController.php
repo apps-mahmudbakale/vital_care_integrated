@@ -18,31 +18,45 @@ class ReportController extends Controller
 {
     public function index()
     {
-        return view('reports.index');
+        $branches = auth()->user()->hasRole('super-admin')
+            ? \App\Models\Branch::orderBy('name')->get()
+            : collect();
+        return view('reports.index', compact('branches'));
     }
 
     public function general(Request $request)
     {
         $startDate = $request->input('start_date', Carbon::now()->startOfMonth());
         $endDate = $request->input('end_date', Carbon::now()->endOfMonth());
+        $branchId = $request->input('branch_id');
+        $isSuperAdmin = auth()->user()->hasRole('super-admin');
+
+        $scope = function ($model) use ($branchId, $isSuperAdmin) {
+            if ($isSuperAdmin && $branchId) {
+                return $model->withoutGlobalScopes()->where('branch_id', $branchId);
+            }
+            return $model;
+        };
 
         $data = [
-            'total_patients' => Patient::whereBetween('created_at', [$startDate, $endDate])->count(),
-            'total_check_ins' => CheckIn::whereBetween('check_in_date', [$startDate, $endDate])->count(),
+            'total_patients' => $scope(Patient::query())->whereBetween('created_at', [$startDate, $endDate])->count(),
+            'total_check_ins' => $scope(CheckIn::query())->whereBetween('check_in_date', [$startDate, $endDate])->count(),
             'total_revenue' => Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount'),
-            'total_billings' => Billing::whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'outstanding_balance' => Billing::where('status', 0)->sum('amount'),
-            'patients_by_gender' => Patient::selectRaw('gender, COUNT(*) as count')
+            'total_billings' => $scope(Billing::query())->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
+            'outstanding_balance' => $scope(Billing::query())->where('status', 0)->sum('amount'),
+            'patients_by_gender' => $scope(Patient::query())->selectRaw('gender, COUNT(*) as count')
                 ->whereBetween('created_at', [$startDate, $endDate])
                 ->groupBy('gender')
                 ->get(),
-            'daily_check_ins' => CheckIn::selectRaw('DATE(check_in_date) as date, COUNT(*) as count')
+            'daily_check_ins' => $scope(CheckIn::query())->selectRaw('DATE(check_in_date) as date, COUNT(*) as count')
                 ->whereBetween('check_in_date', [$startDate, $endDate])
                 ->groupBy('date')
                 ->orderBy('date')
                 ->get(),
             'start_date' => $startDate,
             'end_date' => $endDate,
+            'branches' => $isSuperAdmin ? \App\Models\Branch::orderBy('name')->get() : collect(),
+            'selected_branch_id' => $branchId,
         ];
 
         return view('reports.general', $data);

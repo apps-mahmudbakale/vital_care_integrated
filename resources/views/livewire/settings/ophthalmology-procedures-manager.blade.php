@@ -1,0 +1,155 @@
+<div>
+    <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0">Ophthalmology Procedures</h5>
+            <div class="d-flex align-items-center gap-2">
+                <div class="input-group input-group-merge" style="width: 250px;">
+                    <span class="input-group-text"><i class="ti tabler-search"></i></span>
+                    <input type="text" class="form-control" wire:model.live="search" placeholder="Search procedures...">
+                </div>
+                <div class="dropdown">
+                    <button class="btn btn-icon btn-text-secondary rounded-pill dropdown-toggle hide-arrow" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="ti tabler-dots-vertical icon-md"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="javascript:void(0)" wire:click="create">
+                            <i class="ti tabler-plus me-1"></i> Add Procedure
+                        </a></li>
+                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="location.reload()">
+                            <i class="ti tabler-refresh me-1"></i> Refresh
+                        </a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover border-top">
+                    <thead>
+                        <tr>
+                            <th>Procedure Name</th>
+                            <th>Price</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($procedures as $procedure)
+                            <tr>
+                                <td class="fw-medium text-heading">{{ $procedure->name }}</td>
+                                <td>{{ number_format($procedure->price, 2) }}</td>
+                                <td>
+                                    <span class="badge {{ $procedure->is_active ? 'bg-label-success' : 'bg-label-secondary' }}">
+                                        {{ $procedure->is_active ? 'Active' : 'Inactive' }}
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-flex justify-content-end gap-1">
+                                        <button wire:click="edit({{ $procedure->id }})" class="btn btn-sm btn-icon btn-label-primary">
+                                            <i class="ti tabler-edit"></i>
+                                        </button>
+                                        <button wire:click="confirmDelete({{ $procedure->id }})" class="btn btn-sm btn-icon btn-label-danger" data-bs-toggle="modal" data-bs-target="#deleteProcedureModal">
+                                            <i class="ti tabler-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-4">No procedures found.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-4">
+                {{ $procedures->links() }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Modal -->
+    <div wire:ignore.self class="modal fade" id="procedureModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">{{ $editingId ? 'Edit' : 'Add' }} Ophthalmology Procedure</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" wire:click="resetForm"></button>
+                </div>
+                <form wire:submit.prevent="save">
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-12 mb-3">
+                                <label class="form-label">Procedure Name</label>
+                                <input type="text" class="form-control @error('name') is-invalid @enderror" 
+                                       wire:model="name" placeholder="e.g. Cataract Surgery">
+                                @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Price</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">{{ config('app.currency', '₦') }}</span>
+                                    <input type="number" step="0.01" class="form-control @error('price') is-invalid @enderror" 
+                                           wire:model="price" placeholder="0.00">
+                                </div>
+                                @error('price') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Status</label>
+                                <select class="form-select @error('is_active') is-invalid @enderror" wire:model="is_active">
+                                    <option value="1">Active</option>
+                                    <option value="0">Inactive</option>
+                                </select>
+                                @error('is_active') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-12 mb-3">
+                                <label class="form-label">Description (Optional)</label>
+                                <textarea class="form-control @error('description') is-invalid @enderror" 
+                                       wire:model="description" rows="3"></textarea>
+                                @error('description') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal" wire:click="resetForm">Cancel</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="ti tabler-{{ $editingId ? 'check' : 'plus' }} me-1"></i>
+                            {{ $editingId ? 'Update' : 'Save' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Modal -->
+    <div wire:ignore.self class="modal fade" id="deleteProcedureModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Delete Procedure</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete this ophthalmology procedure?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" wire:click="delete" class="btn btn-danger" data-bs-dismiss="modal">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('livewire:init', () => {
+            const procedureModal = new bootstrap.Modal(document.getElementById('procedureModal'));
+            
+            Livewire.on('show-procedure-modal', (event) => {
+                procedureModal.show();
+            });
+ 
+            Livewire.on('hide-procedure-modal', () => procedureModal.hide());
+        });
+    </script>
+</div>

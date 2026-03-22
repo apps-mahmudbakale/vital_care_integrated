@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Model;
 
 class ProcedureOrder extends Model
 {
+    use BranchAware;
+
     protected $fillable = [
         'check_in_id',
         'patient_id',
@@ -16,6 +19,7 @@ class ProcedureOrder extends Model
         'start_time',
         'end_time',
         'user_id',
+        'branch_id',
     ];
 
     protected $casts = [

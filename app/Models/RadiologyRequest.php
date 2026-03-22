@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Model;
 
 class RadiologyRequest extends Model
 {
+    use BranchAware;
+
     protected $fillable = [
         'patient_id',
         'radiology_test_id',
@@ -16,6 +19,7 @@ class RadiologyRequest extends Model
         'status',
         'findings',
         'study_instance_uid',
+        'branch_id',
     ];
 
     public function isPaid()

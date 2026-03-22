@@ -9,6 +9,7 @@ class RadiologistEarning extends Model
     protected $fillable = [
         'radiologist_profile_id',
         'radiology_result_id',
+        'ris_report_id',
         'amount',
         'status',
         'paid_at',
@@ -27,6 +28,11 @@ class RadiologistEarning extends Model
     public function radiologyResult()
     {
         return $this->belongsTo(RadiologyResult::class);
+    }
+
+    public function risReport()
+    {
+        return $this->belongsTo(RisReport::class);
     }
 
     public function markAsPaid()

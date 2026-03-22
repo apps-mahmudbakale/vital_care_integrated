@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Branch;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -52,7 +53,8 @@ class UserController extends Controller
      */
     public function show($id)
     {
-        //
+        $user = User::with(['roles', 'branches'])->findOrFail($id);
+        return view('users.show', compact('user'));
     }
 
     /**
@@ -64,7 +66,8 @@ class UserController extends Controller
     public function edit(User $user)
     {
         $roles = Role::whereNotIn('name', ['patient'])->get();
-        return view('users.edit', compact('user', 'roles'));
+        $branches = Branch::orderBy('name')->get();
+        return view('users.edit', compact('user', 'roles', 'branches'));
     }
 
     /**
@@ -82,6 +85,7 @@ class UserController extends Controller
         }
         $user->update($data);
         $user->syncRoles($request->input('roles', []));
+        $user->branches()->sync($request->input('branches', []));
         return redirect()->route('app.users.index')->with('success', 'User Updated');
     }
 

@@ -191,6 +191,12 @@
             </li>
             <!-- Quick links -->
 
+            <!-- Branch Switcher -->
+            @auth
+            <livewire:branch-switcher />
+            @endauth
+            <!--/ Branch Switcher -->
+
             <!-- Notification -->
             <li class="nav-item dropdown-notifications navbar-dropdown dropdown me-3 me-xl-2">
                 <a

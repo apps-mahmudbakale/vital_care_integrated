@@ -3,8 +3,12 @@
 @section('title', 'Sign In')
 
 @section('content')
-    <h3 class="fw-bold mb-1" style="color:#1a1a2e;">Welcome back</h3>
-    <p class="text-muted mb-4" style="font-size:0.95rem;">Sign in to your account to continue</p>
+    <div class="text-center mb-4">
+        <img src="{{ asset('logo.png') }}" alt="Nova Venus Core" style="max-width: 120px; max-height: 60px; object-fit: contain;">
+    </div>
+    
+    <h3 class="fw-bold mb-1 text-center" style="color:#1a1a2e;">Welcome back</h3>
+    <p class="text-muted mb-4 text-center" style="font-size:0.95rem;">Sign in to your account to continue</p>
 
     <form method="POST" action="{{ route('login') }}">
         @csrf
@@ -47,7 +51,7 @@
             </div>
         </div>
 
-        <button type="submit" class="btn btn-primary d-grid w-100">
+        <button type="submit" class="btn btn-primary d-grid w-100 theme-color-btn">
             Sign In
         </button>
     </form>

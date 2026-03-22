@@ -59,6 +59,18 @@
                 <div class="form-text">Hold Ctrl/Cmd to select multiple roles.</div>
             </div>
 
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="branches">Branch Assignments</label>
+                <select id="branches" name="branches[]" class="form-select" multiple>
+                    @foreach($branches as $branch)
+                    <option value="{{ $branch->id }}" {{ $user->branches->contains($branch->id) ? 'selected' : '' }}>
+                        {{ $branch->name }} ({{ $branch->code }})
+                    </option>
+                    @endforeach
+                </select>
+                <div class="form-text">Hold Ctrl/Cmd to select multiple branches.</div>
+            </div>
+
             <div class="col-12 text-center mt-4">
                 <button type="submit" class="btn btn-primary me-sm-3 me-1">Submit</button>
                 <a href="{{ route('app.users.index') }}" class="btn btn-label-secondary">Cancel</a>

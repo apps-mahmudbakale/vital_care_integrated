@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Billing;
 use App\Models\DialysisSession;
 
 class DialysisSessionController extends Controller
@@ -11,13 +12,10 @@ class DialysisSessionController extends Controller
         $dialysisSession->load(['patient.user', 'dialysis', 'user']);
         $patient = $dialysisSession->patient;
 
-        $wallet_balance = $patient->billings()
-            ->where('type', 'credit')
-            ->sum('amount') - $patient->billings()->where('type', 'debit')->sum('amount');
+        $wallet_balance = $patient->wallet ? $patient->wallet->balance : 0;
 
-        $outstanding_balance = $patient->billings()
-            ->whereNull('paid_at')
-            ->where('type', 'debit')
+        $outstanding_balance = \App\Models\Billing::where('user_id', $patient->id)
+            ->where('status', 0)
             ->sum('amount');
 
         return view('dialysis.show', compact('dialysisSession', 'patient', 'wallet_balance', 'outstanding_balance'));

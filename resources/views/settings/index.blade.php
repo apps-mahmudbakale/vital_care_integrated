@@ -103,6 +103,14 @@
                                         <input class="form-check-input" type="checkbox" id="show_opticals" name="show_opticals" value="1" {{ $settings->show_opticals ? 'checked' : '' }}>
                                         <label class="form-check-label" for="show_opticals">Opticals</label>
                                     </div>
+                                    <div class="form-check form-switch mb-2">
+                                        <input class="form-check-input" type="checkbox" id="show_ophthalmology" name="show_ophthalmology" value="1" {{ $settings->show_ophthalmology ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="show_ophthalmology">Ophthalmology</label>
+                                    </div>
+                                    <div class="form-check form-switch mb-2">
+                                        <input class="form-check-input" type="checkbox" id="show_dental" name="show_dental" value="1" {{ $settings->show_dental ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="show_dental">Dental</label>
+                                    </div>
                                 </div>
 
                                 <!-- Patient Management -->
@@ -244,6 +252,25 @@
         <div class="col-md-6 col-xl-6 mb-4">
             <div class="card h-100">
                 <div class="card-body">
+                    <h4 class="mb-2 pb-1">Ophthalmology</h4>
+                    <p class="small">Manage Ophthalmology Services, Procedures, Pricing</p>
+                    <a href="{{ route('app.settings.ophthalmology') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-6 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h4 class="mb-2 pb-1">Dental</h4>
+                    <p class="small">Manage Dental Services, Procedures, Pricing</p>
+                    <a href="{{ route('app.settings.dental') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+                </div>
+            </div>
+        </div>
+        </div>
+        <div class="col-md-6 col-xl-6 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
                     <h4 class="mb-2 pb-1">Antenatal</h4>
                     <p class="small">Manage ANC Packages, Pricing</p>
                     <a href="{{ route('app.settings.antenatal') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
@@ -259,6 +286,35 @@
                 </div>
             </div>
         </div>
+        <div class="col-md-6 col-xl-6 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h4 class="mb-2 pb-1">Ophthalmology</h4>
+                    <p class="small">Manage Ophthalmology Procedures, Pricing</p>
+                    <a href="{{ route('app.ophthalmology.index') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-6 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h4 class="mb-2 pb-1">Dental</h4>
+                    <p class="small">Manage Dental Procedures, Pricing</p>
+                    <a href="{{ route('app.dental.index') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+                </div>
+            </div>
+        </div>
+        @role('super-admin')
+        <div class="col-md-6 col-xl-6 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h4 class="mb-2 pb-1">Branches</h4>
+                    <p class="small">Manage hospital branches, codes, and prefixes</p>
+                    <a href="{{ route('app.settings.branches.index') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
+                </div>
+            </div>
+        </div>
+        @endrole
     </div>
 
     <h2 class="mt-4">HMO & Insurance</h2>

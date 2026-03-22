@@ -2,16 +2,19 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Model;
 
 class DrugRequest extends Model
 {
+    use BranchAware;
+
     protected $fillable = [
         'patient_id',
         'drug_id',
         'quantity',
         'dosage',
-        'instruction', // Keeping for backward compatibility if needed, or alias for notes
+        'instruction',
         'notes',
         'status',
         'user_id',
@@ -22,6 +25,7 @@ class DrugRequest extends Model
         'duration',
         'duration_unit',
         'generic_id',
+        'branch_id',
     ];
 
     public function patient()

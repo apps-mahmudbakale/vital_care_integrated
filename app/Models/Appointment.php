@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\BranchAware;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Appointment extends Model
 {
-    use HasFactory;
+    use HasFactory, BranchAware;
 
     protected $fillable = [
         'patient_id',
@@ -21,6 +22,7 @@ class Appointment extends Model
         'status',
         'notes',
         'created_by',
+        'branch_id',
     ];
 
     protected $casts = [
