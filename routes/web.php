@@ -124,6 +124,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('online-consultations/{id}/precall', [\App\Http\Controllers\OnlineConsultationController::class, 'precall'])->name('online-consultations.precall');
     Route::post('online-consultations/{id}/recording/start', [\App\Http\Controllers\OnlineConsultationController::class, 'startRecording'])->name('online-consultations.recording.start');
     Route::post('online-consultations/{id}/recording/stop', [\App\Http\Controllers\OnlineConsultationController::class, 'stopRecording'])->name('online-consultations.recording.stop');
+    Route::post('online-consultations/{id}/complete', [\App\Http\Controllers\OnlineConsultationController::class, 'complete'])->name('online-consultations.complete');
     Route::get('notifications/read/{id}', [\App\Http\Controllers\NotificationController::class, 'markRead'])->name('notifications.read');
     Route::post('notifications/read-all', [\App\Http\Controllers\NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 

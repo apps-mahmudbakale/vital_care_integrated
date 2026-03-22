@@ -123,6 +123,26 @@ class OnlineConsultationController extends Controller
     }
 
     /**
+     * Mark consultation as completed (called from room when doctor ends the call).
+     */
+    public function complete($id)
+    {
+        $consultation = OnlineConsultation::findOrFail($id);
+
+        // Only mark complete if it was actually in progress
+        if ($consultation->status === 'in_progress') {
+            $consultation->update([
+                'status'   => 'completed',
+                'ended_at' => now(),
+            ]);
+
+            $this->notifyPatient($consultation, ConsultationNotification::COMPLETED);
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    /**
      * Start cloud recording via VideoSDK API.
      */
     public function startRecording($id, VideoSDKService $sdk)

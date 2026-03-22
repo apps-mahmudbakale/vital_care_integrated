@@ -33,6 +33,7 @@ class PatientSeeder extends Seeder
       $patient = Patient::create([
         'hospital_no' => $hospital_no,
         'user_id' => $userData->id,
+        'branch_id' => \App\Models\Branch::first()?->id ?? 1,
         'middlename' => $faker->firstName($gender),
         'phone' => $faker->phoneNumber(),
         'date_of_birth' => $faker->dateTimeBetween('1990-01-01', '2024-04-31')->format('Y-m-d'),

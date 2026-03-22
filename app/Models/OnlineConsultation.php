@@ -14,10 +14,12 @@ class OnlineConsultation extends Model
         'doctor_notes', 'assigned_to',
         'meeting_id', 'meeting_token',
         'recording_status', 'recording_url',
+        'ended_at',
     ];
 
     protected $casts = [
         'scheduled_at' => 'datetime',
+        'ended_at'     => 'datetime',
     ];
 
     public function patient()

@@ -43,6 +43,21 @@
                         <strong>{{ $consultation->created_at->format('d M Y, h:i A') }}</strong>
                     </div>
                 </div>
+                @if($consultation->ended_at)
+                <div class="row mb-3">
+                    <div class="col-sm-4">
+                        <small class="text-muted d-block">Ended At</small>
+                        <strong>{{ $consultation->ended_at->format('d M Y, h:i A') }}</strong>
+                    </div>
+                    <div class="col-sm-4">
+                        <small class="text-muted d-block">Duration</small>
+                        @php
+                            $mins = $consultation->created_at->diffInMinutes($consultation->ended_at);
+                        @endphp
+                        <strong>{{ $mins }} min{{ $mins !== 1 ? 's' : '' }}</strong>
+                    </div>
+                </div>
+                @endif
                 <div class="mb-3">
                     <small class="text-muted d-block">Description</small>
                     <p class="mb-0">{{ $consultation->description }}</p>

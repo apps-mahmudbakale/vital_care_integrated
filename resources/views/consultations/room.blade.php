@@ -266,13 +266,15 @@ const TOKEN       = @json($consultation->meeting_token);
 const PARTICIPANT = @json($participantName);
 const ROLE        = @json($role);
 const BACK_URL    = @json($role === 'doctor' ? '/app/online-consultations/'.$consultation->id : route('patient.consultations'));
-const RECORD_START_URL = @json($role === 'doctor' ? route('app.online-consultations.recording.start', $consultation->id) : null);
-const RECORD_STOP_URL  = @json($role === 'doctor' ? route('app.online-consultations.recording.stop', $consultation->id) : null);
+const RECORD_START_URL  = @json($role === 'doctor' ? route('app.online-consultations.recording.start', $consultation->id) : null);
+const RECORD_STOP_URL   = @json($role === 'doctor' ? route('app.online-consultations.recording.stop', $consultation->id) : null);
+const COMPLETE_URL      = @json($role === 'doctor' ? route('app.online-consultations.complete', $consultation->id) : null);
 const CSRF_TOKEN  = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
 let meeting, micOn = true, camOn = true;
 let timerSec = 0, timerInterval;
 let isRecording = false;
+let isEnding = false; // prevent double-fire
 
 // Tab switching
 function switchTab(tab) {
@@ -427,8 +429,12 @@ async function startMeeting() {
 
     meeting.on('meeting-left', () => {
         clearInterval(timerInterval);
-        window.location.href = BACK_URL;
+        // Redirect happens after endCall() resolves (doctor) or immediately (patient)
+        if (!isEnding) {
+            window.location.href = BACK_URL;
+        }
     });
+
 
     meeting.on('participant-joined', participant => {
         setStatus('Participant joined', 'success');
@@ -472,11 +478,36 @@ document.getElementById('btn-screen').addEventListener('click', () => {
     meeting.enableScreenShare();
 });
 
-document.getElementById('btn-leave').addEventListener('click', () => {
-    if (confirm('Are you sure you want to leave the consultation?')) {
-        meeting.leave();
+document.getElementById('btn-leave').addEventListener('click', async () => {
+    const label = ROLE === 'doctor' ? 'End & complete this consultation?' : 'Leave the consultation?';
+    if (!confirm(label)) return;
+
+    clearInterval(timerInterval);
+    isEnding = true;
+
+    const btn = document.getElementById('btn-leave');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ti tabler-loader-2" style="animation:spin 1s linear infinite;"></i>';
+
+    if (ROLE === 'doctor' && COMPLETE_URL) {
+        try {
+            await fetch(COMPLETE_URL, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': CSRF_TOKEN, 'Accept': 'application/json' },
+            });
+        } catch (e) {
+            console.warn('Could not mark complete:', e);
+        }
     }
+
+    meeting.leave();
+    window.location.href = BACK_URL;
 });
+
+// Spin animation for loader
+const style = document.createElement('style');
+style.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
+document.head.appendChild(style);
 
 startMeeting();
 </script>
