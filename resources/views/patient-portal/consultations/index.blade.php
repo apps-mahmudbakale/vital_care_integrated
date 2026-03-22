@@ -223,6 +223,10 @@
                         <a href="{{ route('patient.consultations.precall', $c->id) }}" class="join-btn">
                             <i class="ti tabler-video"></i> Join Now
                         </a>
+                    @elseif($c->status === 'accepted' && $c->meeting_id)
+                        <a href="{{ route('patient.consultations.precall', $c->id) }}" class="join-btn" style="background:linear-gradient(135deg,#696cff,#9155fd);">
+                            <i class="ti tabler-video"></i> Join Now
+                        </a>
                     @elseif($c->status === 'accepted')
                         <span class="badge bg-label-info py-2 px-3">
                             <i class="ti tabler-hourglass me-1"></i>Waiting for doctor to start
@@ -259,4 +263,17 @@
 @endif
 
 </div>
+
+@php
+    $hasWaiting = $consultations->contains(fn($c) => in_array($c->status, ['pending', 'accepted']) && !$c->meeting_id);
+@endphp
+@if($hasWaiting)
+@push('scripts')
+<script>
+    // Auto-refresh every 20s while waiting for doctor to accept/start
+    setTimeout(() => window.location.reload(), 20000);
+</script>
+@endpush
+@endif
+
 @endsection

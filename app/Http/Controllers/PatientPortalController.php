@@ -110,7 +110,7 @@ class PatientPortalController extends Controller
         $consultation = OnlineConsultation::where('patient_id', $patient->id)->findOrFail($id);
 
         abort_if(!$consultation->meeting_id, 403, 'Meeting not started yet.');
-        abort_if($consultation->status !== 'in_progress', 403, 'Consultation is not active.');
+        abort_if(!in_array($consultation->status, ['accepted', 'in_progress']), 403, 'Consultation is not active yet.');
 
         return view('patient-portal.consultations.room', [
             'consultation'    => $consultation,
@@ -124,7 +124,8 @@ class PatientPortalController extends Controller
         $patient = $this->getPatient();
         $consultation = OnlineConsultation::where('patient_id', $patient->id)->findOrFail($id);
 
-        abort_if(!$consultation->meeting_id, 403, 'Meeting not started yet.');
+        abort_if(!$consultation->meeting_id, 403, 'Meeting not ready yet. Wait for the doctor to accept.');
+        abort_if(!in_array($consultation->status, ['accepted', 'in_progress']), 403, 'Consultation is not active yet.');
 
         return view('precall', [
             'consultation'    => $consultation,
