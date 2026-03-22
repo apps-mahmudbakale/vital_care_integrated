@@ -24,11 +24,12 @@ class BranchSettingsController extends Controller
         $data = array_filter($request->only([
             'show_laboratory', 'show_pharmacy', 'show_radiology',
             'show_billing', 'show_admission', 'show_appointments',
-            'clinic_type', 'auto_checkin',
+            'clinic_type', 'auto_checkin', 'ris_mode_enabled',
+            'show_ophthalmology', 'show_dental',
         ]), fn($v) => !is_null($v));
 
         // Checkboxes not submitted = false (not null)
-        foreach (['show_laboratory','show_pharmacy','show_radiology','show_billing','show_admission','show_appointments','auto_checkin'] as $toggle) {
+        foreach (['show_laboratory','show_pharmacy','show_radiology','show_billing','show_admission','show_appointments','auto_checkin','ris_mode_enabled','show_ophthalmology','show_dental'] as $toggle) {
             $data[$toggle] = $request->boolean($toggle);
         }
 

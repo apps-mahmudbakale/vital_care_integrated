@@ -26,6 +26,8 @@
                             'show_laboratory' => 'Laboratory',
                             'show_pharmacy'   => 'Pharmacy',
                             'show_radiology'  => 'Radiology',
+                            'show_ophthalmology' => 'Ophthalmology',
+                            'show_dental'     => 'Dental',
                         ] as $field => $label)
                         <div class="form-check form-switch mb-2">
                             <input class="form-check-input" type="checkbox" id="{{ $field }}" name="{{ $field }}"
@@ -58,10 +60,11 @@
                         @endforeach
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label fw-bold text-primary mb-2">Operations</label>
+                        <label class="form-label fw-bold text-primary mb-2">Operations & Systems</label>
                         @foreach([
                             'show_billing'  => 'Billing',
                             'auto_checkin'  => 'Auto Check-in',
+                            'ris_mode_enabled' => 'Standalone RIS Mode',
                         ] as $field => $label)
                         <div class="form-check form-switch mb-2">
                             <input class="form-check-input" type="checkbox" id="{{ $field }}" name="{{ $field }}"

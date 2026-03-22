@@ -149,6 +149,10 @@
                                         <input class="form-check-input" type="checkbox" id="show_reports" name="show_reports" value="1" {{ $settings->show_reports ? 'checked' : '' }}>
                                         <label class="form-check-label" for="show_reports">Reports</label>
                                     </div>
+                                    <div class="form-check form-switch mb-2">
+                                        <input class="form-check-input" type="checkbox" id="ris_mode_enabled" name="ris_mode_enabled" value="1" {{ $settings->ris_mode_enabled ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="ris_mode_enabled">Standalone RIS Mode</label>
+                                    </div>
                                 </div>
                             </div>
                             
@@ -283,24 +287,6 @@
                     <h4 class="mb-2 pb-1">Dialysis</h4>
                     <p class="small">Manage Dialysis Packages, Pricing, Services</p>
                     <a href="{{ route('app.settings.dialysis') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Ophthalmology</h4>
-                    <p class="small">Manage Ophthalmology Procedures, Pricing</p>
-                    <a href="{{ route('app.ophthalmology.index') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h4 class="mb-2 pb-1">Dental</h4>
-                    <p class="small">Manage Dental Procedures, Pricing</p>
-                    <a href="{{ route('app.dental.index') }}" class="btn btn-primary w-100 waves-effect waves-light">Open</a>
                 </div>
             </div>
         </div>
