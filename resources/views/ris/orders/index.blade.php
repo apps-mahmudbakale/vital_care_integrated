@@ -11,7 +11,7 @@
             </div>
             <div class="col-auto">
                 <a href="{{ route('app.ris.orders.create') }}" class="btn btn-primary">
-                    <i class="ti ti-plus"></i> New Order
+                    <i class="ti tabler-plus me-1"></i> New Order
                 </a>
             </div>
         </div>

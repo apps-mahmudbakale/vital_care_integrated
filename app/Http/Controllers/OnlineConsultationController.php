@@ -132,8 +132,9 @@ class OnlineConsultationController extends Controller
         // Only mark complete if it was actually in progress
         if ($consultation->status === 'in_progress') {
             $consultation->update([
-                'status'   => 'completed',
-                'ended_at' => now(),
+                'status'           => 'completed',
+                'ended_at'         => now(),
+                'recording_status' => $consultation->recording_status === 'recording' ? 'stopped' : $consultation->recording_status,
             ]);
 
             $this->notifyPatient($consultation, ConsultationNotification::COMPLETED);
@@ -177,23 +178,52 @@ class OnlineConsultationController extends Controller
     }
 
     /**
-     * VideoSDK webhook — receives recording ready callback.
+     * VideoSDK webhook — receives recording status callbacks.
+     *
+     * Payload shape (from VideoSDK docs):
+     * {
+     *   "webhookType": "recording-stopped",
+     *   "data": {
+     *     "meetingId": "...",
+     *     "sessionId": "...",
+     *     "fileUrl":   "https://cdn.videosdk.live/...",
+     *     "filePath":  "/encoded/videos/..."
+     *   }
+     * }
      */
     public function recordingWebhook(Request $request)
     {
-        $event = $request->input('event');
+        $webhookType = $request->input('webhookType');
+        $data        = $request->input('data', []);
+        $meetingId   = $data['meetingId'] ?? null;
 
-        if ($event === 'recording-stopped') {
-            $meetingId  = $request->input('meetingId');
-            $recordUrl  = $request->input('file.fileUrl') ?? $request->input('fileUrl');
+        \Log::info('VideoSDK webhook received', ['type' => $webhookType, 'meetingId' => $meetingId]);
 
-            if ($meetingId && $recordUrl) {
-                OnlineConsultation::where('meeting_id', $meetingId)
-                    ->update([
-                        'recording_url'    => $recordUrl,
-                        'recording_status' => 'ready',
-                    ]);
-            }
+        switch ($webhookType) {
+            case 'recording-started':
+                if ($meetingId) {
+                    OnlineConsultation::where('meeting_id', $meetingId)
+                        ->update(['recording_status' => 'recording']);
+                }
+                break;
+
+            case 'recording-stopped':
+                $fileUrl = $data['fileUrl'] ?? null;
+                if ($meetingId) {
+                    OnlineConsultation::where('meeting_id', $meetingId)
+                        ->update([
+                            'recording_status' => $fileUrl ? 'ready' : 'stopped',
+                            'recording_url'    => $fileUrl,
+                        ]);
+                }
+                break;
+
+            case 'recording-failed':
+                if ($meetingId) {
+                    OnlineConsultation::where('meeting_id', $meetingId)
+                        ->update(['recording_status' => 'failed']);
+                }
+                break;
         }
 
         return response()->json(['ok' => true]);

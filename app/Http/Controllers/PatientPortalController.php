@@ -22,9 +22,8 @@ class PatientPortalController extends Controller
         $upcomingAppointments = $patient->appointments()->where('status', 'Scheduled')
             ->where('start_at', '>=', now())->orderBy('start_at')->take(3)->get();
         $pendingBills = $patient->billings()->where('status', 0)->sum('amount');
-        $labRequests = $patient->checkIns()
-            ->with('labRequests')->latest()->take(5)->get()
-            ->pluck('labRequests')->flatten();
+        $labRequests = \App\Models\LabRequest::where('patient_id', $patient->id)
+            ->with('test')->latest()->take(5)->get();
         $consultations = OnlineConsultation::where('patient_id', $patient->id)->latest()->take(3)->get();
 
         return view('patient-portal.dashboard', compact(
@@ -43,9 +42,17 @@ class PatientPortalController extends Controller
     public function labResults()
     {
         $patient = $this->getPatient();
-        $labRequests = \App\Models\LabRequest::whereHas('checkIn', fn($q) => $q->where('patient_id', $patient->id))
-            ->with(['labTest', 'results'])->latest()->paginate(15);
+        $labRequests = \App\Models\LabRequest::where('patient_id', $patient->id)
+            ->with(['test', 'result'])->latest()->paginate(15);
         return view('patient-portal.lab-results', compact('patient', 'labRequests'));
+    }
+
+    public function radiology()
+    {
+        $patient = $this->getPatient();
+        $radiologyRequests = \App\Models\RadiologyRequest::where('patient_id', $patient->id)
+            ->with(['test', 'result'])->latest()->paginate(15);
+        return view('patient-portal.radiology', compact('patient', 'radiologyRequests'));
     }
 
     public function billing()
@@ -134,5 +141,47 @@ class PatientPortalController extends Controller
             'joinUrl'         => route('patient.consultations.join', $id),
             'backUrl'         => route('patient.consultations'),
         ]);
+    }
+
+    public function showConsultation($id)
+    {
+        $patient = $this->getPatient();
+        $consultation = OnlineConsultation::where('patient_id', $patient->id)
+            ->with(['doctor', 'specialty'])
+            ->findOrFail($id);
+
+        return view('patient-portal.consultations.show', compact('consultation'));
+    }
+
+    public function printLabResult($id, \App\Settings\SystemSettings $settings)
+    {
+        $patient = $this->getPatient();
+        $labRequest = \App\Models\LabRequest::where('patient_id', $patient->id)
+            ->with(['patient.user', 'test.template', 'user'])
+            ->findOrFail($id);
+
+        $result = \App\Models\LabResult::where('lab_request_id', $labRequest->id)
+            ->with(['items.templateItem.parameter', 'approvedBy', 'user'])
+            ->first();
+
+        abort_if(!$result || !$result->is_approved, 403, 'Result not available yet.');
+
+        return view('patient-portal.lab-result-print', compact('labRequest', 'result', 'settings'));
+    }
+
+    public function printRadiologyResult($id, \App\Settings\SystemSettings $settings)
+    {
+        $patient = $this->getPatient();
+        $radiologyRequest = \App\Models\RadiologyRequest::where('patient_id', $patient->id)
+            ->with(['patient.user', 'test', 'user'])
+            ->findOrFail($id);
+
+        $result = \App\Models\RadiologyResult::where('radiology_request_id', $radiologyRequest->id)
+            ->with(['approvedBy', 'user'])
+            ->first();
+
+        abort_if(!$result || !$result->is_approved, 403, 'Result not available yet.');
+
+        return view('patient-portal.radiology-result-print', compact('radiologyRequest', 'result', 'settings'));
     }
 }

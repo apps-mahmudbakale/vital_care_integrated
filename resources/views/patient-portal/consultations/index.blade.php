@@ -146,7 +146,7 @@
         if ($c->status === 'cancelled') $currentStep = -1;
     @endphp
     <div class="col-12 col-lg-6">
-        <div class="card consultation-card shadow-sm h-100">
+        <div class="card consultation-card shadow-sm h-100 {{ $c->status === 'completed' ? 'border-success border-opacity-25' : '' }}">
             <div class="card-body p-4">
 
                 {{-- Top row: type badge + status --}}
@@ -205,8 +205,8 @@
                 <div class="status-timeline mb-3">
                     @foreach(['Requested','Accepted','In Progress','Done'] as $i => $label)
                     <div class="status-step">
-                        <div class="status-dot {{ $currentStep > $i ? 'done' : ($currentStep === $i ? 'active' : '') }}">
-                            @if($currentStep > $i)<i class="ti tabler-check" style="font-size:.6rem;"></i>@endif
+                        <div class="status-dot {{ ($currentStep > $i || ($currentStep === $i && $i === count($steps) - 1)) ? 'done' : ($currentStep === $i ? 'active' : '') }}">
+                            @if($currentStep > $i || ($currentStep === $i && $i === count($steps) - 1))<i class="ti tabler-check" style="font-size:.6rem;"></i>@endif
                         </div>
                         <div class="status-label">{{ $label }}</div>
                     </div>
@@ -226,6 +226,14 @@
                     @elseif($c->status === 'accepted' && $c->meeting_id)
                         <a href="{{ route('patient.consultations.precall', $c->id) }}" class="join-btn" style="background:linear-gradient(135deg,#696cff,#9155fd);">
                             <i class="ti tabler-video"></i> Join Now
+                        </a>
+                    @elseif($c->status === 'completed')
+                        <a href="{{ route('patient.consultations.show', $c->id) }}"
+                           class="btn btn-sm btn-outline-success fw-semibold">
+                            <i class="ti tabler-eye me-1"></i>View Details
+                            @if($c->recording_status === 'ready')
+                                <span class="badge bg-success ms-1" style="font-size:.6rem;">REC</span>
+                            @endif
                         </a>
                     @elseif($c->status === 'accepted')
                         <span class="badge bg-label-info py-2 px-3">

@@ -14,13 +14,14 @@
                     <th>Test</th>
                     <th>Status</th>
                     <th>Result</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($labRequests as $req)
                 <tr>
                     <td>{{ $req->created_at->format('d M Y') }}</td>
-                    <td>{{ $req->labTest->name ?? $req->test_name ?? '—' }}</td>
+                    <td>{{ $req->test->name ?? '—' }}</td>
                     <td>
                         @php
                             $badge = match($req->status ?? '') {
@@ -33,10 +34,20 @@
                         <span class="badge {{ $badge }} text-capitalize">{{ $req->status ?? 'Pending' }}</span>
                     </td>
                     <td>
-                        @if($req->results && $req->results->isNotEmpty())
-                            <span class="text-success"><i class="ti tabler-check me-1"></i>Available</span>
+                        @if($req->result && $req->result->is_approved)
+                            <span class="text-success"><i class="ti tabler-circle-check me-1"></i>Ready</span>
+                        @elseif($req->result)
+                            <span class="text-warning"><i class="ti tabler-clock me-1"></i>Pending approval</span>
                         @else
-                            <span class="text-muted">Awaiting results</span>
+                            <span class="text-muted"><i class="ti tabler-hourglass me-1"></i>Awaiting results</span>
+                        @endif
+                    </td>
+                    <td>
+                        @if($req->result && $req->result->is_approved)
+                            <a href="{{ route('patient.lab-results.print', $req->id) }}" target="_blank"
+                               class="btn btn-sm btn-outline-primary">
+                                <i class="ti tabler-printer me-1"></i>Print
+                            </a>
                         @endif
                     </td>
                 </tr>

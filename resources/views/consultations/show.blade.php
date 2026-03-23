@@ -83,8 +83,12 @@
                             <i class="ti tabler-player-play me-1"></i>View Recording
                         </a>
                     </div>
-                    @elseif($consultation->recording_status === 'recording')
+                    @elseif($consultation->recording_status === 'recording' && $consultation->status !== 'completed')
                     <div class="mt-1"><span class="badge bg-danger">🔴 Recording in progress</span></div>
+                    @elseif(in_array($consultation->recording_status, ['recording', 'stopped']) && $consultation->status === 'completed')
+                    <div class="mt-1"><span class="badge bg-label-secondary"><i class="ti tabler-video me-1"></i>Recorded — processing</span></div>
+                    @elseif($consultation->recording_status === 'failed')
+                    <div class="mt-1"><span class="badge bg-label-warning"><i class="ti tabler-alert-triangle me-1"></i>Recording failed</span></div>
                     @endif
                 </div>
                 @if($consultation->status === 'accepted' || $consultation->status === 'in_progress')

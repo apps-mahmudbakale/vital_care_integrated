@@ -48,11 +48,15 @@ Route::group(['prefix' => 'patient', 'as' => 'patient.', 'middleware' => ['auth'
     Route::get('appointments', [\App\Http\Controllers\PatientPortalController::class, 'appointments'])->name('appointments');
     Route::get('lab-results', [\App\Http\Controllers\PatientPortalController::class, 'labResults'])->name('lab-results');
     Route::get('billing', [\App\Http\Controllers\PatientPortalController::class, 'billing'])->name('billing');
+    Route::get('radiology', [\App\Http\Controllers\PatientPortalController::class, 'radiology'])->name('radiology');
     Route::get('consultations', [\App\Http\Controllers\PatientPortalController::class, 'consultations'])->name('consultations');
     Route::get('consultations/create', [\App\Http\Controllers\PatientPortalController::class, 'createConsultation'])->name('consultations.create');
     Route::post('consultations', [\App\Http\Controllers\PatientPortalController::class, 'storeConsultation'])->name('consultations.store');
     Route::get('consultations/{id}/join', [\App\Http\Controllers\PatientPortalController::class, 'joinConsultation'])->name('consultations.join');
     Route::get('consultations/{id}/precall', [\App\Http\Controllers\PatientPortalController::class, 'precall'])->name('consultations.precall');
+    Route::get('consultations/{id}', [\App\Http\Controllers\PatientPortalController::class, 'showConsultation'])->name('consultations.show');
+    Route::get('lab-results/{id}/print', [\App\Http\Controllers\PatientPortalController::class, 'printLabResult'])->name('lab-results.print');
+    Route::get('radiology/{id}/print', [\App\Http\Controllers\PatientPortalController::class, 'printRadiologyResult'])->name('radiology.print');
 });
 
 Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensure-active-branch', 'license', 'not-patient']], function () {

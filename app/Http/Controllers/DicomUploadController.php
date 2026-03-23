@@ -31,6 +31,7 @@ class DicomUploadController extends Controller
         $request->validate([
             'dicom_file' => 'required|file|mimes:dcm,zip|max:712000', // Max 500MB
             'radiology_request_id' => 'nullable|exists:radiology_requests,id',
+            'ris_order_id' => 'nullable|exists:ris_orders,id',
         ]);
 
         try {
@@ -109,6 +110,21 @@ class DicomUploadController extends Controller
                         
                         Log::info('Linked Study Instance UID to radiology request', [
                             'radiology_request_id' => $request->radiology_request_id,
+                            'study_instance_uid' => $studyInstanceUID,
+                        ]);
+                    }
+                }
+
+                // Link to RIS order if provided
+                if ($request->ris_order_id && $studyInstanceUID) {
+                    $risOrder = \App\Models\RisOrder::find($request->ris_order_id);
+                    if ($risOrder) {
+                        $risOrder->update([
+                            'study_instance_uid' => $studyInstanceUID,
+                        ]);
+
+                        Log::info('Linked Study Instance UID to RIS order', [
+                            'ris_order_id' => $request->ris_order_id,
                             'study_instance_uid' => $studyInstanceUID,
                         ]);
                     }

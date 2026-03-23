@@ -27,6 +27,27 @@
                 <div data-i18n="Dashboard">Dashboard</div>
             </a>
         </li>
+
+        @php
+            $risOnly = $settings->ris_mode_enabled &&
+                       !$settings->show_laboratory &&
+                       !$settings->show_pharmacy &&
+                       !$settings->show_radiology &&
+                       !$settings->show_billing &&
+                       !$settings->show_admission &&
+                       !$settings->show_appointments;
+        @endphp
+
+        @if($settings->ris_mode_enabled)
+        <li class="menu-item {{ request()->is('app/ris*') ? 'active' : '' }}">
+            <a href="{{ route('app.ris.orders.index') }}" class="menu-link">
+                <i class="icon-base ti tabler-scan icon-22px me-3"></i>
+                <div>RIS Worklist</div>
+            </a>
+        </li>
+        @endif
+
+        @if(!$risOnly)
         @unlessrole('patient')
         @can('read-users')
             <li class="menu-item {{ request()->is('app/users*') || request()->is('app/roles*') ? 'active open' : '' }}">
@@ -179,6 +200,7 @@
             </li>
         @endrole
         @endunlessrole
+        @endif {{-- end !$risOnly --}}
     </ul>
 </aside>
 

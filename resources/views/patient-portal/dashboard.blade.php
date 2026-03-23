@@ -56,13 +56,18 @@
 .portal-list-item {
     display: flex; align-items: center; gap: .85rem;
     padding: .85rem 1.25rem; border-bottom: 1px solid var(--bs-border-color);
-    transition: background .15s;
+    transition: background .15s; min-height: 60px;
 }
 .portal-list-item:last-child { border-bottom: none; }
 .portal-list-item:hover { background: var(--bs-tertiary-bg); }
 .item-icon {
     width: 38px; height: 38px; border-radius: .5rem; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center; font-size: 1rem;
+    line-height: 1;
+}
+.item-icon i {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 100%; line-height: 1;
 }
 
 /* Section card */
@@ -242,8 +247,8 @@
                     <span class="badge bg-label-success flex-shrink-0">{{ $appt->status }}</span>
                 </div>
                 @empty
-                <div class="text-center py-5">
-                    <i class="ti tabler-calendar-off text-muted d-block mb-2" style="font-size:2rem;"></i>
+                <div class="d-flex flex-column align-items-center justify-content-center py-5">
+                    <i class="ti tabler-calendar-off text-muted mb-2" style="font-size:2rem;line-height:1;"></i>
                     <p class="text-muted mb-0" style="font-size:.85rem;">No upcoming appointments</p>
                 </div>
                 @endforelse
