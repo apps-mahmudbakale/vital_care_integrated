@@ -9,7 +9,6 @@
                     <img src="{{asset('logo.png')}}" alt="Nova Venus Core" style="max-width: 170px; max-height: 70px; object-fit: contain;">
                 </span>
             </span>
-            <!-- <span class="app-brand-text demo menu-text fw-bold ms-3">Nova Venus</span> -->
         </a>
 
         <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">
@@ -21,6 +20,8 @@
     <div class="menu-inner-shadow"></div>
 
     <ul class="menu-inner py-1">
+
+        {{-- Dashboard: always visible --}}
         <li class="menu-item {{ request()->is('app/dashboard*') ? 'active' : '' }}">
             <a href="{{ route('app.dashboard') }}" class="menu-link">
                 <i class="icon-base ti tabler-home icon-22px me-3"></i>
@@ -38,67 +39,101 @@
                        !$settings->show_appointments;
         @endphp
 
+        {{-- RIS Worklist: only when RIS mode is enabled --}}
         @if($settings->ris_mode_enabled)
-        <li class="menu-item {{ request()->is('app/ris*') ? 'active' : '' }}">
-            <a href="{{ route('app.ris.orders.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-scan icon-22px me-3"></i>
-                <div>RIS Worklist</div>
-            </a>
-        </li>
+            @can('read-ris')
+            <li class="menu-item {{ request()->is('app/ris*') ? 'active' : '' }}">
+                <a href="{{ route('app.ris.orders.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-scan icon-22px me-3"></i>
+                    <div>RIS Worklist</div>
+                </a>
+            </li>
+            @endcan
         @endif
 
+        {{-- RIS-only mode: show minimal menu --}}
+        @if($risOnly)
+            @can('read-radiologists')
+            <li class="menu-item {{ request()->is('app/radiologists*') ? 'active' : '' }}">
+                <a href="{{ route('app.radiologists.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-stethoscope icon-22px me-3"></i>
+                    <div>Radiologists</div>
+                </a>
+            </li>
+            @endcan
+
+            @can('read-settings')
+            <li class="menu-item {{ request()->is('app/settings*') ? 'active' : '' }}">
+                <a href="{{ route('app.settings.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-settings icon-22px me-3"></i>
+                    <div>Settings</div>
+                </a>
+            </li>
+            @endcan
+
+            @role('super-admin')
+            <li class="menu-item {{ request()->is('app/license*') ? 'active' : '' }}">
+                <a href="{{ route('app.license.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-license icon-22px me-3"></i>
+                    <div>License</div>
+                </a>
+            </li>
+            @endrole
+        @endif
+
+        {{-- Full menu (non-RIS-only) --}}
         @if(!$risOnly)
         @unlessrole('patient')
-        @can('read-users')
+
+            {{-- Authentication --}}
+            @can('read-users')
             <li class="menu-item {{ request()->is('app/users*') || request()->is('app/roles*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="icon-base ti tabler-lock icon-22px me-3"></i>
                     <div>Authentication</div>
                 </a>
-
                 <ul class="menu-sub">
                     <li class="menu-item {{ request()->is('app/users*') ? 'active' : '' }}">
                         <a href="{{ route('app.users.index') }}" class="menu-link">
                             <div>Users</div>
                         </a>
                     </li>
+                    @can('read-roles')
                     <li class="menu-item {{ request()->is('app/roles*') ? 'active' : '' }}">
                         <a href="{{ route('app.roles.index') }}" class="menu-link">
                             <div>Roles</div>
                         </a>
                     </li>
+                    @endcan
                 </ul>
             </li>
-        @endcan
-        @endunlessrole
+            @endcan
 
-        <li class="menu-item {{ request()->is('app/appointments*') ? 'active' : '' }}">
-            <a href="{{ route('app.appointments.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-calendar icon-22px me-3"></i>
-                <div>Appointments</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->is('app/admissions*') ? 'active' : '' }}">
-            <a href="{{ route('app.admissions.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-bed icon-22px me-3"></i>
-                <div>Admissions</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->is('app/procedure-orders*') ? 'active' : '' }}">
-            <a href="{{ route('app.procedure-orders.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-activity icon-22px me-3"></i>
-                <div>Procedures</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->is('app/antenatal-enrollments*') ? 'active' : '' }}">
-            <a href="{{ route('app.antenatal-enrollments.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-baby-carriage icon-22px me-3"></i>
-                <div>Antenatal</div>
-            </a>
-        </li>
+            {{-- Appointments --}}
+            @if($settings->show_appointments)
+                @can('read-appointments')
+                <li class="menu-item {{ request()->is('app/appointments*') ? 'active' : '' }}">
+                    <a href="{{ route('app.appointments.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-calendar icon-22px me-3"></i>
+                        <div>Appointments</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
 
-        @unlessrole('patient')
-        @if($settings->show_patients || $settings->show_admission || $settings->show_appointments)
+            {{-- Admissions --}}
+            @if($settings->show_admission)
+                @can('read-admission')
+                <li class="menu-item {{ request()->is('app/admissions*') ? 'active' : '' }}">
+                    <a href="{{ route('app.admissions.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-bed icon-22px me-3"></i>
+                        <div>Admissions</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
+
+            {{-- Patients --}}
             @if($settings->show_patients)
                 @can('read-patients')
                 <li class="menu-item {{ request()->is('app/patients*') ? 'active' : '' }}">
@@ -107,100 +142,180 @@
                         <div>Patients</div>
                     </a>
                 </li>
-                @endcan 
+                @endcan
             @endif
-        @endif
 
-        <li class="menu-item {{ request()->is('app/lab-requests*') ? 'active' : '' }}">
-            <a href="{{ route('app.lab-requests.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-flask icon-22px me-3"></i>
-                <div>Laboratory Requests</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->is('app/radiology-requests*') ? 'active' : '' }}">
-            <a href="{{ route('app.radiology-requests.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-radioactive icon-22px me-3"></i>
-                <div>Radiology Requests</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->is('app/drug-requests*') ? 'active' : '' }}">
-            <a href="{{ route('app.drug-requests.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-pill icon-22px me-3"></i>
-                <div>Pharmacy Requests</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->is('app/consumable-requests*') ? 'active' : '' }}">
-            <a href="{{ route('app.consumable-requests.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-first-aid-kit icon-22px me-3"></i>
-                <div>Consumable Requests</div>
-            </a>
-        </li>
-        <li class="menu-item {{ request()->is('app/dialysis*') ? 'active' : '' }}">
-            <a href="{{ route('app.dialysis.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-droplet icon-22px me-3"></i>
-                <div>Dialysis</div>
-            </a>
-        </li>
-        @if($settings->show_ophthalmology)
-        <li class="menu-item {{ request()->is('app/ophthalmology*') ? 'active' : '' }}">
-            <a href="{{ route('app.ophthalmology.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-eye icon-22px me-3"></i>
-                <div>Ophthalmology</div>
-            </a>
-        </li>
-        @endif
-        @if($settings->show_dental)
-        <li class="menu-item {{ request()->is('app/dental*') ? 'active' : '' }}">
-            <a href="{{ route('app.dental.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-dental icon-22px me-3"></i>
-                <div>Dental</div>
-            </a>
-        </li>
-        @endif
+            {{-- Procedures --}}
+            @can('read-procedures')
+            <li class="menu-item {{ request()->is('app/procedure-orders*') ? 'active' : '' }}">
+                <a href="{{ route('app.procedure-orders.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-activity icon-22px me-3"></i>
+                    <div>Procedures</div>
+                </a>
+            </li>
+            @endcan
 
-        <li class="menu-item {{ request()->is('app/billing*') ? 'active' : '' }}">
-            <a href="{{ route('app.billing.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-receipt icon-22px me-3"></i>
-                <div>Billing</div>
-            </a>
-        </li>
+            {{-- Antenatal --}}
+            @can('read-antenatal')
+            <li class="menu-item {{ request()->is('app/antenatal-enrollments*') ? 'active' : '' }}">
+                <a href="{{ route('app.antenatal-enrollments.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-baby-carriage icon-22px me-3"></i>
+                    <div>Antenatal</div>
+                </a>
+            </li>
+            @endcan
 
-        <li class="menu-item {{ request()->is('app/online-consultations*') ? 'active' : '' }}">
-            <a href="{{ route('app.online-consultations.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-video icon-22px me-3"></i>
-                <div>Online Consultations</div>
-                @php $pendingConsultations = \App\Models\OnlineConsultation::where('status', 'pending')->count(); @endphp
-                @if($pendingConsultations > 0)
-                    <span class="badge bg-danger rounded-pill ms-auto">{{ $pendingConsultations }}</span>
-                @endif
-            </a>
-        </li>
+            {{-- Laboratory --}}
+            @if($settings->show_laboratory)
+                @can('read-laboratory')
+                <li class="menu-item {{ request()->is('app/lab-requests*') ? 'active' : '' }}">
+                    <a href="{{ route('app.lab-requests.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-flask icon-22px me-3"></i>
+                        <div>Laboratory Requests</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
 
-        <li class="menu-item {{ request()->is('app/reports*') ? 'active' : '' }}">
-            <a href="{{ route('app.reports.index') }}" class="menu-link">
-                <i class="icon-base ti tabler-chart-bar icon-22px me-3"></i>
-                <div>Reports</div>
-            </a>
-        </li>
+            {{-- Radiology --}}
+            @if($settings->show_radiology)
+                @can('read-radiology')
+                <li class="menu-item {{ request()->is('app/radiology-requests*') ? 'active' : '' }}">
+                    <a href="{{ route('app.radiology-requests.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-radioactive icon-22px me-3"></i>
+                        <div>Radiology Requests</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
 
-        @can('read-settings')
+            {{-- Pharmacy --}}
+            @if($settings->show_pharmacy)
+                @can('read-pharmacy')
+                <li class="menu-item {{ request()->is('app/drug-requests*') ? 'active' : '' }}">
+                    <a href="{{ route('app.drug-requests.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-pill icon-22px me-3"></i>
+                        <div>Pharmacy Requests</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
+
+            {{-- Consumables --}}
+            @can('read-consumable-requests')
+            <li class="menu-item {{ request()->is('app/consumable-requests*') ? 'active' : '' }}">
+                <a href="{{ route('app.consumable-requests.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-first-aid-kit icon-22px me-3"></i>
+                    <div>Consumable Requests</div>
+                </a>
+            </li>
+            @endcan
+
+            {{-- Dialysis --}}
+            @can('read-dialysis')
+            <li class="menu-item {{ request()->is('app/dialysis*') ? 'active' : '' }}">
+                <a href="{{ route('app.dialysis.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-droplet icon-22px me-3"></i>
+                    <div>Dialysis</div>
+                </a>
+            </li>
+            @endcan
+
+            {{-- Ophthalmology --}}
+            @if($settings->show_ophthalmology)
+                @can('read-ophthalmology')
+                <li class="menu-item {{ request()->is('app/ophthalmology*') ? 'active' : '' }}">
+                    <a href="{{ route('app.ophthalmology.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-eye icon-22px me-3"></i>
+                        <div>Ophthalmology</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
+
+            {{-- Dental --}}
+            @if($settings->show_dental)
+                @can('read-dental')
+                <li class="menu-item {{ request()->is('app/dental*') ? 'active' : '' }}">
+                    <a href="{{ route('app.dental.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-dental icon-22px me-3"></i>
+                        <div>Dental</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
+
+            {{-- Billing --}}
+            @if($settings->show_billing)
+                @can('read-billing')
+                <li class="menu-item {{ request()->is('app/billing*') ? 'active' : '' }}">
+                    <a href="{{ route('app.billing.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-receipt icon-22px me-3"></i>
+                        <div>Billing</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
+
+            {{-- Online Consultations --}}
+            @can('read-online-consultations')
+            <li class="menu-item {{ request()->is('app/online-consultations*') ? 'active' : '' }}">
+                <a href="{{ route('app.online-consultations.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-video icon-22px me-3"></i>
+                    <div>Online Consultations</div>
+                    @php $pendingConsultations = \App\Models\OnlineConsultation::where('status', 'pending')->count(); @endphp
+                    @if($pendingConsultations > 0)
+                        <span class="badge bg-danger rounded-pill ms-auto">{{ $pendingConsultations }}</span>
+                    @endif
+                </a>
+            </li>
+            @endcan
+
+            {{-- Reports --}}
+            @if($settings->show_reports)
+                @can('read-report')
+                <li class="menu-item {{ request()->is('app/reports*') ? 'active' : '' }}">
+                    <a href="{{ route('app.reports.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-chart-bar icon-22px me-3"></i>
+                        <div>Reports</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
+
+            {{-- Radiologists --}}
+            @can('read-radiologists')
+            <li class="menu-item {{ request()->is('app/radiologists*') ? 'active' : '' }}">
+                <a href="{{ route('app.radiologists.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-stethoscope icon-22px me-3"></i>
+                    <div>Radiologists</div>
+                </a>
+            </li>
+            @endcan
+
+            {{-- Settings --}}
+            @can('read-settings')
             <li class="menu-item {{ request()->is('app/settings*') ? 'active' : '' }}">
                 <a href="{{ route('app.settings.index') }}" class="menu-link">
                     <i class="icon-base ti tabler-settings icon-22px me-3"></i>
                     <div>Settings</div>
                 </a>
             </li>
-        @endcan
-        @role('super-admin')
+            @endcan
+
+            {{-- License: super-admin only --}}
+            @role('super-admin')
             <li class="menu-item {{ request()->is('app/license*') ? 'active' : '' }}">
                 <a href="{{ route('app.license.index') }}" class="menu-link">
                     <i class="icon-base ti tabler-license icon-22px me-3"></i>
                     <div>License</div>
                 </a>
             </li>
-        @endrole
+            @endrole
+
         @endunlessrole
         @endif {{-- end !$risOnly --}}
+
     </ul>
 </aside>
 

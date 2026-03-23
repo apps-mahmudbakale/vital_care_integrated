@@ -38,6 +38,8 @@
 @endpush
 
 @section('content')
+@php $settings = \App\Services\BranchSettingsService::resolve(session('active_branch_id')); @endphp
+
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h4 class="mb-0">Dashboard</h4>
@@ -50,6 +52,10 @@
 
 {{-- Stats Row --}}
 <div class="row g-4 mb-4">
+
+    {{-- Total Patients --}}
+    @if($settings->show_patients)
+    @can('read-patients')
     <div class="col-6 col-md-3">
         <div class="card stat-card shadow-sm h-100">
             <div class="card-body d-flex align-items-center gap-3">
@@ -66,6 +72,11 @@
             </div>
         </div>
     </div>
+    @endcan
+    @endif
+
+    {{-- Check-ins Today --}}
+    @can('read-patients')
     <div class="col-6 col-md-3">
         <div class="card stat-card shadow-sm h-100">
             <div class="card-body d-flex align-items-center gap-3">
@@ -79,6 +90,11 @@
             </div>
         </div>
     </div>
+    @endcan
+
+    {{-- Active Admissions --}}
+    @if($settings->show_admission)
+    @can('read-admission')
     <div class="col-6 col-md-3">
         <div class="card stat-card shadow-sm h-100">
             <div class="card-body d-flex align-items-center gap-3">
@@ -92,6 +108,12 @@
             </div>
         </div>
     </div>
+    @endcan
+    @endif
+
+    {{-- Revenue Today --}}
+    @if($settings->show_billing)
+    @can('read-billing')
     <div class="col-6 col-md-3">
         <div class="card stat-card shadow-sm h-100">
             <div class="card-body d-flex align-items-center gap-3">
@@ -106,10 +128,17 @@
             </div>
         </div>
     </div>
+    @endcan
+    @endif
+
 </div>
 
 {{-- Pending Requests Row --}}
 <div class="row g-4 mb-4">
+
+    {{-- Lab Pending --}}
+    @if($settings->show_laboratory)
+    @can('read-laboratory')
     <div class="col-6 col-md-4">
         <a href="{{ route('app.lab-requests.index') }}" class="quick-link-card card shadow-sm p-3">
             <div class="d-flex align-items-center gap-3">
@@ -123,6 +152,12 @@
             </div>
         </a>
     </div>
+    @endcan
+    @endif
+
+    {{-- Radiology Pending --}}
+    @if($settings->show_radiology)
+    @can('read-radiology')
     <div class="col-6 col-md-4">
         <a href="{{ route('app.radiology-requests.index') }}" class="quick-link-card card shadow-sm p-3">
             <div class="d-flex align-items-center gap-3">
@@ -136,6 +171,12 @@
             </div>
         </a>
     </div>
+    @endcan
+    @endif
+
+    {{-- Pharmacy Pending --}}
+    @if($settings->show_pharmacy)
+    @can('read-pharmacy')
     <div class="col-6 col-md-4">
         <a href="{{ route('app.drug-requests.index') }}" class="quick-link-card card shadow-sm p-3">
             <div class="d-flex align-items-center gap-3">
@@ -149,11 +190,17 @@
             </div>
         </a>
     </div>
+    @endcan
+    @endif
+
 </div>
 
-{{-- Chart + Recent Activity --}}
+{{-- Chart + Quick Actions --}}
 <div class="row g-4 mb-4">
+
     {{-- Revenue Chart --}}
+    @if($settings->show_billing)
+    @can('read-billing')
     <div class="col-md-7">
         <div class="card shadow-sm h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
@@ -164,51 +211,84 @@
             </div>
         </div>
     </div>
+    @endcan
+    @endif
 
-    {{-- Quick Links --}}
-    <div class="col-md-5">
+    {{-- Quick Actions --}}
+    <div class="{{ ($settings->show_billing && auth()->user()->can('read-billing')) ? 'col-md-5' : 'col-md-12' }}">
         <div class="card shadow-sm h-100">
             <div class="card-header">
                 <h6 class="mb-0">Quick Actions</h6>
             </div>
             <div class="card-body">
                 <div class="row g-3">
+
+                    @if($settings->show_patients)
+                    @can('read-patients')
                     <div class="col-6">
                         <a href="{{ route('app.patients.create') }}" class="quick-link-card p-3 text-center">
                             <i class="ti tabler-user-plus fs-3 text-primary d-block mb-1"></i>
                             <small>New Patient</small>
                         </a>
                     </div>
+                    @endcan
+                    @endif
+
+                    @if($settings->show_appointments)
+                    @can('read-appointments')
                     <div class="col-6">
                         <a href="{{ route('app.appointments.create') }}" class="quick-link-card p-3 text-center">
                             <i class="ti tabler-calendar-plus fs-3 text-info d-block mb-1"></i>
                             <small>Appointment</small>
                         </a>
                     </div>
+                    @endcan
+                    @endif
+
+                    @if($settings->show_billing)
+                    @can('read-billing')
                     <div class="col-6">
                         <a href="{{ route('app.billing.index') }}" class="quick-link-card p-3 text-center">
                             <i class="ti tabler-receipt fs-3 text-success d-block mb-1"></i>
                             <small>Billing</small>
                         </a>
                     </div>
+                    @endcan
+                    @endif
+
+                    @if($settings->show_admission)
+                    @can('read-admission')
                     <div class="col-6">
                         <a href="{{ route('app.admissions.index') }}" class="quick-link-card p-3 text-center">
                             <i class="ti tabler-bed fs-3 text-warning d-block mb-1"></i>
                             <small>Admissions</small>
                         </a>
                     </div>
+                    @endcan
+                    @endif
+
+                    @if($settings->show_laboratory)
+                    @can('read-laboratory')
                     <div class="col-6">
                         <a href="{{ route('app.lab-requests.index') }}" class="quick-link-card p-3 text-center">
                             <i class="ti tabler-flask fs-3 text-danger d-block mb-1"></i>
                             <small>Laboratory</small>
                         </a>
                     </div>
+                    @endcan
+                    @endif
+
+                    @if($settings->show_reports ?? true)
+                    @can('read-report')
                     <div class="col-6">
                         <a href="{{ route('app.reports.index') }}" class="quick-link-card p-3 text-center">
                             <i class="ti tabler-chart-bar fs-3 text-secondary d-block mb-1"></i>
                             <small>Reports</small>
                         </a>
                     </div>
+                    @endcan
+                    @endif
+
                 </div>
             </div>
         </div>
@@ -216,6 +296,7 @@
 </div>
 
 {{-- Recent Check-ins --}}
+@can('read-patients')
 <div class="card shadow-sm">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h6 class="mb-0">Recent Check-ins</h6>
@@ -261,9 +342,12 @@
         </table>
     </div>
 </div>
+@endcan
+
 @endsection
 
 @push('scripts')
+@if($settings->show_billing && auth()->user()->can('read-billing'))
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const labels = @json($monthLabels);
@@ -299,4 +383,5 @@ document.addEventListener('DOMContentLoaded', function () {
     new ApexCharts(document.querySelector('#revenueChart'), options).render();
 });
 </script>
+@endif
 @endpush

@@ -118,13 +118,17 @@ class RadiologistController extends Controller
     public function show(RadiologistProfile $radiologist)
     {
         $radiologist->load([
-            'user', 
-            'wallet', 
+            'user',
+            'wallet',
+            'results',
+            'risReports',
+            'categoryRates.category',
             'earnings' => function($query) {
                 $query->orderBy('created_at', 'desc');
             },
             'earnings.radiologyResult.request.test',
-            'earnings.radiologyResult.request.patient.user'
+            'earnings.radiologyResult.request.patient.user',
+            'earnings.risReport.order.test',
         ]);
 
         return view('radiologists.show', compact('radiologist'));

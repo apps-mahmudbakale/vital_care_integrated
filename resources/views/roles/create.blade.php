@@ -36,15 +36,20 @@
                             </div>
                             
                             @foreach($groupedPermissions as $group => $perms)
+                            @php $groupId = 'group-' . Str::slug($group); @endphp
                             <div class="col-md-4 mb-4">
                                 <div class="card h-100 border shadow-none">
-                                    <div class="card-header border-bottom py-2">
+                                    <div class="card-header border-bottom py-2 d-flex align-items-center justify-content-between">
                                         <h6 class="mb-0 text-capitalize">{{ $group }}</h6>
+                                        <div class="form-check form-switch mb-0">
+                                            <input class="form-check-input group-select-all" type="checkbox" id="{{ $groupId }}-all" data-group="{{ $groupId }}" />
+                                            <label class="form-check-label small text-muted" for="{{ $groupId }}-all">All</label>
+                                        </div>
                                     </div>
                                     <div class="card-body pt-3">
                                         @foreach($perms as $permission)
                                         <div class="form-check form-switch mb-2">
-                                            <input class="form-check-input permission-checkbox" type="checkbox" name="permissions[]" value="{{ $permission->id }}" id="permission-{{ $permission->id }}" />
+                                            <input class="form-check-input permission-checkbox {{ $groupId }}" type="checkbox" name="permissions[]" value="{{ $permission->id }}" id="permission-{{ $permission->id }}" />
                                             <label class="form-check-label" for="permission-{{ $permission->id }}">
                                                 {{ ucfirst(explode('-', $permission->name)[0]) }}
                                             </label>
@@ -71,11 +76,39 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const selectAll = document.getElementById('selectAll');
-        const checkboxes = document.querySelectorAll('.permission-checkbox');
+        const allCheckboxes = document.querySelectorAll('.permission-checkbox');
 
+        // Global select all
         selectAll.addEventListener('change', function() {
-            checkboxes.forEach(chk => {
-                chk.checked = selectAll.checked;
+            allCheckboxes.forEach(chk => chk.checked = this.checked);
+            document.querySelectorAll('.group-select-all').forEach(chk => chk.checked = this.checked);
+        });
+
+        // Per-group select all
+        document.querySelectorAll('.group-select-all').forEach(function(groupToggle) {
+            groupToggle.addEventListener('change', function() {
+                const group = this.dataset.group;
+                document.querySelectorAll('.' + group).forEach(chk => chk.checked = this.checked);
+                // Sync global toggle
+                selectAll.checked = [...allCheckboxes].every(chk => chk.checked);
+                selectAll.indeterminate = !selectAll.checked && [...allCheckboxes].some(chk => chk.checked);
+            });
+        });
+
+        // Keep group toggles in sync when individual checkboxes change
+        allCheckboxes.forEach(function(chk) {
+            chk.addEventListener('change', function() {
+                const groupClass = [...this.classList].find(c => c.startsWith('group-'));
+                if (groupClass) {
+                    const groupBoxes = document.querySelectorAll('.' + groupClass);
+                    const groupToggle = document.querySelector('[data-group="' + groupClass + '"]');
+                    if (groupToggle) {
+                        groupToggle.checked = [...groupBoxes].every(c => c.checked);
+                        groupToggle.indeterminate = !groupToggle.checked && [...groupBoxes].some(c => c.checked);
+                    }
+                }
+                selectAll.checked = [...allCheckboxes].every(c => c.checked);
+                selectAll.indeterminate = !selectAll.checked && [...allCheckboxes].some(c => c.checked);
             });
         });
     });

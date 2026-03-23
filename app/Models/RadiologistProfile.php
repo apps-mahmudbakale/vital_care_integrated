@@ -41,6 +41,11 @@ class RadiologistProfile extends Model
         return $this->hasMany(RadiologyResult::class);
     }
 
+    public function risReports()
+    {
+        return $this->hasMany(RisReport::class);
+    }
+
     public function categoryRates()
     {
         return $this->hasMany(RadiologistCategoryRate::class);
@@ -73,9 +78,8 @@ class RadiologistProfile extends Model
 
     public function getTotalReportsAttribute()
     {
-        if ($this->relationLoaded('results')) {
-            return $this->results->count();
-        }
-        return $this->results()->count();
+        $radiology = $this->relationLoaded('results') ? $this->results->count() : $this->results()->count();
+        $ris = $this->relationLoaded('risReports') ? $this->risReports->count() : $this->risReports()->count();
+        return $radiology + $ris;
     }
 }

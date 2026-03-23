@@ -158,14 +158,26 @@
                                             <input type="checkbox" id="select-all" class="form-check-input">
                                         </th>
                                         <th>Date</th>
+                                        <th>Source</th>
                                         <th>Test</th>
-                                        <th>Patient</th>
+                                        <th>Patient / Subject</th>
                                         <th>Amount</th>
                                         <th>Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse($radiologist->earnings as $earning)
+                                        @php
+                                            $isRis = !is_null($earning->ris_report_id);
+                                            $testName = $isRis
+                                                ? ($earning->risReport->order->test->name ?? 'N/A')
+                                                : ($earning->radiologyResult->request->test->name ?? 'N/A');
+                                            $patientName = $isRis
+                                                ? ($earning->risReport->order->subject_name ?? 'N/A')
+                                                : (optional(optional(optional($earning->radiologyResult)->request)->patient)->user
+                                                    ? $earning->radiologyResult->request->patient->user->firstname . ' ' . $earning->radiologyResult->request->patient->user->lastname
+                                                    : 'N/A');
+                                        @endphp
                                         <tr>
                                             <td>
                                                 @if($earning->status === 'pending')
@@ -173,15 +185,15 @@
                                                 @endif
                                             </td>
                                             <td>{{ $earning->created_at->format('M d, Y') }}</td>
-                                            <td>{{ $earning->radiologyResult->test->name ?? 'N/A' }}</td>
                                             <td>
-                                                @if($earning->radiologyResult->request->patient)
-                                                    {{ $earning->radiologyResult->request->patient->user->firstname }}
-                                                    {{ $earning->radiologyResult->request->patient->user->lastname }}
+                                                @if($isRis)
+                                                    <span class="badge bg-label-info">RIS</span>
                                                 @else
-                                                    N/A
+                                                    <span class="badge bg-label-primary">Radiology</span>
                                                 @endif
                                             </td>
+                                            <td>{{ $testName }}</td>
+                                            <td>{{ $patientName }}</td>
                                             <td>₦{{ number_format($earning->amount, 2) }}</td>
                                             <td>
                                                 @if($earning->status === 'paid')
@@ -194,7 +206,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="6" class="text-center py-4">
+                                            <td colspan="7" class="text-center py-4">
                                                 <p class="text-muted mb-0">No earnings yet.</p>
                                             </td>
                                         </tr>

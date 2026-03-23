@@ -46,6 +46,15 @@ class RolesAndPermissionsSeeder extends Seeder
       'patients',
       'opticals',
       'settings',
+      'ris',
+      'radiologists',
+      'procedures',
+      'antenatal',
+      'consumable-requests',
+      'dialysis',
+      'ophthalmology',
+      'dental',
+      'online-consultations',
     ];
 
     // Create CRUD permissions

@@ -20,8 +20,11 @@ class DicomUploadController extends Controller
      */
     public function upload(Request $request)
     {
+        // Bump PHP execution time for large uploads
+        set_time_limit(300);
+
         // Check if Orthanc is configured
-        if (!env('ORTHANC_URL') && env('ORTHANC_URL') !== 'http://15.224.62.40:8042') {
+        if (!env('ORTHANC_URL') && env('ORTHANC_URL') !== 'http://127.0.0.1:8042') {
             return response()->json([
                 'success' => false,
                 'message' => 'DICOM upload service is not configured. Please set ORTHANC_URL in your environment variables or start the Orthanc service.',
@@ -36,22 +39,25 @@ class DicomUploadController extends Controller
 
         try {
             $file = $request->file('dicom_file');
-            $fileContent = file_get_contents($file->getRealPath());
-            
+
             Log::info('Uploading DICOM to Orthanc', [
                 'filename' => $file->getClientOriginalName(),
-                'size' => $file->getSize(),
-                'mime' => $file->getMimeType(),
+                'size'     => $file->getSize(),
+                'mime'     => $file->getMimeType(),
                 'radiology_request_id' => $request->radiology_request_id,
+                'ris_order_id'         => $request->ris_order_id,
             ]);
 
-            // Upload to Orthanc
-            $response = Http::timeout(30)->withHeaders([
-                'Content-Type' => 'application/dicom',
-            ])->withBody($fileContent, 'application/dicom')
-              ->post($this->orthancUrl . '/instances');
+            // Stream the file directly to Orthanc instead of loading into memory
+            $stream = fopen($file->getRealPath(), 'r');
+
+            $response = Http::timeout(300)
+                ->withHeaders(['Content-Type' => 'application/dicom'])
+                ->withBody($stream, 'application/dicom')
+                ->post($this->orthancUrl . '/instances');
 
             if ($response->successful()) {
+                if (is_resource($stream)) fclose($stream);
                 $result = $response->json();
                 
                 Log::info('DICOM upload successful', $result);
@@ -141,6 +147,7 @@ class DicomUploadController extends Controller
                     'study_instance_uid' => $studyInstanceUID,
                 ]);
             } else {
+                if (is_resource($stream)) fclose($stream);
                 Log::error('Orthanc upload failed', [
                     'status' => $response->status(),
                     'body' => $response->body(),
