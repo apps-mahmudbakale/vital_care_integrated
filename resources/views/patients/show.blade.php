@@ -483,84 +483,148 @@
 
         <!-- Labs Tab -->
         <div class="tab-pane fade" id="labs" role="tabpanel" aria-labelledby="labs-tab">
+            @php
+                $labRequests = \App\Models\LabRequest::with(['test', 'user', 'result'])
+                    ->where('patient_id', $patient->id)
+                    ->latest()
+                    ->get();
+            @endphp
+
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="card-title mb-0">Lab Requests</h5>
-                    <button type="button" 
-                        class="btn btn-sm btn-primary" 
-                        data-bs-toggle="modal" 
+                    <h5 class="card-title mb-0">Lab Requests <span class="badge bg-label-secondary ms-2">{{ $labRequests->count() }}</span></h5>
+                    <button type="button"
+                        class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
                         data-bs-target="#global-modal"
                         data-url="{{ route('app.lab-requests.create', $patient->id) }}">
                         <i class="icon-base ti tabler-plus icon-md"></i> New Lab Request
                     </button>
                 </div>
                 <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover border-top">
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Test</th>
-                                    <th>Priority</th>
-                                    <th>Status</th>
-                                    <th>Requested By</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @php
-                                    $labRequests = \App\Models\LabRequest::where('patient_id', $patient->id)->latest()->get();
-                                @endphp
-                                @forelse($labRequests as $request)
-                                <tr>
-                                    <td>{{ $request->created_at->format('d M Y H:i') }}</td>
-                                    <td>{{ $request->test->name }}</td>
-                                    <td>
-                                        <span class="badge bg-label-{{ $request->priority == 'Emergency' ? 'danger' : ($request->priority == 'Urgent' ? 'warning' : 'primary') }}">
-                                            {{ $request->priority }}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-label-{{ $request->status == 'Completed' ? 'success' : ($request->status == 'Processing' ? 'info' : 'secondary') }}">
-                                            {{ $request->status }}
-                                        </span>
-                                    </td>
-                                    <td>{{ $request->user->firstname . ' ' . $request->user->lastname ?? 'System' }}</td>
-                                    <td>
-                                        <div class="d-inline-block">
-                                            <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                                                <i class="icon-base ti tabler-dots-vertical icon-md"></i>
-                                            </a>
-                                            <div class="dropdown-menu dropdown-menu-end m-0">
-                                                <a href="{{ route('app.lab-requests.show', $request->id) }}" class="dropdown-item">
-                                                    <i class="icon-base ti tabler-eye icon-xs me-2"></i> View
-                                                </a>
-                                                <a href="{{ route('app.lab-requests.edit', $request->id) }}" class="dropdown-item">
-                                                    <i class="icon-base ti tabler-edit icon-xs me-2"></i> Edit
-                                                </a>
-                                                <form action="{{ route('app.lab-requests.destroy', $request->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this request?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="dropdown-item text-danger">
-                                                        <i class="icon-base ti tabler-trash icon-xs me-2"></i> Delete
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        </div>
-                                    </td>
-                                </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="5" class="text-center text-muted py-5">No lab requests found.</td>
-                                </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover border-top">
+                    <thead>
+                        <tr>
+                            <th>Test</th>
+                            <th>Status</th>
+                            <th>Priority</th>
+                            <th>Requested By</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($labRequests as $labReq)
+                        @php
+                            $hasResult = $labReq->result && $labReq->result->is_approved;
+                            $statusColor = $labReq->status == 'Completed' ? 'success' : ($labReq->status == 'Processing' ? 'info' : 'secondary');
+                            $priorityColor = $labReq->priority == 'Emergency' ? 'danger' : ($labReq->priority == 'Urgent' ? 'warning' : 'primary');
+                        @endphp
+                        <tr>
+                            <td>
+                                <span class="fw-medium">{{ $labReq->test?->name ?? 'Unknown Test' }}</span>
+                                @if($hasResult)
+                                    <span class="badge bg-label-success ms-1"><i class="ti tabler-check icon-xs me-1"></i>Result Ready</span>
+                                @endif
+                            </td>
+                            <td><span class="badge bg-label-{{ $statusColor }}">{{ $labReq->status }}</span></td>
+                            <td><span class="badge bg-label-{{ $priorityColor }}">{{ $labReq->priority }}</span></td>
+                            <td>{{ $labReq->user?->firstname }} {{ $labReq->user?->lastname }}</td>
+                            <td>{{ $labReq->created_at->format('d M Y, H:i') }}</td>
+                            <td>
+                                <div class="d-inline-block">
+                                    <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
+                                        <i class="icon-base ti tabler-dots-vertical icon-md"></i>
+                                    </a>
+                                    <div class="dropdown-menu dropdown-menu-end m-0">
+                                        <a href="javascript:;"
+                                            class="dropdown-item"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#lab-detail-modal"
+                                            data-lab-id="{{ $labReq->id }}"
+                                            data-has-result="{{ $hasResult ? '1' : '0' }}">
+                                            <i class="icon-base ti tabler-eye icon-xs me-2"></i> View
+                                        </a>
+                                        @if($hasResult)
+                                        <a href="{{ route('app.lab-requests.print', $labReq->id) }}"
+                                            target="_blank"
+                                            class="dropdown-item">
+                                            <i class="icon-base ti tabler-printer icon-xs me-2"></i> Print
+                                        </a>
+                                        @endif
+                                        @can('delete-laboratory')
+                                        <form action="{{ route('app.lab-requests.destroy', $labReq->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this lab request?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="dropdown-item text-danger">
+                                                <i class="icon-base ti tabler-trash icon-xs me-2"></i> Delete
+                                            </button>
+                                        </form>
+                                        @endcan
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        @empty
+                        <tr>
+                            <td colspan="6" class="text-center py-5">
+                                <i class="ti tabler-flask-off icon-xl text-muted mb-3 d-block" style="font-size: 3rem;"></i>
+                                <p class="text-muted mb-0">No lab requests found for this patient.</p>
+                            </td>
+                        </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            </div>
             </div>
         </div>
         <!-- /Labs Tab -->
+
+        @push('scripts')
+        <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const labModal = document.getElementById('lab-detail-modal');
+            if (!labModal) return;
+
+            let pendingLabId = null;
+
+            // Capture lab ID when dropdown item is clicked
+            document.addEventListener('click', function (e) {
+                const item = e.target.closest('[data-lab-id]');
+                if (item) pendingLabId = item.getAttribute('data-lab-id');
+            });
+
+            labModal.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                const labId = btn ? btn.getAttribute('data-lab-id') : pendingLabId;
+                const modalBody = document.getElementById('lab-detail-modal-body');
+
+                if (!labId) return;
+
+                modalBody.innerHTML = '<div class="modal-body text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>';
+
+                const url = '{{ url('app/lab-requests') }}/' + labId;
+                fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                .then(res => res.text())
+                .then(html => { modalBody.innerHTML = html; })
+                .catch(() => {
+                    modalBody.innerHTML = '<div class="modal-body text-center py-4 text-danger">Failed to load details.</div>';
+                });
+            });
+
+            labModal.addEventListener('hidden.bs.modal', function () {
+                pendingLabId = null;
+                document.getElementById('lab-detail-modal-body').innerHTML =
+                    '<div class="modal-body text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>';
+            });
+        });
+        </script>
+        @endpush
 
         <!-- Investigations Tab -->
         <div class="tab-pane fade" id="investigations" role="tabpanel" aria-labelledby="investigations-tab">
@@ -590,9 +654,10 @@
                             </thead>
                             <tbody>
                                 @php
-                                    $radiologyRequests = \App\Models\RadiologyRequest::where('patient_id', $patient->id)->latest()->get();
+                                    $radiologyRequests = \App\Models\RadiologyRequest::with(['result'])->where('patient_id', $patient->id)->latest()->get();
                                 @endphp
                                 @forelse($radiologyRequests as $request)
+                                @php $hasRadResult = $request->result && $request->result->is_approved; @endphp
                                 <tr>
                                     <td>{{ $request->created_at->format('d M Y H:i') }}</td>
                                     <td>{{ $request->test->name }}</td>
@@ -613,9 +678,20 @@
                                                 <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                                             </a>
                                             <div class="dropdown-menu dropdown-menu-end m-0">
-                                                <a href="{{ route('app.radiology-requests.show', $request->id) }}" class="dropdown-item">
+                                                <a href="javascript:;"
+                                                    class="dropdown-item"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#radiology-detail-modal"
+                                                    data-radiology-id="{{ $request->id }}">
                                                     <i class="icon-base ti tabler-eye icon-xs me-2"></i> View
                                                 </a>
+                                                @if($hasRadResult)
+                                                <a href="{{ route('app.radiology-requests.print', $request->id) }}"
+                                                    target="_blank"
+                                                    class="dropdown-item">
+                                                    <i class="icon-base ti tabler-printer icon-xs me-2"></i> Print
+                                                </a>
+                                                @endif
                                                 <a href="{{ route('app.radiology-requests.edit', $request->id) }}" class="dropdown-item">
                                                     <i class="icon-base ti tabler-edit icon-xs me-2"></i> Edit
                                                 </a>
@@ -784,6 +860,16 @@
                                                     <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                                                 </a>
                                                 <div class="dropdown-menu dropdown-menu-end m-0">
+                                                    <a href="javascript:void(0)"
+                                                        class="dropdown-item"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#global-modal"
+                                                        data-url="{{ route('app.drug-requests.show', $request->id) }}">
+                                                        <i class="icon-base ti tabler-eye icon-xs me-2"></i> View
+                                                    </a>
+                                                    <a href="{{ route('app.drug-requests.print', $request->id) }}" target="_blank" class="dropdown-item">
+                                                        <i class="icon-base ti tabler-printer icon-xs me-2"></i> Print
+                                                    </a>
                                                     <form action="{{ route('app.drug-requests.destroy', $request->id) }}" method="POST" class="delete-drug-form">
                                                         @csrf
                                                         @method('DELETE')
@@ -1335,3 +1421,73 @@
     </div>
 </div>
 @endif
+
+
+<!-- Lab Detail Modal (outside tab structure to avoid z-index/backdrop issues) -->
+<div class="modal fade" id="lab-detail-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div id="lab-detail-modal-body">
+                <div class="modal-body text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Radiology Detail Modal (outside tab structure to avoid z-index/backdrop issues) -->
+<div class="modal fade" id="radiology-detail-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div id="radiology-detail-modal-body">
+                <div class="modal-body text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const radModal = document.getElementById('radiology-detail-modal');
+    if (!radModal) return;
+
+    let pendingRadId = null;
+
+    document.addEventListener('click', function (e) {
+        const item = e.target.closest('[data-radiology-id]');
+        if (item) pendingRadId = item.getAttribute('data-radiology-id');
+    });
+
+    radModal.addEventListener('show.bs.modal', function (event) {
+        const btn = event.relatedTarget;
+        const radId = btn ? btn.getAttribute('data-radiology-id') : pendingRadId;
+        const modalBody = document.getElementById('radiology-detail-modal-body');
+
+        if (!radId) return;
+
+        modalBody.innerHTML = '<div class="modal-body text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>';
+
+        const url = '{{ url('app/radiology-requests') }}/' + radId;
+        fetch(url, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(res => res.text())
+        .then(html => { modalBody.innerHTML = html; })
+        .catch(() => {
+            modalBody.innerHTML = '<div class="modal-body text-center py-4 text-danger">Failed to load details.</div>';
+        });
+    });
+
+    radModal.addEventListener('hidden.bs.modal', function () {
+        pendingRadId = null;
+        document.getElementById('radiology-detail-modal-body').innerHTML =
+            '<div class="modal-body text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>';
+    });
+});
+</script>
+@endpush

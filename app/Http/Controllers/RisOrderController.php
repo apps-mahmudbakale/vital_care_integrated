@@ -24,9 +24,7 @@ class RisOrderController extends Controller
      */
     public function create()
     {
-        // Get all radiology tests grouped by category
-        $categories = RadiologyCategory::with('tests')->orderBy('name')->get();
-        
+        $categories = RadiologyCategory::orderBy('name')->get();
         return view('ris.orders.create', compact('categories'));
     }
 
@@ -49,15 +47,16 @@ class RisOrderController extends Controller
 
         // Validate input
         $validated = $request->validate([
-            'subject_name' => 'required|string|max:255',
-            'subject_dob' => 'nullable|date',
-            'subject_sex' => 'nullable|string|max:10',
-            'subject_phone' => 'nullable|string|max:20',
-            'radiology_test_id' => 'required|exists:radiology_tests,id',
-            'priority' => 'required|in:Routine,Urgent,STAT',
-            'referring_clinician' => 'nullable|string|max:255',
-            'referring_facility' => 'nullable|string|max:255',
-            'clinical_indication' => 'nullable|string',
+            'subject_name'          => 'required|string|max:255',
+            'subject_dob'           => 'nullable|date',
+            'subject_sex'           => 'nullable|string|max:10',
+            'subject_phone'         => 'nullable|string|max:20',
+            'external_patient_id'   => 'nullable|string|max:100',
+            'radiology_category_id' => 'required|exists:radiology_categories,id',
+            'priority'              => 'required|in:Routine,Urgent,STAT',
+            'referring_clinician'   => 'nullable|string|max:255',
+            'referring_facility'    => 'nullable|string|max:255',
+            'clinical_indication'   => 'nullable|string',
         ]);
 
         // Add branch_id and created_by
@@ -78,7 +77,7 @@ class RisOrderController extends Controller
      */
     public function show(RisOrder $risOrder)
     {
-        $risOrder->load(['test.category', 'radiologistProfile.user', 'patient.user', 'createdBy', 'report']);
+        $risOrder->load(['category', 'test.category', 'radiologistProfile.user', 'patient.user', 'createdBy', 'report']);
         
         return view('ris.orders.show', compact('risOrder'));
     }
@@ -88,9 +87,7 @@ class RisOrderController extends Controller
      */
     public function edit(RisOrder $risOrder)
     {
-        $categories = RadiologyCategory::with('tests')->orderBy('name')->get();
-        $risOrder->load(['test']);
-        
+        $categories = RadiologyCategory::orderBy('name')->get();
         return view('ris.orders.edit', compact('risOrder', 'categories'));
     }
 
@@ -107,15 +104,16 @@ class RisOrderController extends Controller
         );
 
         $validated = $request->validate([
-            'subject_name' => 'required|string|max:255',
-            'subject_dob' => 'nullable|date',
-            'subject_sex' => 'nullable|string|max:10',
-            'subject_phone' => 'nullable|string|max:20',
-            'radiology_test_id' => 'required|exists:radiology_tests,id',
-            'priority' => 'required|in:Routine,Urgent,STAT',
-            'referring_clinician' => 'nullable|string|max:255',
-            'referring_facility' => 'nullable|string|max:255',
-            'clinical_indication' => 'nullable|string',
+            'subject_name'          => 'required|string|max:255',
+            'subject_dob'           => 'nullable|date',
+            'subject_sex'           => 'nullable|string|max:10',
+            'subject_phone'         => 'nullable|string|max:20',
+            'external_patient_id'   => 'nullable|string|max:100',
+            'radiology_category_id' => 'required|exists:radiology_categories,id',
+            'priority'              => 'required|in:Routine,Urgent,STAT',
+            'referring_clinician'   => 'nullable|string|max:255',
+            'referring_facility'    => 'nullable|string|max:255',
+            'clinical_indication'   => 'nullable|string',
         ]);
 
         $risOrder->update($validated);
@@ -211,12 +209,7 @@ class RisOrderController extends Controller
     public function storeStudyUid(Request $request, RisOrder $risOrder)
     {
         $validated = $request->validate([
-            'study_instance_uid' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('ris_orders', 'study_instance_uid')->ignore($risOrder->id),
-            ],
+            'study_instance_uid' => ['required', 'string', 'max:255'],
         ]);
 
         $risOrder->update($validated);

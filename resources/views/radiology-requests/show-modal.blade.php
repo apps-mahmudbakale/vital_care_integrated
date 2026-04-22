@@ -80,8 +80,10 @@
 </div>
 <div class="modal-footer border-top p-4">
     <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Close</button>
-    @if($radiologyRequest->status !== 'Completed')
-    <a href="{{ route('app.radiology-requests.edit', $radiologyRequest->id) }}" class="btn btn-primary">Update Request</a>
+    @if($radiologyRequest->result?->is_approved)
+    <a href="{{ route('app.radiology-requests.print', $radiologyRequest->id) }}" target="_blank" class="btn btn-label-success">
+        <i class="ti tabler-printer me-1"></i> Print Result
+    </a>
     @endif
 </div>
 

@@ -10,7 +10,6 @@ class RadiologistProfile extends Model
     use HasFactory;
     protected $fillable = [
         'user_id',
-        'rate_per_report',
         'license_number',
         'specialization',
         'is_active',
@@ -56,8 +55,8 @@ class RadiologistProfile extends Model
         $rate = $this->categoryRates()
             ->where('radiology_category_id', $categoryId)
             ->first();
-        
-        return $rate ? $rate->rate_per_report : $this->rate_per_report;
+
+        return $rate?->rate_per_report;
     }
 
     public function getTotalEarningsAttribute()

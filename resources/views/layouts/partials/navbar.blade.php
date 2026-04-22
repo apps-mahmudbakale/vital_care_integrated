@@ -122,69 +122,72 @@
                         </div>
                     </div>
                     <div class="dropdown-shortcuts-list scrollable-container">
+                        @php $shortcutSettings = \App\Services\BranchSettingsService::resolve(session('active_branch_id')); @endphp
+
+                        {{-- Row 1: Patients + Create Patient --}}
+                        @if($shortcutSettings->show_patients)
+                        @can('read-patients')
                         <div class="row row-bordered overflow-visible g-0">
                             <div class="dropdown-shortcuts-item col">
-                          <span class="dropdown-shortcuts-icon rounded-circle mb-3">
-                            <i class="icon-base ti tabler-calendar icon-26px text-heading"></i>
-                          </span>
-                                <a href="app-calendar.html" class="stretched-link">Calendar</a>
-                                <small>Appointments</small>
+                                <span class="dropdown-shortcuts-icon rounded-circle mb-3">
+                                    <i class="icon-base ti tabler-users icon-26px text-heading"></i>
+                                </span>
+                                <a href="{{ route('app.patients.index') }}" class="stretched-link">Patients</a>
+                                <small>Patient List</small>
                             </div>
                             <div class="dropdown-shortcuts-item col">
-                          <span class="dropdown-shortcuts-icon rounded-circle mb-3">
-                            <i class="icon-base ti tabler-file-dollar icon-26px text-heading"></i>
-                          </span>
-                                <a href="app-invoice-list.html" class="stretched-link">Invoice App</a>
-                                <small>Manage Accounts</small>
+                                <span class="dropdown-shortcuts-icon rounded-circle mb-3">
+                                    <i class="icon-base ti tabler-user-plus icon-26px text-heading"></i>
+                                </span>
+                                <a href="{{ route('app.patients.create') }}" class="stretched-link">Create Patient</a>
+                                <small>Register New</small>
                             </div>
                         </div>
+                        @endcan
+                        @endif
+
+                        {{-- Row 2: Authentication (Users + Roles) --}}
+                        @can('read-users')
                         <div class="row row-bordered overflow-visible g-0">
                             <div class="dropdown-shortcuts-item col">
-                          <span class="dropdown-shortcuts-icon rounded-circle mb-3">
-                            <i class="icon-base ti tabler-user icon-26px text-heading"></i>
-                          </span>
-                                <a href="app-user-list.html" class="stretched-link">User App</a>
-                                <small>Manage Users</small>
+                                <span class="dropdown-shortcuts-icon rounded-circle mb-3">
+                                    <i class="icon-base ti tabler-lock icon-26px text-heading"></i>
+                                </span>
+                                <a href="{{ route('app.users.index') }}" class="stretched-link">Users</a>
+                                <small>User Management</small>
                             </div>
+                            @can('read-roles')
                             <div class="dropdown-shortcuts-item col">
-                          <span class="dropdown-shortcuts-icon rounded-circle mb-3">
-                            <i class="icon-base ti tabler-users icon-26px text-heading"></i>
-                          </span>
-                                <a href="app-access-roles.html" class="stretched-link">Role Management</a>
-                                <small>Permission</small>
+                                <span class="dropdown-shortcuts-icon rounded-circle mb-3">
+                                    <i class="icon-base ti tabler-shield-lock icon-26px text-heading"></i>
+                                </span>
+                                <a href="{{ route('app.roles.index') }}" class="stretched-link">Roles</a>
+                                <small>Permissions</small>
                             </div>
+                            @endcan
                         </div>
+                        @endcan
+
+                        {{-- Row 3: Settings + License --}}
                         <div class="row row-bordered overflow-visible g-0">
+                            @can('read-settings')
                             <div class="dropdown-shortcuts-item col">
-                          <span class="dropdown-shortcuts-icon rounded-circle mb-3">
-                            <i class="icon-base ti tabler-device-desktop-analytics icon-26px text-heading"></i>
-                          </span>
-                                <a href="index.html" class="stretched-link">Dashboard</a>
-                                <small>User Dashboard</small>
+                                <span class="dropdown-shortcuts-icon rounded-circle mb-3">
+                                    <i class="icon-base ti tabler-settings icon-26px text-heading"></i>
+                                </span>
+                                <a href="{{ route('app.settings.index') }}" class="stretched-link">Settings</a>
+                                <small>System Settings</small>
                             </div>
+                            @endcan
+                            @role('super-admin')
                             <div class="dropdown-shortcuts-item col">
-                          <span class="dropdown-shortcuts-icon rounded-circle mb-3">
-                            <i class="icon-base ti tabler-settings icon-26px text-heading"></i>
-                          </span>
-                                <a href="pages-account-settings-account.html" class="stretched-link">Setting</a>
-                                <small>Account Settings</small>
+                                <span class="dropdown-shortcuts-icon rounded-circle mb-3">
+                                    <i class="icon-base ti tabler-license icon-26px text-heading"></i>
+                                </span>
+                                <a href="{{ route('app.license.index') }}" class="stretched-link">License</a>
+                                <small>License Management</small>
                             </div>
-                        </div>
-                        <div class="row row-bordered overflow-visible g-0">
-                            <div class="dropdown-shortcuts-item col">
-                          <span class="dropdown-shortcuts-icon rounded-circle mb-3">
-                            <i class="icon-base ti tabler-help-circle icon-26px text-heading"></i>
-                          </span>
-                                <a href="pages-faq.html" class="stretched-link">FAQs</a>
-                                <small>FAQs & Articles</small>
-                            </div>
-                            <div class="dropdown-shortcuts-item col">
-                          <span class="dropdown-shortcuts-icon rounded-circle mb-3">
-                            <i class="icon-base ti tabler-square icon-26px text-heading"></i>
-                          </span>
-                                <a href="modal-examples.html" class="stretched-link">Modals</a>
-                                <small>Useful Popups</small>
-                            </div>
+                            @endrole
                         </div>
                     </div>
                 </div>
@@ -193,7 +196,9 @@
 
             <!-- Branch Switcher -->
             @auth
+            @if(app(App\Settings\SystemSettings::class)->show_branches)
             <livewire:branch-switcher />
+            @endif
             @endauth
             <!--/ Branch Switcher -->
 

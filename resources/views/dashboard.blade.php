@@ -223,17 +223,6 @@
             <div class="card-body">
                 <div class="row g-3">
 
-                    @if($settings->show_patients)
-                    @can('read-patients')
-                    <div class="col-6">
-                        <a href="{{ route('app.patients.create') }}" class="quick-link-card p-3 text-center">
-                            <i class="ti tabler-user-plus fs-3 text-primary d-block mb-1"></i>
-                            <small>New Patient</small>
-                        </a>
-                    </div>
-                    @endcan
-                    @endif
-
                     @if($settings->show_appointments)
                     @can('read-appointments')
                     <div class="col-6">
@@ -288,6 +277,60 @@
                     </div>
                     @endcan
                     @endif
+
+                    {{-- Patients List --}}
+                    @if($settings->show_patients)
+                    @can('read-patients')
+                    <div class="col-6">
+                        <a href="{{ route('app.patients.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-users fs-3 text-primary d-block mb-1"></i>
+                            <small>Patients</small>
+                        </a>
+                    </div>
+                    @endcan
+                    @endif
+
+                    {{-- Create Patient --}}
+                    @if($settings->show_patients)
+                    @can('create-patients')
+                    <div class="col-6">
+                        <a href="{{ route('app.patients.create') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-user-plus fs-3 text-success d-block mb-1"></i>
+                            <small>Create Patient</small>
+                        </a>
+                    </div>
+                    @endcan
+                    @endif
+
+                    {{-- Authentication (Users) --}}
+                    @can('read-users')
+                    <div class="col-6">
+                        <a href="{{ route('app.users.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-lock fs-3 text-danger d-block mb-1"></i>
+                            <small>User Management</small>
+                        </a>
+                    </div>
+                    @endcan
+
+                    {{-- Settings --}}
+                    @can('read-settings')
+                    <div class="col-6">
+                        <a href="{{ route('app.settings.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-settings fs-3 text-secondary d-block mb-1"></i>
+                            <small>Settings</small>
+                        </a>
+                    </div>
+                    @endcan
+
+                    {{-- License --}}
+                    @role('super-admin')
+                    <div class="col-6">
+                        <a href="{{ route('app.license.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-license fs-3 text-warning d-block mb-1"></i>
+                            <small>License</small>
+                        </a>
+                    </div>
+                    @endrole
 
                 </div>
             </div>

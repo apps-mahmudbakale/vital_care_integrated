@@ -32,7 +32,7 @@
                                 <i class="ti tabler-info-circle me-2 fs-5"></i>
                                 <div>
                                     <strong>Subject:</strong> {{ $risOrder->subject_name }}<br>
-                                    <strong>Test:</strong> {{ $risOrder->test->name }}
+                                    <strong>Modality:</strong> {{ $risOrder->category?->name ?? $risOrder->test?->category?->name ?? '—' }}
                                 </div>
                             </div>
                         </div>

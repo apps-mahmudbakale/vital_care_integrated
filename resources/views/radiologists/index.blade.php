@@ -21,13 +21,11 @@
             <div class="table-responsive">
                 <table class="table table-hover">
                     <thead>
-                        <tr>
+                        <tr style="white-space: nowrap;">
                             <th>Name</th>
                             <th>License Number</th>
                             <th>Specialization</th>
-                            <th>Rate per Report</th>
                             <th>Total Reports</th>
-                            <th>Wallet Balance</th>
                             <th>Status</th>
                             <th>Actions</th>
                         </tr>
@@ -51,9 +49,7 @@
                                 </td>
                                 <td>{{ $radiologist->license_number ?? 'N/A' }}</td>
                                 <td>{{ $radiologist->specialization ?? 'N/A' }}</td>
-                                <td>₦{{ number_format($radiologist->rate_per_report, 2) }}</td>
                                 <td>{{ $radiologist->total_reports }}</td>
-                                <td>₦{{ number_format($radiologist->wallet->balance ?? 0, 2) }}</td>
                                 <td>
                                     @if($radiologist->is_active)
                                         <span class="badge bg-success">Active</span>
@@ -83,7 +79,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="text-center py-4">
+                                <td colspan="6" class="text-center py-4">
                                     <p class="text-muted mb-0">No radiologists found.</p>
                                 </td>
                             </tr>

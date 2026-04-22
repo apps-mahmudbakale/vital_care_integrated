@@ -33,6 +33,20 @@
                                     @endif
                                 </div>
 
+                                @if($settings->ris_mode_enabled)
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label" for="ris_logo">RIS Standalone Logo <small class="text-muted">(used on RIS reports)</small></label>
+                                    <input type="file" class="form-control" id="ris_logo" name="ris_logo">
+                                    @if($settings->ris_logo)
+                                        <div class="mt-2">
+                                            <img src="{{ asset($settings->ris_logo) }}" alt="RIS Logo" height="50">
+                                        </div>
+                                    @else
+                                        <div class="form-text">Falls back to system logo if not set.</div>
+                                    @endif
+                                </div>
+                                @endif
+
                                 <div class="col-md-12 mb-3">
                                     <label class="form-label" for="system_address">Address</label>
                                     <textarea class="form-control" id="system_address" name="system_address" rows="2">{{ $settings->system_address }}</textarea>
@@ -158,6 +172,14 @@
                                             <div class="form-check form-switch mb-2">
                                                 <input class="form-check-input" type="checkbox" id="ris_mode_enabled" name="ris_mode_enabled" value="1" {{ $settings->ris_mode_enabled ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
                                                 <label class="form-check-label" for="ris_mode_enabled">Standalone RIS Mode</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_hr" name="show_hr" value="1" {{ $settings->show_hr ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_hr">HR Module</label>
+                                            </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_branches" name="show_branches" value="1" {{ $settings->show_branches ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_branches">Multi-Branch</label>
                                             </div>
                                         </div>
                                     </div>
@@ -339,6 +361,7 @@
                 </div>
             </div>
             @role('super-admin')
+            @if(app(App\Settings\SystemSettings::class)->show_branches)
             <div class="col">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
@@ -350,13 +373,24 @@
                     </div>
                 </div>
             </div>
+            @endif
             @endrole
         </div>
 
-    <h2 class="mt-4">HMO & Insurance</h2>
-    <div class="row g-6 mb-6">
+    <h2 class="mt-4">HMO & Insurance Plans</h2>
+    <div class="row g-4 mb-6">
         <div class="col-md-12">
-            <livewire:settings.hmo.hmo-group-plan-manager />
+            <div class="card">
+                <div class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                    <div>
+                        <h5 class="mb-1">Billing Plans & Service Pricing</h5>
+                        <p class="text-muted small mb-0">Manage HMO plans, private/self-pay, and per-plan service pricing. Copy, edit, import and export pricelist per plan.</p>
+                    </div>
+                    <a href="{{ route('app.settings.plans.index') }}" class="btn btn-primary waves-effect waves-light text-nowrap">
+                        <i class="ti tabler-building-bank me-1"></i> Manage Plans
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 

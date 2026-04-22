@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PlanServiceController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\UserController;
@@ -176,6 +177,27 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('lab-ai/{report}/approve', [\App\Http\Controllers\LabAiController::class, 'approve'])->name('lab-ai.approve');
     Route::post('lab-ai/{report}/reject', [\App\Http\Controllers\LabAiController::class, 'reject'])->name('lab-ai.reject');
 
+    // HR Module
+    Route::prefix('hr')->name('hr.')->group(function () {
+        Route::get('my-profile', [\App\Http\Controllers\StaffController::class, 'myProfile'])->name('staff.my-profile');
+        Route::put('my-profile', [\App\Http\Controllers\StaffController::class, 'updateMyProfile'])->name('staff.my-profile.update');
+        Route::post('my-profile/experience', [\App\Http\Controllers\StaffController::class, 'storeMyExperience'])->name('staff.my-profile.experience.store');
+        Route::post('my-profile/education', [\App\Http\Controllers\StaffController::class, 'storeMyEducation'])->name('staff.my-profile.education.store');
+        Route::resource('staff', \App\Http\Controllers\StaffController::class);
+        Route::post('staff/{staff}/experience', [\App\Http\Controllers\StaffController::class, 'storeExperience'])->name('staff.experience.store');
+        Route::delete('experience/{experience}', [\App\Http\Controllers\StaffController::class, 'destroyExperience'])->name('staff.experience.destroy');
+        Route::post('staff/{staff}/education', [\App\Http\Controllers\StaffController::class, 'storeEducation'])->name('staff.education.store');
+        Route::delete('education/{education}', [\App\Http\Controllers\StaffController::class, 'destroyEducation'])->name('staff.education.destroy');
+
+        // Leave Requests
+        Route::get('leaves', [\App\Http\Controllers\LeaveRequestController::class, 'index'])->name('leaves.index');
+        Route::get('leaves/my', [\App\Http\Controllers\LeaveRequestController::class, 'myLeaves'])->name('leaves.my');
+        Route::post('leaves', [\App\Http\Controllers\LeaveRequestController::class, 'store'])->name('leaves.store');
+        Route::post('leaves/{leave}/cancel', [\App\Http\Controllers\LeaveRequestController::class, 'cancel'])->name('leaves.cancel');
+        Route::get('leaves/pending', [\App\Http\Controllers\LeaveRequestController::class, 'pendingForManager'])->name('leaves.pending');
+        Route::post('leaves/{leave}/review', [\App\Http\Controllers\LeaveRequestController::class, 'review'])->name('leaves.review');
+    });
+
     // Settings
     Route::group(['prefix' => 'settings', 'as' => 'settings.', 'middleware' => ['permission:read-settings']], function () {
         Route::get('/', [SettingsController::class, 'index'])->name('index');
@@ -194,6 +216,13 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::resource('branches', \App\Http\Controllers\BranchController::class);
         Route::get('branches/{branch}/settings', [\App\Http\Controllers\BranchSettingsController::class, 'edit'])->name('branches.settings.edit');
         Route::put('branches/{branch}/settings', [\App\Http\Controllers\BranchSettingsController::class, 'update'])->name('branches.settings.update');
+
+        // Plans (replaces HMO group/plan manager in settings)
+        Route::get('plans', [PlanServiceController::class, 'plans'])->name('plans.index');
+        Route::post('plans', [PlanServiceController::class, 'storePlan'])->name('plans.store');
+        Route::put('plans/{plan}', [PlanServiceController::class, 'updatePlan'])->name('plans.update');
+        Route::delete('plans/{plan}', [PlanServiceController::class, 'destroyPlan'])->name('plans.destroy');
+        Route::post('plans/{plan}/copy', [PlanServiceController::class, 'copyPlan'])->name('plans.copy');
     });
 
     // License & Feature Unlock
@@ -203,6 +232,17 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::post('unlock', [\App\Http\Controllers\LicenseController::class, 'unlock'])->name('unlock');
         Route::post('unlock-license-panel', [\App\Http\Controllers\LicenseController::class, 'unlockLicensePanel'])->name('unlock-license-panel');
         Route::post('lock', [\App\Http\Controllers\LicenseController::class, 'lock'])->name('lock');
+    });
+
+    // Config Routes
+    Route::prefix('config')->name('config.')->middleware('permission:read-billing')->group(function () {
+        Route::get('plan-services', [PlanServiceController::class, 'index'])->name('plan-services.index');
+        Route::post('plan-services', [PlanServiceController::class, 'store'])->name('plan-services.store');
+        Route::get('plan-services/serviceables', [PlanServiceController::class, 'serviceablesByCategory'])->name('plan-services.serviceables');
+        Route::get('plan-services/{plan}/export', [PlanServiceController::class, 'export'])->name('plan-services.export');
+        Route::post('plan-services/{plan}/import', [PlanServiceController::class, 'import'])->name('plan-services.import');
+        Route::post('plan-services/bulk-increment', [PlanServiceController::class, 'bulkIncrement'])->name('plan-services.bulk-increment');
+        Route::put('plan-services/{cost}', [PlanServiceController::class, 'update'])->name('plan-services.update')->where('cost', '[0-9]+');
     });
 
     // RIS Routes

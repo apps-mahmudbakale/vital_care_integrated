@@ -41,6 +41,13 @@ class EnsureActiveBranch
             return $next($request);
         }
 
+        // Try to restore from the user's saved preference
+        $preferred = $user->preferred_branch_id;
+        if ($preferred && $branches->contains('id', $preferred)) {
+            session(['active_branch_id' => $preferred]);
+            return $next($request);
+        }
+
         // No valid active branch in session — redirect to selector
         return redirect()->route('app.select-branch');
     }

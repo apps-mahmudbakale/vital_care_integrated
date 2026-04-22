@@ -20,6 +20,7 @@
         "laravel/tinker": "^2.10.1",
         "laravel/ui": "^4.6",
         "livewire/livewire": "^3.7",
+        "maatwebsite/excel": "^3.1",
         "orangehill/iseed": "^3.1",
         "rmunate/spell-number": "^4.3",
         "sirajcse/laravel-unique-id-generator": "^1.0",

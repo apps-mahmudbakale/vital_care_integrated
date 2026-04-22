@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class HmoPlan extends Model
 {
@@ -29,5 +31,17 @@ class HmoPlan extends Model
     public function patients()
     {
         return $this->hasMany(Patient::class, 'hmo_plan_id');
+    }
+
+    public function serviceItemCosts(): HasMany
+    {
+        return $this->hasMany(ServiceItemCost::class, 'plan_id');
+    }
+
+    public function serviceItems(): BelongsToMany
+    {
+        return $this->belongsToMany(ServiceItem::class, 'service_item_costs', 'plan_id', 'service_item_id')
+            ->withPivot('price', 'co_pay', 'capitated', 'theatre', 'anaesthesia', 'surgeon', 'follow_up', 'other')
+            ->withTimestamps();
     }
 }

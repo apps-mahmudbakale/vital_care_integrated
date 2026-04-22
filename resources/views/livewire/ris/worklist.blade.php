@@ -96,7 +96,7 @@
                                 <strong>{{ $order->order_ref }}</strong>
                             </td>
                             <td>{{ $order->subject_name }}</td>
-                            <td>{{ $order->test->name }}</td>
+                            <td>{{ $order->category?->name ?? $order->test?->category?->name ?? '—' }}</td>
                             <td>
                                 <span class="badge bg-{{ $order->priority === 'STAT' ? 'danger' : ($order->priority === 'Urgent' ? 'warning' : 'secondary') }}">
                                     {{ $order->priority }}
@@ -121,7 +121,7 @@
                                 </a>
                                 @if($order->isAssigned() && !$order->hasStudyUid())
                                 <button class="btn btn-sm btn-info"
-                                    onclick="openRisUploadModal({{ $order->id }}, '{{ addslashes($order->subject_name) }}', '{{ addslashes($order->test->name) }}')">
+                                    onclick="openRisUploadModal({{ $order->id }}, '{{ addslashes($order->subject_name) }}', '{{ addslashes($order->category?->name ?? $order->test?->category?->name ?? '') }}')">
                                     <i class="ti tabler-upload"></i>
                                 </button>
                                 @endif

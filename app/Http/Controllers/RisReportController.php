@@ -33,9 +33,9 @@ class RisReportController extends Controller
      */
     public function store(Request $request, RisOrder $risOrder)
     {
-        // RBAC: Only active radiologist or admin
+        // RBAC: active radiologist profile, or admin/super-admin
         abort_unless(
-            auth()->user()->hasRole('admin') || 
+            auth()->user()->hasRole(['admin', 'super-admin']) ||
             \App\Models\RadiologistProfile::where('user_id', auth()->id())
                 ->where('is_active', true)
                 ->exists(),
@@ -59,33 +59,31 @@ class RisReportController extends Controller
             return back()->withErrors(['findings' => 'Findings cannot be empty or contain only whitespace.']);
         }
 
-        // Get radiologist and category rate
-        $radiologist = $risOrder->radiologistProfile;
-        $test = $risOrder->test;
-        $categoryId = $test->radiology_category_id;
-        $ratePerReport = $radiologist->getRateForCategory($categoryId);
-
-        if (!$ratePerReport) {
-            return back()->withErrors(['findings' => 'No rate configured for this imaging category. Please contact an administrator.']);
-        }
+        // Get radiologist and category rate — fall back to default, skip earning if none
+        $radiologist   = $risOrder->radiologistProfile;
+        $categoryId    = $risOrder->radiology_category_id ?? $risOrder->test?->radiology_category_id;
+        $ratePerReport = $radiologist->getRateForCategory($categoryId)
+                         ?? $radiologist->rate_per_report;
 
         // Create RIS Report
         $report = RisReport::create([
-            'ris_order_id' => $risOrder->id,
+            'ris_order_id'           => $risOrder->id,
             'radiologist_profile_id' => $radiologist->id,
-            'patient_id' => $risOrder->patient_id,
-            'submitted_by' => auth()->id(),
-            'findings' => $validated['findings'],
-            'is_approved' => false,
+            'patient_id'             => $risOrder->patient_id,
+            'submitted_by'           => auth()->id(),
+            'findings'               => $validated['findings'],
+            'is_approved'            => false,
         ]);
 
-        // Create RadiologistEarning
-        \App\Models\RadiologistEarning::create([
-            'radiologist_profile_id' => $radiologist->id,
-            'ris_report_id' => $report->id,
-            'amount' => $ratePerReport,
-            'status' => 'pending',
-        ]);
+        // Create RadiologistEarning only if a rate is configured
+        if ($ratePerReport) {
+            \App\Models\RadiologistEarning::create([
+                'radiologist_profile_id' => $radiologist->id,
+                'ris_report_id'          => $report->id,
+                'amount'                 => $ratePerReport,
+                'status'                 => 'pending',
+            ]);
+        }
 
         // Update order status to Reported
         $risOrder->update(['status' => 'Reported']);
@@ -185,12 +183,6 @@ class RisReportController extends Controller
      */
     public function print(RisReport $risReport)
     {
-        abort_if(
-            !$risReport->is_approved,
-            403,
-            'Only approved reports can be printed.'
-        );
-
         $risReport->load(['order.test.category', 'radiologistProfile.user', 'approvedBy']);
 
         return view('ris.reports.print', compact('risReport'));

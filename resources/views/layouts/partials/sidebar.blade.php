@@ -29,6 +29,16 @@
             </a>
         </li>
 
+        {{-- My Staff Profile: visible if HR is enabled and user has a staff profile --}}
+        @if(app(App\Settings\SystemSettings::class)->show_hr && auth()->user()->staffProfile)
+        <li class="menu-item {{ request()->is('app/hr/my-profile*') ? 'active' : '' }}">
+            <a href="{{ route('app.hr.staff.my-profile') }}" class="menu-link">
+                <i class="icon-base ti tabler-user-circle icon-22px me-3"></i>
+                <div>My Profile</div>
+            </a>
+        </li>
+        @endif
+
         @php
             $risOnly = $settings->ris_mode_enabled &&
                        !$settings->show_laboratory &&
@@ -128,18 +138,6 @@
                     <a href="{{ route('app.admissions.index') }}" class="menu-link">
                         <i class="icon-base ti tabler-bed icon-22px me-3"></i>
                         <div>Admissions</div>
-                    </a>
-                </li>
-                @endcan
-            @endif
-
-            {{-- Patients --}}
-            @if($settings->show_patients)
-                @can('read-patients')
-                <li class="menu-item {{ request()->is('app/patients*') ? 'active' : '' }}">
-                    <a href="{{ route('app.patients.index') }}" class="menu-link">
-                        <i class="icon-base ti tabler-users icon-22px me-3"></i>
-                        <div>Patients</div>
                     </a>
                 </li>
                 @endcan
@@ -257,6 +255,16 @@
                 @endcan
             @endif
 
+            {{-- Plan Services --}}
+            @can('read-billing')
+            <li class="menu-item {{ request()->is('app/settings/plans*') ? 'active' : '' }}">
+                <a href="{{ route('app.settings.plans.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-currency-dollar icon-22px me-3"></i>
+                    <div>Plan Services</div>
+                </a>
+            </li>
+            @endcan
+
             {{-- Online Consultations --}}
             @can('read-online-consultations')
             <li class="menu-item {{ request()->is('app/online-consultations*') ? 'active' : '' }}">
@@ -292,6 +300,35 @@
                 </a>
             </li>
             @endcan
+
+            {{-- HR --}}
+            @if(app(App\Settings\SystemSettings::class)->show_hr)
+            @can('read-users')
+            <li class="menu-item {{ request()->is('app/hr/staff*') ? 'active' : '' }}">
+                <a href="{{ route('app.hr.staff.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-users-group icon-22px me-3"></i>
+                    <div>HR — Staff</div>
+                </a>
+            </li>
+            <li class="menu-item {{ request()->is('app/hr/leaves') ? 'active' : '' }}">
+                <a href="{{ route('app.hr.leaves.index') }}" class="menu-link">
+                    <i class="icon-base ti tabler-calendar-off icon-22px me-3"></i>
+                    <div>Leave Requests</div>
+                </a>
+            </li>
+            @endcan
+
+            {{-- Line manager pending approvals --}}
+            @if(auth()->user()->staffProfile?->subordinates()->exists())
+            <li class="menu-item {{ request()->is('app/hr/leaves/pending') ? 'active' : '' }}">
+                <a href="{{ route('app.hr.leaves.pending') }}" class="menu-link">
+                    <i class="icon-base ti tabler-clock-check icon-22px me-3"></i>
+                    <div>Pending Approvals</div>
+                </a>
+            </li>
+            @endif
+
+            @endif
 
             {{-- Settings --}}
             @can('read-settings')

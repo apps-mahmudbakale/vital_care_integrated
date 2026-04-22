@@ -15,6 +15,13 @@ class PatientsList extends Component
     protected $paginationTheme = 'bootstrap';
     public $search = '';
     public $filterBranchId = '';
+    public $viewMode = 'table'; // 'table' or 'card'
+
+    public function toggleView(string $mode): void
+    {
+        $this->viewMode = $mode;
+        $this->resetPage();
+    }
 
     public function render()
     {
@@ -37,7 +44,7 @@ class PatientsList extends Component
                     });
             })
             ->latest()
-            ->paginate(12);
+            ->paginate($this->viewMode === 'card' ? 12 : 20);
 
         $branches = $isSuperAdmin ? Branch::orderBy('name')->get() : collect();
 

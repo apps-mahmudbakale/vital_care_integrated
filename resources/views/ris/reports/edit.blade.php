@@ -27,12 +27,12 @@
                                 <strong>Subject:</strong> {{ $risReport->order->subject_name }}
                             </div>
                             <div class="col-md-6">
-                                <strong>Test:</strong> {{ $risReport->order->test->name }}
+                                <strong>Modality:</strong> {{ $risReport->order->category?->name ?? $risReport->order->test?->category?->name ?? '—' }}
                             </div>
                         </div>
                         <div class="row mb-3">
                             <div class="col-md-6">
-                                <strong>Category:</strong> {{ $risReport->order->test->category->name }}
+                                <strong>Study:</strong> {{ $risReport->order->test?->name ?? '—' }}
                             </div>
                             <div class="col-md-6">
                                 <strong>Radiologist:</strong> {{ $risReport->radiologistProfile->user->firstname }} {{ $risReport->radiologistProfile->user->lastname }}

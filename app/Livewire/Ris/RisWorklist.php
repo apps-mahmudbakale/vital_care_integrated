@@ -37,7 +37,7 @@ class RisWorklist extends Component
     {
         $query = RisOrder::query()
             ->where('branch_id', session('active_branch_id'))
-            ->with(['test.category', 'radiologistProfile.user', 'patient.user', 'createdBy']);
+            ->with(['category', 'test.category', 'radiologistProfile.user', 'patient.user', 'createdBy']);
 
         // Search by subject name or order_ref
         if ($this->search) {

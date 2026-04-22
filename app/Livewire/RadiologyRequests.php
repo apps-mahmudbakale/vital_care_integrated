@@ -131,12 +131,22 @@ class RadiologyRequests extends Base
     public function render()
     {
         $patients = \App\Models\Patient::with('user')->get();
-        
+        $isRadiologist = auth()->user()->hasRole('radiologist');
+        $radiologistProfile = $isRadiologist ? auth()->user()->radiologistProfile : null;
+
         $query = RadiologyRequest::query()
             ->with(['patient.user', 'test', 'user', 'result'])
             ->when(auth()->user()->hasRole('patient'), function ($query) {
                 $query->whereHas('patient', function ($q) {
                     $q->where('user_id', auth()->id());
+                });
+            })
+            ->when($isRadiologist && $radiologistProfile, function ($query) use ($radiologistProfile) {
+                // Radiologist sees only requests assigned to them (via result) or pending (not yet assigned)
+                $query->where(function ($q) use ($radiologistProfile) {
+                    $q->whereHas('result', function ($r) use ($radiologistProfile) {
+                        $r->where('radiologist_profile_id', $radiologistProfile->id);
+                    })->orWhereNull('study_instance_uid'); // pending = not yet assigned
                 });
             })
             ->when($this->patientId, function ($query) {
@@ -148,20 +158,16 @@ class RadiologyRequests extends Base
 
         // Filter by tab status
         if ($this->status === 'pending') {
-            // Pending: Requests without study_instance_uid (waiting for image upload)
             $query->whereNull('study_instance_uid');
         } elseif ($this->status === 'awaiting_result') {
-            // Awaiting Result Entry: Has study_instance_uid but no findings/result
             $query->whereNotNull('study_instance_uid')
                   ->where('status', '!=', 'Completed')
                   ->doesntHave('result');
         } elseif ($this->status === 'awaiting_approval') {
-            // Awaiting Approval: Has result but not approved
             $query->whereHas('result', function ($q) {
                 $q->where('is_approved', false);
             });
         } elseif ($this->status === 'approved') {
-            // Approved/Completed: Has approved result
             $query->whereHas('result', function ($q) {
                 $q->where('is_approved', true);
             });
@@ -171,6 +177,6 @@ class RadiologyRequests extends Base
 
         $radiologyTests = \App\Models\RadiologyTest::orderBy('name')->get();
 
-        return view('livewire.radiology-requests', compact('radiologyRequests', 'patients', 'radiologyTests'));
+        return view('livewire.radiology-requests', compact('radiologyRequests', 'patients', 'radiologyTests', 'isRadiologist'));
     }
 }

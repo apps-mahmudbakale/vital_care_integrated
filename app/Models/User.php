@@ -25,6 +25,7 @@ class User extends Authenticatable
         'phone',
         'password',
         'email_verified_at',
+        'preferred_branch_id',
     ];
 
     /**
@@ -59,6 +60,11 @@ class User extends Authenticatable
     public function radiologistProfile()
     {
         return $this->hasOne(RadiologistProfile::class);
+    }
+
+    public function staffProfile()
+    {
+        return $this->hasOne(\App\Models\StaffProfile::class);
     }
 
     public function nok()

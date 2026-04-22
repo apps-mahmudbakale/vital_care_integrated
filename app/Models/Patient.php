@@ -184,4 +184,12 @@ class Patient extends Model
     {
         return $this->hasOne(AntenatalEnrollment::class, 'user_id')->where('is_active', true)->latest();
     }
+
+    public function activePlan(): HmoPlan
+    {
+        if ($this->hmo_plan_id) {
+            return $this->hmoPlan;
+        }
+        return HmoPlan::where('is_insurance', false)->orderBy('id')->first();
+    }
 }

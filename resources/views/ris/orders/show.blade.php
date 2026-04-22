@@ -35,7 +35,11 @@
                     <div class="card-body">
                         <div class="row g-3">
                             <div class="col-md-6"><strong>Subject:</strong> {{ $risOrder->subject_name }}</div>
+                            @if($risOrder->external_patient_id)
+                            <div class="col-md-6"><strong>Patient ID:</strong> {{ $risOrder->external_patient_id }}</div>
+                            @else
                             <div class="col-md-6"><strong>Order Ref:</strong> {{ $risOrder->order_ref }}</div>
+                            @endif
                             <div class="col-md-6"><strong>Date of Birth:</strong> {{ $risOrder->subject_dob?->format('M d, Y') ?? 'N/A' }}</div>
                             <div class="col-md-6"><strong>Sex:</strong> {{ $risOrder->subject_sex ?? 'N/A' }}</div>
                             <div class="col-md-6"><strong>Phone:</strong> {{ $risOrder->subject_phone ?? 'N/A' }}</div>
@@ -43,8 +47,7 @@
                                 <strong>Priority:</strong>
                                 <span class="badge bg-{{ $risOrder->priority === 'STAT' ? 'danger' : ($risOrder->priority === 'Urgent' ? 'warning' : 'secondary') }}">{{ $risOrder->priority }}</span>
                             </div>
-                            <div class="col-md-6"><strong>Test:</strong> {{ $risOrder->test->name }}</div>
-                            <div class="col-md-6"><strong>Category:</strong> {{ $risOrder->test->category->name }}</div>
+                            <div class="col-md-6"><strong>Modality:</strong> {{ $risOrder->category?->name ?? $risOrder->test?->category?->name ?? '—' }}</div>
                             <div class="col-md-6">
                                 <strong>Radiologist:</strong>
                                 {{ $risOrder->radiologistProfile ? $risOrder->radiologistProfile->user->firstname.' '.$risOrder->radiologistProfile->user->lastname : '—' }}
@@ -101,16 +104,27 @@
                         @endif
                     </div>
                     @if(!$risOrder->report->is_approved && auth()->user()->hasRole(['radiology-supervisor','admin']))
-                    <div class="card-footer">
+                    <div class="card-footer d-flex gap-2">
                         <form method="POST" action="{{ route('app.ris.reports.approve', $risOrder->report) }}">
                             @csrf
                             <button type="submit" class="btn btn-success btn-sm">
                                 <i class="ti tabler-circle-check me-1"></i> Approve Report
                             </button>
-                            <a href="{{ route('app.ris.reports.print', $risOrder->report) }}" class="btn btn-outline-secondary btn-sm ms-2" target="_blank">
-                                <i class="ti tabler-printer me-1"></i> Print
-                            </a>
                         </form>
+                        @if(auth()->id() === $risOrder->report->submitted_by || auth()->user()->hasRole(['admin','radiology-supervisor']))
+                        <a href="{{ route('app.ris.reports.edit', $risOrder->report) }}" class="btn btn-label-secondary btn-sm">
+                            <i class="ti tabler-edit me-1"></i> Edit
+                        </a>
+                        @endif
+                        <a href="{{ route('app.ris.reports.print', $risOrder->report) }}" class="btn btn-label-primary btn-sm" target="_blank">
+                            <i class="ti tabler-printer me-1"></i> Print
+                        </a>
+                    </div>
+                    @else
+                    <div class="card-footer">
+                        <a href="{{ route('app.ris.reports.print', $risOrder->report) }}" class="btn btn-label-primary btn-sm" target="_blank">
+                            <i class="ti tabler-printer me-1"></i> Print Report
+                        </a>
                     </div>
                     @endif
                 </div>
@@ -182,7 +196,7 @@
                 <div class="modal-body">
                     <div class="alert alert-info d-flex align-items-center mb-3">
                         <i class="ti tabler-info-circle me-2 fs-5"></i>
-                        <div><strong>Subject:</strong> {{ $risOrder->subject_name }} &nbsp;·&nbsp; <strong>Test:</strong> {{ $risOrder->test->name }}</div>
+                        <div><strong>Subject:</strong> {{ $risOrder->subject_name }} &nbsp;·&nbsp; <strong>Modality:</strong> {{ $risOrder->category?->name ?? $risOrder->test?->category?->name ?? '—' }}</div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Select DICOM File(s)</label>
@@ -224,7 +238,7 @@
                     </div>
                     <div>
                         <h5 class="modal-title mb-0">Submit Findings</h5>
-                        <span class="text-muted fw-light">{{ $risOrder->test->name }} — {{ $risOrder->order_ref }}</span>
+                        <span class="text-muted fw-light">{{ $risOrder->category?->name ?? $risOrder->test?->category?->name ?? '—' }} — {{ $risOrder->order_ref }}</span>
                     </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -341,7 +355,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;padding:15px 20px;background:rgba(255,255,255,.1);border-radius:8px;margin-bottom:10px;flex-shrink:0;">
         <div class="text-white">
             <h5 class="mb-0"><i class="ti tabler-eye me-2"></i>DICOM Viewer — {{ $risOrder->subject_name }}</h5>
-            <small class="text-white-50">{{ $risOrder->test->name }}</small>
+            <small class="text-white-50">{{ $risOrder->category?->name ?? $risOrder->test?->category?->name ?? '—' }}</small>
         </div>
         <button type="button" class="btn btn-light btn-sm" onclick="closeRisViewer()">
             <i class="ti tabler-arrows-minimize me-1"></i> Close Fullscreen

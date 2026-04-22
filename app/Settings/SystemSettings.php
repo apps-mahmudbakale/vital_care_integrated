@@ -18,6 +18,9 @@ class SystemSettings extends Settings
     public bool $show_ophthalmology;
     public bool $show_dental;
     public bool $ris_mode_enabled;
+    public bool $show_hr;
+    public bool $show_branches;
+    public ?string $ris_logo;
     
     public ?string $system_email;
     public ?string $system_phone;

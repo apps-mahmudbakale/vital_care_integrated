@@ -28,6 +28,9 @@ class BranchSelectorController extends Controller
 
         session(['active_branch_id' => $branchId]);
 
+        // Persist preference so it survives logout/login
+        $user->update(['preferred_branch_id' => $branchId]);
+
         return redirect()->route('app.dashboard');
     }
 }

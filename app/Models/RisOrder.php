@@ -14,9 +14,11 @@ class RisOrder extends Model
     protected $fillable = [
         'order_ref',
         'branch_id',
+        'radiology_category_id',
         'radiology_test_id',
         'radiologist_profile_id',
         'patient_id',
+        'external_patient_id',
         'created_by',
         'subject_name',
         'subject_dob',
@@ -35,6 +37,11 @@ class RisOrder extends Model
     ];
 
     // Relationships
+    public function category()
+    {
+        return $this->belongsTo(RadiologyCategory::class, 'radiology_category_id');
+    }
+
     public function test()
     {
         return $this->belongsTo(RadiologyTest::class, 'radiology_test_id');

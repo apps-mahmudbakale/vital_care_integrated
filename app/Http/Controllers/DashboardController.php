@@ -31,6 +31,35 @@ class DashboardController extends Controller
         $today = now()->toDateString();
         $thisMonth = now()->startOfMonth();
 
+        // Radiologist-specific dashboard
+        if (auth()->user()->hasRole('radiologist')) {
+            $radiologistProfile = auth()->user()->radiologistProfile;
+
+            $risStats = [
+                'assigned'  => 0,
+                'reported'  => 0,
+                'pending'   => 0,
+                'completed' => 0,
+            ];
+
+            if ($radiologistProfile) {
+                $risStats['assigned']  = \App\Models\RisOrder::where('radiologist_profile_id', $radiologistProfile->id)->count();
+                $risStats['reported']  = \App\Models\RisOrder::where('radiologist_profile_id', $radiologistProfile->id)->where('status', 'Reported')->count();
+                $risStats['pending']   = \App\Models\RisOrder::where('radiologist_profile_id', $radiologistProfile->id)->whereNotIn('status', ['Reported', 'Completed'])->count();
+                $risStats['completed'] = \App\Models\RisOrder::where('radiologist_profile_id', $radiologistProfile->id)->where('status', 'Completed')->count();
+
+                $assignedOrders = \App\Models\RisOrder::with(['test', 'patient.user', 'report'])
+                    ->where('radiologist_profile_id', $radiologistProfile->id)
+                    ->latest()
+                    ->limit(15)
+                    ->get();
+            } else {
+                $assignedOrders = collect();
+            }
+
+            return view('radiologist-dashboard', compact('radiologistProfile', 'risStats', 'assignedOrders'));
+        }
+
         $stats = [
             'patients_total'     => \App\Models\Patient::count(),
             'patients_today'     => \App\Models\Patient::whereDate('created_at', $today)->count(),

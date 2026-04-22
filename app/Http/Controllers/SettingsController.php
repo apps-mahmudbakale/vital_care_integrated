@@ -29,6 +29,11 @@ class SettingsController extends Controller
             $settings->system_logo = 'storage/' . $path;
         }
 
+        if ($request->hasFile('ris_logo')) {
+            $path = $request->file('ris_logo')->store('settings', 'public');
+            $settings->ris_logo = 'storage/' . $path;
+        }
+
         // Feature Toggles — only update if unlocked
         if (\App\Services\LicenseService::isFeatureUnlocked()) {
             $settings->show_laboratory = $request->boolean('show_laboratory');
@@ -43,6 +48,8 @@ class SettingsController extends Controller
             $settings->show_ophthalmology = $request->boolean('show_ophthalmology');
             $settings->show_dental = $request->boolean('show_dental');
             $settings->ris_mode_enabled = $request->boolean('ris_mode_enabled');
+            $settings->show_hr = $request->boolean('show_hr');
+            $settings->show_branches = $request->boolean('show_branches');
             // Lock immediately after saving
             \App\Services\LicenseService::lockFeatures();
         }

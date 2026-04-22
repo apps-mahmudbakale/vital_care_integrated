@@ -20,50 +20,64 @@ class RadiologistController extends Controller
 
     public function create()
     {
-        $users = User::whereDoesntHave('radiologistProfile')
-            ->orderBy('firstname')
-            ->get();
         $categories = \App\Models\RadiologyCategory::all();
-
-        return view('radiologists.create', compact('users', 'categories'));
+        return view('radiologists.create', compact('categories'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
-            'user_id' => 'required|exists:users,id|unique:radiologist_profiles,user_id',
-            'rate_per_report' => 'required|numeric|min:0',
-            'license_number' => 'nullable|string|max:255',
-            'specialization' => 'nullable|string|max:255',
-            'category_rates' => 'nullable|array',
-            'category_rates.*' => 'nullable|numeric|min:0',
+            'firstname'       => 'required|string|max:255',
+            'lastname'        => 'required|string|max:255',
+            'email'           => 'required|email|unique:users,email',
+            'phone'           => 'nullable|string|max:20',
+            'password'        => 'required|string|min:8|confirmed',
+            'license_number'  => 'nullable|string|max:255',
+            'specialization'  => 'nullable|string|max:255',
+            'category_rates'  => 'required|array|min:1',
+            'category_rates.*'=> 'nullable|numeric|min:0',
         ]);
 
-        $radiologist = RadiologistProfile::create($request->only([
-            'user_id', 'rate_per_report', 'license_number', 'specialization'
-        ]));
+        \DB::transaction(function () use ($request) {
+            // Create the user account
+            $user = User::create([
+                'firstname' => $request->firstname,
+                'lastname'  => $request->lastname,
+                'email'     => $request->email,
+                'phone'     => $request->phone,
+                'password'  => \Hash::make($request->password),
+            ]);
 
-        // Create wallet
-        RadiologistWallet::create([
-            'radiologist_profile_id' => $radiologist->id,
-            'balance' => 0,
-        ]);
+            // Auto-assign radiologist role
+            $user->assignRole('radiologist');
 
-        // Save category-specific rates
-        if ($request->has('category_rates')) {
+            // Create radiologist profile
+            $radiologist = RadiologistProfile::create([
+                'user_id'        => $user->id,
+                'license_number' => $request->license_number,
+                'specialization' => $request->specialization,
+            ]);
+
+            // Create wallet
+            RadiologistWallet::create([
+                'radiologist_profile_id' => $radiologist->id,
+                'balance' => 0,
+            ]);
+
+            // Save modality rates
             foreach ($request->category_rates as $categoryId => $rate) {
                 if ($rate !== null && $rate !== '') {
                     \App\Models\RadiologistCategoryRate::create([
                         'radiologist_profile_id' => $radiologist->id,
-                        'radiology_category_id' => $categoryId,
-                        'rate_per_report' => $rate,
+                        'radiology_category_id'  => $categoryId,
+                        'rate_per_report'        => $rate,
                     ]);
                 }
             }
-        }
+        });
 
         return redirect()->route('app.radiologists.index')
-            ->with('success', 'Radiologist added successfully.');
+            ->with('success', 'Radiologist created successfully.');
     }
 
     public function edit(RadiologistProfile $radiologist)
@@ -76,19 +90,17 @@ class RadiologistController extends Controller
     public function update(Request $request, RadiologistProfile $radiologist)
     {
         $request->validate([
-            'rate_per_report' => 'required|numeric|min:0',
-            'license_number' => 'nullable|string|max:255',
-            'specialization' => 'nullable|string|max:255',
-            'is_active' => 'boolean',
-            'category_rates' => 'nullable|array',
+            'license_number'   => 'nullable|string|max:255',
+            'specialization'   => 'nullable|string|max:255',
+            'is_active'        => 'boolean',
+            'category_rates'   => 'nullable|array',
             'category_rates.*' => 'nullable|numeric|min:0',
         ]);
 
         $radiologist->update([
-            'rate_per_report' => $request->rate_per_report,
             'license_number' => $request->license_number,
             'specialization' => $request->specialization,
-            'is_active' => $request->boolean('is_active'),
+            'is_active'      => $request->boolean('is_active'),
         ]);
 
         // Update category-specific rates

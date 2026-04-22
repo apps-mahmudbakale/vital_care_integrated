@@ -2,9 +2,11 @@
     <!-- Header with New Request Button -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h4 class="mb-0">Radiology Requests</h4>
+        @if(!$isRadiologist)
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newRequestModal">
             <i class="ti tabler-plus me-1"></i> New Investigation Request
         </button>
+        @endif
     </div>
 
     <!-- Tabs for Status -->
@@ -125,9 +127,13 @@
                             </span>
                         </td>
                         <td>
-                            <span class="badge bg-label-{{ $request->status == 'Completed' ? 'success' : ($request->status == 'Processing' ? 'info' : 'secondary') }}">
-                                {{ $request->status }}
-                            </span>
+                            @if($isRadiologist && !$request->result)
+                                <span class="badge bg-label-warning">Pending</span>
+                            @else
+                                <span class="badge bg-label-{{ $request->status == 'Completed' ? 'success' : ($request->status == 'Processing' ? 'info' : 'secondary') }}">
+                                    {{ $request->status }}
+                                </span>
+                            @endif
                         </td>
                         <td>{{ $request->user->firstname }} {{ $request->user->lastname }}</td>
                         <td>

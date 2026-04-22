@@ -30,6 +30,7 @@ class RolesAndPermissionsSeeder extends Seeder
       'admin',
       'user',
       'patient',
+      'radiologist',
     ];
 
     // Entities requiring CRUD permissions
