@@ -19,8 +19,20 @@ class AppointmentList extends Component
 
     protected $listeners = [
         'refreshAppointments' => '$refresh',
-        'updateAppointment' => 'updateAppointmentTime'
+        'updateAppointment' => 'updateAppointmentTime',
+        'triggerCheckIn' => 'triggerCheckIn',
+        'triggerCancel' => 'triggerCancel'
     ];
+
+    public function triggerCheckIn($id)
+    {
+        $this->checkIn($id);
+    }
+
+    public function triggerCancel($id)
+    {
+        $this->updateStatus($id, 'Cancelled');
+    }
 
     public function updatedSearch()
     {

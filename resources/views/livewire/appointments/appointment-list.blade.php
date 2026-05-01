@@ -240,7 +240,11 @@
                         events: @json($this->getEvents()),
                         eventClick: function(info) {
                             info.jsEvent.preventDefault();
-                            // Optional: open edit modal here later
+                            var id = info.event.id;
+                            var url = '/app/appointments/' + id; 
+                            
+                            $('#global-modal').modal('show');
+                            $('#global-modal .modal-content').html('<div class="d-flex justify-content-center p-5"><div class="lds-ripple lds-ring dark"><div></div><div></div><div></div><div></div></div></div>').load(url);
                         },
                         eventDrop: function(info) {
                             @this.dispatch('updateAppointment', {
