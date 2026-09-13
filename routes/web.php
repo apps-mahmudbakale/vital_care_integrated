@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    if (auth()->check() && auth()->user()->hasRole('patient')) {
-        return redirect()->route('patient.dashboard');
-    }
     return redirect()->route('app.dashboard');
 });
 
