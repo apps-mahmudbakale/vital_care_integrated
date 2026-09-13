@@ -21,14 +21,15 @@ class CheckInController extends Controller
     public function viewChart(CheckIn $checkIn)
     {
         $patient = $checkIn->patient;
-        $vitals = \App\Models\VitalReading::where('patient_id', $patient->id)
-            ->whereDate('created_at', $checkIn->created_at->toDateString())
-            ->with('reference')
-            ->get();
+        $vitals = VitalReading::where('patient_id', $patient->id)
+            ->whereDate('created_at', today())
+            ->latest()
+            ->get()
+            ->unique('vital_reference_id');
         $diagnoses = $checkIn->diagnoses()->with('icd10')->get();
         $labRequests = \App\Models\LabRequest::where('patient_id', $patient->id)
-            ->whereDate('created_at', $checkIn->created_at->toDateString())
-            ->with('test')
+//            ->whereDate('created_at', $checkIn->created_at)
+//            ->with('test')
             ->get();
         $radiologyRequests = \App\Models\RadiologyRequest::where('patient_id', $patient->id)
             ->whereDate('created_at', $checkIn->created_at->toDateString())
@@ -67,7 +68,7 @@ class CheckInController extends Controller
     public function storeCharting(Request $request, CheckIn $checkIn)
     {
 
-        // dd($request->all());
+//         dd($request->all());
         // Update CheckIn rich text fields
         $checkIn->presenting_complaint = $request->presenting_complaint;
         $checkIn->treatment_plan = $request->treatment_plan;
@@ -129,8 +130,8 @@ class CheckInController extends Controller
                         ]);
                         $test = LabTest::find($inv['id']);
                         $serviceHandler->handleServiceRequest(
-                            $test->name, 
-                            $patient->id, 
+                            $test->name,
+                            $patient->id,
                             'laboratory',
                             $billRef,
                             1
@@ -148,8 +149,8 @@ class CheckInController extends Controller
                         ]);
                         $test = RadiologyTest::find($inv['id']);
                         $serviceHandler->handleServiceRequest(
-                            $test->name, 
-                            $patient->id, 
+                            $test->name,
+                            $patient->id,
                             'radiology',
                             $billRef,
                             1
@@ -214,7 +215,7 @@ class CheckInController extends Controller
     {
         // For now, we return all drugs as the relationship isn't defined yet.
         // In the future, this query should be filtered by the store's inventory.
-        
+
         // Fetch generics from DrugGeneric table
         $genericDrugs = \App\Models\DrugGeneric::select('id', 'name')->get();
 

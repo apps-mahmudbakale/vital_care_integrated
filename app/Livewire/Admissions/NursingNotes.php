@@ -15,6 +15,8 @@ class NursingNotes extends Component
         'note' => 'required|string',
     ];
 
+    protected $listeners = ['refreshNursingNotes'];
+
     public function addNote()
     {
         $this->validate();
@@ -37,6 +39,11 @@ class NursingNotes extends Component
             $note->delete();
             $this->admission->load('nursingNotes.user');
         }
+    }
+
+    public function refreshNursingNotes()
+    {
+        $this->admission->load('nursingNotes.user');
     }
 
     public function render()

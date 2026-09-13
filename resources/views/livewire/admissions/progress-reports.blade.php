@@ -1,7 +1,14 @@
 <div>
-    <div class="card">
-        <div class="card-header">
+        <div class="card-header flex-column flex-md-row d-flex justify-content-between align-items-center">
             <h5 class="card-title mb-0">Progress Reports</h5>
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#global-modal"
+                        data-url="{{ route('app.admissions.progress-report-modal', $admission->id) }}">
+                    <i class="ti tabler-plus me-1"></i> Add Progress Report
+                </button>
+            </div>
         </div>
         <div class="card-body">
             @if (session()->has('success'))
@@ -11,40 +18,63 @@
                 </div>
             @endif
 
-            <form wire:submit.prevent="addReport" class="mb-5">
-                <div class="mb-3">
-                    <label class="form-label">Update Progress</label>
-                    <textarea wire:model="report" class="form-control" rows="4" placeholder="Detail the patient's progress..."></textarea>
-                    @error('report') <span class="text-danger small">{{ $message }}</span> @enderror
-                </div>
-                <div class="text-end">
-                    <button type="submit" class="btn btn-primary">Save Report</button>
-                </div>
-            </form>
-
-            <div class="timeline">
-                @forelse($admission->progressReports->sortByDesc('created_at') as $pReport)
-                <div class="timeline-item timeline-item-transparent {{ $loop->last ? 'border-transparent' : '' }}">
-                    <span class="timeline-point timeline-point-info"></span>
-                    <div class="timeline-event">
-                        <div class="timeline-header mb-1">
-                            <h6 class="mb-0">{{ $pReport->user->FullName() }}</h6>
-                            <small class="text-muted">{{ $pReport->created_at->format('d M Y, H:i') }}</small>
-                        </div>
-                        <p class="mb-2 text-wrap" style="white-space: pre-wrap;">{{ $pReport->report }}</p>
-                        @if($pReport->user_id === auth()->id() || auth()->user()->hasRole('Admin'))
-                        <div class="d-flex justify-content-end">
-                            <button class="btn btn-xs btn-label-danger" wire:click="deleteReport({{ $pReport->id }})" onclick="return confirm('Delete this report?')">
-                                <i class="ti tabler-trash me-1"></i> Delete
-                            </button>
-                        </div>
-                        @endif
-                    </div>
-                </div>
-                @empty
-                <div class="text-center py-5 text-muted">No progress reports filed yet.</div>
-                @endforelse
+            <div class="table-responsive">
+                <table class="table table-hover table-striped">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Progress Note</th>
+                            <th>Treatment Plan</th>
+                            <th>User</th>
+                            <th class="text-center">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($admission->progressReports->sortByDesc('created_at') as $pReport)
+                        <tr>
+                            <td>
+                                <small class="text-muted">{{ $pReport->created_at->format('d M Y') }}</small>
+                                <br>
+                                <small class="text-muted">{{ $pReport->created_at->format('H:i') }}</small>
+                            </td>
+                            <td>
+                                <small class="text-truncate d-block" style="max-width: 200px;" title="{{ $pReport->note }}">
+                                    {!! $pReport->note !!}
+                                </small>
+                            </td>
+                            <td>
+                                @if($pReport->treatment_plan)
+                                    <small class="text-truncate d-block" style="max-width: 200px;" title="{{ $pReport->treatment_plan }}">
+                                        {!! $pReport->treatment_plan !!}
+                                    </small>
+                                @else
+                                    <small class="text-muted">-</small>
+                                @endif
+                            </td>
+                            <td>
+                                <small>{{ $pReport->user->FullName() }}</small>
+                            </td>
+                            <td class="text-center">
+                                <button class="btn btn-sm btn-label-info"
+                                        data-url="{{ route('app.admissions.progress.details', $pReport->id) }}"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#global-modal"
+                                        title="View Details">
+                                    <i class="ti tabler-eye me-1"></i> View
+                                </button>
+                            </td>
+                        </tr>
+                        @empty
+                        <tr>
+                            <td colspan="5" class="text-center py-5 text-muted">
+                                <i class="ti tabler-inbox fs-1 mb-3 d-block"></i>
+                                No progress reports filed yet.
+                            </td>
+                        </tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
         </div>
-    </div>
+
 </div>

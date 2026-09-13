@@ -17,6 +17,10 @@ class NursingTasks extends Component
         'due_at' => 'nullable|date',
     ];
 
+    protected $listeners = [
+        'refreshNursingTasks' => 'refreshTasks',
+    ];
+
     public function addTask()
     {
         $this->validate();
@@ -44,6 +48,11 @@ class NursingTasks extends Component
     public function deleteTask($taskId)
     {
         NursingTask::find($taskId)->delete();
+        $this->admission->load('nursingTasks');
+    }
+
+    public function refreshTasks()
+    {
         $this->admission->load('nursingTasks');
     }
 

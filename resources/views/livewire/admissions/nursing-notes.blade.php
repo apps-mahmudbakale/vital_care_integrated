@@ -1,7 +1,15 @@
 <div>
     <div class="card">
-        <div class="card-header">
+        <div class="card-header flex-column flex-md-row d-flex justify-content-between align-items-center">
             <h5 class="card-title mb-0">Nursing Notes</h5>
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary" 
+                        data-bs-toggle="modal" 
+                        data-bs-target="#global-modal"
+                        data-url="{{ route('app.admissions.nursing-notes-modal', $admission->id) }}">
+                    <i class="ti tabler-plus me-1"></i> Add Nursing Note
+                </button>
+            </div>
         </div>
         <div class="card-body">
             @if (session()->has('success'))
@@ -10,17 +18,6 @@
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             @endif
-
-            <form wire:submit.prevent="addNote" class="mb-5">
-                <div class="mb-3">
-                    <label class="form-label">New Note</label>
-                    <textarea wire:model="note" class="form-control" rows="3" placeholder="Enter nursing observations..."></textarea>
-                    @error('note') <span class="text-danger small">{{ $message }}</span> @enderror
-                </div>
-                <div class="text-end">
-                    <button type="submit" class="btn btn-primary">Save Note</button>
-                </div>
-            </form>
 
             <div class="timeline">
                 @forelse($admission->nursingNotes->sortByDesc('created_at') as $nNote)

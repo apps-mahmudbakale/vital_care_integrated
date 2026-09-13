@@ -72,6 +72,11 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('patients/{patient}/wallet/transactions', [\App\Http\Controllers\WalletController::class, 'transactions'])->name('patients.wallet.transactions');
     Route::get('admissions/create/{patient}', [\App\Http\Controllers\AdmissionController::class, 'create'])->name('admissions.create');
     Route::resource('admissions', \App\Http\Controllers\AdmissionController::class)->except(['create']);
+    Route::get('admissions/{admission}/nursing-tasks-modal', [\App\Http\Controllers\Admissions\NursingTasksModalController::class, 'show'])->name('admissions.nursing-tasks-modal');
+    Route::get('admissions/{admission}/nursing-notes-modal', [\App\Http\Controllers\Admissions\NursingNotesModalController::class, 'show'])->name('admissions.nursing-notes-modal');
+    Route::get('admissions/{admission}/progress-report-modal', [\App\Http\Controllers\Admissions\ProgressReportModalController::class, 'show'])->name('admissions.progress-report-modal');
+    Route::post('admission/{admission}/progress-report', [\App\Http\Controllers\Admissions\ProgressReportModalController::class, 'store'])->name('admissions.progress-note.store');
+    Route::get('admission/{progress}/progress-report', [\App\Http\Controllers\Admissions\ProgressReportModalController::class, 'details'])->name('admissions.progress.details');
     Route::get('procedure-orders/create/{patient}', [\App\Http\Controllers\ProcedureOrderController::class, 'create'])->name('procedure-orders.create');
     Route::resource('procedure-orders', \App\Http\Controllers\ProcedureOrderController::class)->except(['create']);
     Route::resource('antenatal-enrollments', \App\Http\Controllers\AntenatalEnrollmentController::class);

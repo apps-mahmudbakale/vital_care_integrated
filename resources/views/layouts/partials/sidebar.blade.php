@@ -176,7 +176,7 @@
             @endif
 
             {{-- Radiology --}}
-            @if($settings->show_radiology)
+
                 @can('read-radiology')
                 <li class="menu-item {{ request()->is('app/radiology-requests*') ? 'active' : '' }}">
                     <a href="{{ route('app.radiology-requests.index') }}" class="menu-link">
@@ -185,7 +185,7 @@
                     </a>
                 </li>
                 @endcan
-            @endif
+
 
             {{-- Pharmacy --}}
             @if($settings->show_pharmacy)

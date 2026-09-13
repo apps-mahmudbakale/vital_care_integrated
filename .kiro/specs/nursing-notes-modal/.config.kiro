@@ -1,0 +1,10 @@
+{
+  "specName": "nursing-notes-modal",
+  "displayName": "Nursing Notes Modal",
+  "description": "Convert nursing notes to a modal using global modal system and Trix editor",
+  "createdAt": "2026-05-18",
+  "status": "ready",
+  "tags": ["modal", "nursing", "trix-editor", "livewire"],
+  "relatedSpecs": ["nursing-tasks-modal"],
+  "estimatedDuration": "4-6 hours"
+}

@@ -15,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withSchedule(function (Schedule $schedule) {
-        $schedule->command('app:charge-daily-bed-fees')->daily();
+        $schedule->command('app:charge-daily-bed-fees')->dailyAt('00:00');
     })
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([

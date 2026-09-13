@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Patient Profile - ' . $patient->user->FullName())
+@section('title', 'Patient Admission Profile - ' . $patient->user->FullName())
 
 @section('content')
 <!-- Content -->
@@ -40,13 +40,50 @@
                                 </ul>
                             </div>
                             <div class="d-flex flex-wrap gap-2 mb-1">
-                                <form action="{{ route('app.admissions.destroy', $admission->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to discharge this patient?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger">
-                                        <i class="icon-base ti tabler-logout icon-xs me-2"></i>Discharge Patient
-                                    </button>
-                                </form>
+                                <div class="dropdown">
+
+                                    <button type="button" class="btn btn-icon btn-text-secondary dropdown-toggle hide-arrow p-0 waves-effect" data-bs-toggle="dropdown" aria-expanded="false"><i class="icon-base ti tabler-dots-vertical  icon-md text-body-secondary"></i></button>
+                                    <ul class="dropdown-menu dropdown-menu-end" style="">
+                                        <li><a class="dropdown-item waves-effect" href="javascript:void(0);">Share teams</a></li>
+                                        <li><a class="dropdown-item waves-effect" href="javascript:void(0);">Suggest edits</a></li>
+                                        <li>
+                                            <hr class="dropdown-divider">
+                                        </li>
+                                        <li><a class="dropdown-item waves-effect" href="javascript:void(0);">Report bug</a></li>
+                                    </ul>
+
+<!--                                    <button class="btn btn-icon dropdown-toggle" type="button" id="admissionActionsDropdown" data-bs-toggle="dropdown" aria-expanded="false">-->
+<!--                                        <i class="ti tabler-dots-vertical"></i>-->
+<!--                                    </button>-->
+<!--                                    <ul class="dropdown-menu" aria-labelledby="admissionActionsDropdown">-->
+<!--                                        <li>-->
+<!--                                            <form action="{{ route('app.admissions.destroy', $admission->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to discharge this patient?')" class="w-100">-->
+<!--                                                @csrf-->
+<!--                                                @method('DELETE')-->
+<!--                                                <button type="submit" class="dropdown-item text-danger">-->
+<!--                                                    <i class="ti tabler-logout me-2"></i>Discharge Patient-->
+<!--                                                </button>-->
+<!--                                            </form>-->
+<!--                                        </li>-->
+<!--                                        <li><hr class="dropdown-divider"></li>-->
+<!--                                        <li>-->
+<!--                                            <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#printAdmissionModal">-->
+<!--                                                <i class="ti tabler-printer me-2"></i>Print Admission-->
+<!--                                            </a>-->
+<!--                                        </li>-->
+<!--                                        <li>-->
+<!--                                            <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#exportAdmissionModal">-->
+<!--                                                <i class="ti tabler-download me-2"></i>Export Records-->
+<!--                                            </a>-->
+<!--                                        </li>-->
+<!--                                        <li><hr class="dropdown-divider"></li>-->
+<!--                                        <li>-->
+<!--                                            <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#admissionNotesModal">-->
+<!--                                                <i class="ti tabler-notes me-2"></i>View Notes-->
+<!--                                            </a>-->
+<!--                                        </li>-->
+<!--                                    </ul>-->
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -196,11 +233,6 @@
                             <i class="icon-base ti tabler-file-text icon-sm me-1_5"></i> Documents
                         </button>
                     </li>
-                    <li class="nav-item">
-                        <button class="nav-link" id="bills-tab" data-bs-toggle="tab" data-bs-target="#bills" type="button" role="tab" aria-controls="bills" aria-selected="false">
-                            <i class="icon-base ti tabler-receipt icon-sm me-1_5"></i> Bills
-                        </button>
-                    </li>
                     @if(app(App\Settings\SystemSettings::class)->show_opticals)
                     <li class="nav-item">
                         <button class="nav-link" id="va-tab" data-bs-toggle="tab" data-bs-target="#va" type="button" role="tab" aria-controls="va" aria-selected="false">
@@ -209,7 +241,7 @@
                     </li>
                     <li class="nav-item">
                         <button class="nav-link" id="refractions-tab" data-bs-toggle="tab" data-bs-target="#refractions" type="button" role="tab" aria-controls="refractions" aria-selected="false">
-                            <i class="icon-base ti tabler-glasses icon-sm me-1_5"></i> Refractions
+                            <i class="icon-base ti tabler-eyeglass icon-sm me-1_5"></i> Refractions
                         </button>
                     </li>
                     <li class="nav-item">
@@ -218,6 +250,11 @@
                         </button>
                     </li>
                     @endif
+                    <li class="nav-item">
+                        <button class="nav-link" id="bills-tab" data-bs-toggle="tab" data-bs-target="#bills" type="button" role="tab" aria-controls="bills" aria-selected="false">
+                            <i class="icon-base ti tabler-receipt icon-sm me-1_5"></i> Bills
+                        </button>
+                    </li>
                 </ul>
                 <!-- Tab Content -->
                 <div class="tab-content">
@@ -385,9 +422,9 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Allergies</h5>
-                    <button type="button" 
-                        class="btn btn-sm btn-primary" 
-                        data-bs-toggle="modal" 
+                    <button type="button"
+                        class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
                         data-bs-target="#global-modal"
                         data-url="{{ route('app.allergies.create', $patient->id) }}">
                         <i class="icon-base ti tabler-plus icon-md"></i> New Allergy
@@ -420,9 +457,9 @@
                                                 <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                                             </a>
                                             <div class="dropdown-menu dropdown-menu-end m-0">
-                                                <a href="javascript:;" 
-                                                    class="dropdown-item" 
-                                                    data-bs-toggle="modal" 
+                                                <a href="javascript:;"
+                                                    class="dropdown-item"
+                                                    data-bs-toggle="modal"
                                                     data-bs-target="#global-modal"
                                                     data-url="{{ route('app.allergies.edit', $allergy->id) }}">
                                                     <i class="icon-base ti tabler-edit icon-xs me-2"></i> Edit
@@ -456,9 +493,9 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Lab Requests</h5>
-                    <button type="button" 
-                        class="btn btn-sm btn-primary" 
-                        data-bs-toggle="modal" 
+                    <button type="button"
+                        class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
                         data-bs-target="#global-modal"
                         data-url="{{ route('app.lab-requests.create', $patient->id) }}">
                         <i class="icon-base ti tabler-plus icon-md"></i> New Lab Request
@@ -537,9 +574,9 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Radiology Requests</h5>
-                    <button type="button" 
-                        class="btn btn-sm btn-primary" 
-                        data-bs-toggle="modal" 
+                    <button type="button"
+                        class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
                         data-bs-target="#global-modal"
                         data-url="{{ route('app.radiology-requests.create', $patient->id) }}">
                         <i class="icon-base ti tabler-plus icon-md"></i> New Radiology Request
@@ -660,9 +697,9 @@
             <div class="card mb-6">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Pharmacy Requests (Orders)</h5>
-                    <button type="button" 
-                        class="btn btn-sm btn-primary" 
-                        data-bs-toggle="modal" 
+                    <button type="button"
+                        class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
                         data-bs-target="#global-modal"
                         data-url="{{ route('app.drug-requests.create', $patient->id) }}">
                         <i class="icon-base ti tabler-plus icon-md"></i> New Drug Request
@@ -708,17 +745,17 @@
                                                     <a href="{{ route('app.drug-requests.print', $request->id) }}?by_ref=1&items={{ $idString }}" target="_blank" class="btn btn-xs btn-label-primary">
                                                         <i class="icon-base ti tabler-printer icon-xs me-1"></i> Print Group
                                                     </a>
-                                                    <a href="javascript:void(0)" 
+                                                    <a href="javascript:void(0)"
                                                         class="btn btn-xs btn-label-info"
-                                                        data-bs-toggle="modal" 
-                                                        data-bs-target="#global-modal" 
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#global-modal"
                                                         data-url="{{ route('app.drug-requests.show', $request->id) }}?by_ref=1&items={{ $idString }}">
                                                         <i class="icon-base ti tabler-eye icon-xs me-1"></i> View Group
                                                     </a>
-                                                    <a href="javascript:void(0)" 
+                                                    <a href="javascript:void(0)"
                                                         class="btn btn-xs btn-label-success"
-                                                        data-bs-toggle="modal" 
-                                                        data-bs-target="#global-modal" 
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#global-modal"
                                                         data-url="{{ route('app.drug-requests.fill', $request->id) }}?by_ref=1&items={{ $idString }}">
                                                         <i class="icon-base ti tabler-pill icon-xs me-1"></i> Fill Group
                                                     </a>
@@ -783,9 +820,12 @@
             <div class="card mb-6">
                  <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Consumable Requests</h5>
-                     <a href="{{ route('app.consumable-requests.create', $patient->id) }}" class="btn btn-sm btn-primary">
+                     <button type="button" data-url="{{ route('app.consumable-requests.create', $patient->id) }}" class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#global-modal"
+                     >
                         <i class="icon-base ti tabler-plus icon-md"></i> New Request
-                    </a>
+                    </button>
                 </div>
                 <div class="card-body">
                     <livewire:consumable-requests :patientId="$patient->id" />
@@ -866,7 +906,7 @@
                                             </button>
                                             <div class="dropdown-menu">
                                                 @if($billing->bill_ref)
-                                                <a class="dropdown-item" href="javascript:void(0);" 
+                                                <a class="dropdown-item" href="javascript:void(0);"
                                                    data-url="{{ route('app.billing.show', $billing->bill_ref) }}"
                                                    data-bs-toggle="modal"
                                                    data-bs-target="#global-modal">
@@ -917,11 +957,11 @@
                     function updatePatientBulkActions() {
                         const checked = $('.patient-billing-checkbox:checked');
                         const checkedCount = checked.length;
-                        
+
                         if (checkedCount > 0) {
-                            patientBulkActions.css('display', 'flex'); 
+                            patientBulkActions.css('display', 'flex');
                             patientSelectedCount.text(checkedCount);
-                            
+
                             const selectedIds = [];
                             const unpaidIds = [];
                             const paidIds = [];
@@ -933,7 +973,7 @@
                             checked.each(function() {
                                 const id = $(this).val();
                                 const amount = parseFloat($(this).data('amount') || 0);
-                                const status = $(this).data('status'); 
+                                const status = $(this).data('status');
                                 const ref = $(this).data('ref');
 
                                 selectedIds.push(id);
@@ -1053,7 +1093,7 @@
         $(document).on('click', '.confirm-delete-drug', function(e) {
             e.preventDefault();
             let form = $(this).closest('.delete-drug-form');
-            
+
             Swal.fire({
                 title: 'Delete Drug Request?',
                 text: "This action cannot be undone!",

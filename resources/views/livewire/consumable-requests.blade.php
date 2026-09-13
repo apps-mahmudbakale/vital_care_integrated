@@ -1,12 +1,5 @@
 <div>
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="mb-0">Consumable Requests</h4>
-        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newConsumableModal">
-            <i class="ti tabler-plus me-1"></i> New Consumable Request
-        </button>
-    </div>
-
     <div class="card">
         <div class="card-header border-bottom">
             <div class="d-flex justify-content-between align-items-center row pb-2 gap-3 gap-md-0">

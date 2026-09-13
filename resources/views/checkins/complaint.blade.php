@@ -188,7 +188,7 @@
                                 </fieldset>
                             </div>
                         </div>
-                        
+
                         <div class="mb-4">
                             <button type="button" class="btn btn-sm btn-label-primary w-100" id="add-diagnosis">
                                 <i class="ti tabler-plus me-1"></i> Add Another Diagnosis
@@ -264,7 +264,7 @@
                             <div class="col-12 mb-3">
                                 <h5 class="mb-0">Investigations</h5>
                             </div>
-                            
+
                             <!-- Lab Investigations Section -->
                             <div class="col-12 mb-4">
                                 <h6 class="fw-bold text-secondary mb-3"><i class="ti tabler-flask me-1"></i> Lab Investigations</h6>
@@ -434,6 +434,7 @@
             </div>
         </div>
     </form>
+
 </div>
 
 <script>
@@ -485,7 +486,7 @@
             let container = $('#' + containerId);
             let firstEntry = container.find('.' + entryClass).first();
             let newEntry = firstEntry.clone();
-            
+
             newEntry.find('[name]').each(function() {
                 let name = $(this).attr('name');
                 if (name) $(this).attr('name', name.replace(/\[\d+\]/, '[' + counter + ']'));
@@ -496,7 +497,7 @@
             newEntry.find('.select2-container').remove();
             newEntry.find('.select2').removeClass('select2-hidden-accessible').removeAttr('data-select2-id').find('option').removeAttr('data-select2-id');
             newEntry.find('.remove-investigation').show();
-            
+
             container.append(newEntry);
             newEntry.find('.select2').each(function() { initSelect2(this); });
             return counter + 1;
@@ -521,7 +522,7 @@
             let container = $('#procedures-container');
             let firstEntry = container.find('.procedure-entry').first();
             let newEntry = firstEntry.clone();
-            
+
             newEntry.find('[name]').each(function() {
                 let name = $(this).attr('name');
                 if (name) $(this).attr('name', name.replace(/\[\d+\]/, '[' + procedureCount + ']'));
@@ -529,12 +530,12 @@
 
             newEntry.find('select').val('');
             newEntry.find('textarea').val('');
-            
+
             newEntry.find('.select2-container').remove();
             newEntry.find('.select2').removeClass('select2-hidden-accessible').removeAttr('data-select2-id').find('option').removeAttr('data-select2-id');
 
             newEntry.find('.remove-procedure').show();
-            
+
             container.append(newEntry);
             newEntry.find('.select2').each(function() { initSelect2(this); });
             procedureCount++;
@@ -551,7 +552,7 @@
             let container = $('#prescriptions-container');
             let firstEntry = container.find('.prescription-entry').first();
             let newEntry = firstEntry.clone();
-            
+
             newEntry.find('[name]').each(function() {
                 let name = $(this).attr('name');
                 if (name) $(this).attr('name', name.replace(/\[\d+\]/, '[' + prescriptionCount + ']'));
@@ -559,7 +560,7 @@
 
             newEntry.find('select').val('').prop('disabled', function(i, v) { return $(this).hasClass('generic-select') || $(this).hasClass('brand-select'); });
             newEntry.find('input, textarea').val('');
-            
+
             // Remove Select2 artifacts
             newEntry.find('.select2-container').remove();
             newEntry.find('.select2').removeClass('select2-hidden-accessible').removeAttr('data-select2-id').find('option').removeAttr('data-select2-id').end().find('optgroup').removeAttr('data-select2-id');
@@ -567,7 +568,7 @@
             newEntry.find('.brand-select').empty().append('<option value="">Select Brand</option>');
 
             newEntry.find('.remove-prescription').show();
-            
+
             container.append(newEntry);
             newEntry.find('.select2').each(function() { initSelect2(this); });
             prescriptionCount++;

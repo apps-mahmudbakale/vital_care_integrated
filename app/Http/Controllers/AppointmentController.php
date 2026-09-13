@@ -23,7 +23,7 @@ class AppointmentController extends Controller
 
     public function store(Request $request)
     {
-       
+
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'appointment_type_id' => 'required|exists:appointment_types,id',
@@ -40,6 +40,19 @@ class AppointmentController extends Controller
         $validated['status'] = 'Scheduled';
 
         $appointment = \App\Models\Appointment::create($validated);
+
+        
+
+        \App\Models\Billing::create([
+            'service'    => 'pharmacy:' . ($itemRequest->generic->name ?? $itemRequest->drug->name ?? 'Medication'),
+            'service_id' => $itemRequest->drug_id ?: ($itemRequest->generic ? $itemRequest->generic->id : null),
+            'user_id'    => $itemRequest->patient_id,
+            'quantity'   => $qtyToDispense,
+            'amount'     => $price * $qtyToDispense,
+            'bill_ref'   => $itemRequest->bill_ref,
+            'payer_id'   => $itemRequest->patient_id,
+            'status'     => 0, // Unpaid
+        ]);
 
         if ($request->ajax()) {
             return response()->json([

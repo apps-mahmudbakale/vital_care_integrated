@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use App\Traits\BranchAware;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Admission extends Model
 {
-    use BranchAware;
+    use HasFactory, BranchAware;
 
     protected $fillable = [
         'patient_id',

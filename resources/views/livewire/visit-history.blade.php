@@ -20,7 +20,7 @@
                     <td>{{ $item->clinic->name ?? '-' }}</td>
                     <td>{{ $item->appointmentType->name ?? '-' }}</td>
                     <td>{{ $item->specialty->name ?? '-' }}</td>
-                
+
                     <td>
                         @if($item->type == 'Visit')
                             <span class="badge bg-label-success">Visit ({{ $item->appointment->status ?? 'Completed' }})</span>
@@ -31,15 +31,16 @@
                     <td>
                         @if($item->type == 'Visit')
                         @php
-                            $isCharted = $item->status === 'completed' && $item->charted_at;
+                            $isCharted = $item->status === 'completed';
                             $withinWindow = $isCharted && now()->diffInHours($item->charted_at, false) <= 3;
                         @endphp
+
                         <div class="d-inline-block">
                             <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
                               <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                             </a>
                             <div class="dropdown-menu dropdown-menu-end m-0">
-                                @if(!$isCharted)
+                                @if($item->status != 'completed')
                                     <a href="javascript:;"
                                         class="dropdown-item"
                                         data-bs-toggle="modal"
