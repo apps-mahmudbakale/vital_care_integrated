@@ -8,7 +8,6 @@ return new class extends Migration
 {
     private array $tables = [
         'patients',
-        'admissions',
         'check_ins',
         'appointments',
         'lab_requests',
