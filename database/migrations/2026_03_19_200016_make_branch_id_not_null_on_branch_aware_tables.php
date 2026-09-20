@@ -15,7 +15,6 @@ return new class extends Migration
         'radiology_requests',
         'drug_requests',
         'consumable_requests',
-        'dialysis_sessions',
         'procedure_orders',
         'antenatal_enrollments',
         'billings',
