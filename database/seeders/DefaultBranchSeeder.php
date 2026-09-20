@@ -25,16 +25,7 @@ class DefaultBranchSeeder extends Seeder
         // Backfill all branch-aware tables
         $tables = [
             'patients',
-            'admissions',
-            'check_ins',
-            'appointments',
-            'lab_requests',
             'radiology_requests',
-            'drug_requests',
-            'consumable_requests',
-            'dialysis_sessions',
-            'procedure_orders',
-            'antenatal_enrollments',
             'billings',
         ];
 
