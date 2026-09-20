@@ -23,7 +23,6 @@ class DatabaseSeeder extends Seeder
     $this->call(ServiceItemBackfillSeeder::class);
     $this->call(ServiceItemCostSeeder::class);
 //    $this->call(CashPointsTableSeeder::class);
-//    $this->call(DepartmentsTableSeeder::class);
 //    $this->call(DrugsTableSeeder::class);
 //    $this->call(StaffSeeder::class);
 
@@ -34,7 +33,6 @@ class DatabaseSeeder extends Seeder
 //        $this->call(UsersTableSeeder::class);
 //        $this->call(PatientsTableSeeder::class);
 //        $this->call(CashPointsTableSeeder::class);
-//        $this->call(DepartmentsTableSeeder::class);
 //        $this->call(DrugsTableSeeder::class);
     }
   }

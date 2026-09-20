@@ -87,7 +87,7 @@
                             @error('duration') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Price (Tariff)</label>
+                            <label class="form-label">Price</label>
                             <div class="input-group">
                                 <span class="input-group-text">{{ config('app.currency', '₦') }}</span>
                                 <input type="number" step="0.01" class="form-control @error('price') is-invalid @enderror" 

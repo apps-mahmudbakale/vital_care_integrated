@@ -99,7 +99,7 @@
                             @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Price per Day (Tariff)</label>
+                            <label class="form-label">Price per Day</label>
                             <div class="input-group">
                                 <span class="input-group-text">{{ config('app.currency', '₦') }}</span>
                                 <input type="number" step="0.01" class="form-control @error('price') is-invalid @enderror" 

@@ -175,7 +175,7 @@
                                     </label>
                                 </div>
                                 @empty
-                                <p class="text-muted small text-center py-3">No items found. Add them in the tariff settings first.</p>
+                                <p class="text-muted small text-center py-3">No items found. Add them in the service settings first.</p>
                                 @endforelse
                             </div>
                         </div>

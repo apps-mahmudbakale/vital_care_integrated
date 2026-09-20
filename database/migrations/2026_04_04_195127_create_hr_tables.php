@@ -11,7 +11,6 @@ return new class extends Migration
         Schema::create('staff_profiles', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
-            $table->foreignId('department_id')->nullable()->constrained()->nullOnDelete();
             $table->string('employee_id')->unique()->nullable();
             $table->string('job_title')->nullable();
             $table->enum('employment_type', ['full_time', 'part_time', 'contract', 'intern'])->default('full_time');

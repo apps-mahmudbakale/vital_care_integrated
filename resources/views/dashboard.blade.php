@@ -34,6 +34,14 @@
         color: inherit;
         transform: translateY(-1px);
     }
+    .status-badge {
+        font-size: 0.72rem;
+        padding: 3px 8px;
+        border-radius: 20px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
 </style>
 @endpush
 
@@ -42,7 +50,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-        <h4 class="mb-0">Dashboard</h4>
+        <h4 class="mb-0">RIS Dashboard</h4>
         <small class="text-muted">{{ now()->format('l, d F Y') }}</small>
     </div>
     <div class="text-muted small">
@@ -50,172 +58,226 @@
     </div>
 </div>
 
-{{-- Stats Row --}}
+{{-- ── Stats Row 1 (3 cards) ── --}}
 <div class="row g-4 mb-4">
 
-    {{-- Total Patients --}}
-    @if($settings->show_patients)
-    @can('read-patients')
-    <div class="col-6 col-md-3">
+    {{-- Total Orders --}}
+    @can('read-radiology')
+    <div class="col-12 col-md-4">
         <div class="card stat-card shadow-sm h-100">
             <div class="card-body d-flex align-items-center gap-3">
                 <div class="stat-icon bg-label-primary">
-                    <i class="ti tabler-users text-primary"></i>
+                    <i class="ti tabler-radioactive text-primary"></i>
                 </div>
                 <div>
-                    <div class="fs-4 fw-bold">{{ number_format($stats['patients_total']) }}</div>
-                    <div class="text-muted small">Total Patients</div>
-                    @if($stats['patients_today'] > 0)
-                    <div class="text-success small">+{{ $stats['patients_today'] }} today</div>
+                    <div class="fs-4 fw-bold">{{ number_format($stats['orders_total']) }}</div>
+                    <div class="text-muted small">Total RIS Orders</div>
+                    @if($stats['orders_today'] > 0)
+                    <div class="text-success small">+{{ $stats['orders_today'] }} today</div>
                     @endif
                 </div>
             </div>
         </div>
     </div>
     @endcan
-    @endif
 
-    {{-- Check-ins Today --}}
-    @can('read-patients')
-    <div class="col-6 col-md-3">
+    {{-- Pending / Awaiting --}}
+    @can('read-radiology')
+    <div class="col-12 col-md-4">
+        <a href="{{ route('app.radiology-requests.index') }}" class="card stat-card shadow-sm h-100 text-decoration-none">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-label-danger">
+                    <i class="ti tabler-clock-hour-3 text-danger"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold">{{ number_format($stats['pending']) }}</div>
+                    <div class="text-muted small">Awaiting Assignment</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    @endcan
+
+    {{-- Assigned / In Progress --}}
+    @can('read-radiology')
+    <div class="col-12 col-md-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <div class="stat-icon bg-label-warning">
+                    <i class="ti tabler-user-check text-warning"></i>
+                </div>
+                <div>
+                    <div class="fs-4 fw-bold">{{ number_format($stats['assigned']) }}</div>
+                    <div class="text-muted small">Assigned / In Progress</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endcan
+
+</div>
+
+{{-- ── Stats Row 2 (3 cards) ── --}}
+<div class="row g-4 mb-4">
+
+    {{-- Pending Approval --}}
+    @can('read-radiology')
+    <div class="col-12 col-md-4">
         <div class="card stat-card shadow-sm h-100">
             <div class="card-body d-flex align-items-center gap-3">
                 <div class="stat-icon bg-label-info">
-                    <i class="ti tabler-clipboard-check text-info"></i>
+                    <i class="ti tabler-file-text text-info"></i>
                 </div>
                 <div>
-                    <div class="fs-4 fw-bold">{{ number_format($stats['checkins_today']) }}</div>
-                    <div class="text-muted small">Check-ins Today</div>
+                    <div class="fs-4 fw-bold">{{ number_format($stats['reported']) }}</div>
+                    <div class="text-muted small">Pending Approval</div>
                 </div>
             </div>
         </div>
     </div>
     @endcan
 
-    {{-- Active Admissions --}}
-    @if($settings->show_admission)
-    @can('read-admission')
-    <div class="col-6 col-md-3">
-        <div class="card stat-card shadow-sm h-100">
-            <div class="card-body d-flex align-items-center gap-3">
-                <div class="stat-icon bg-label-warning">
-                    <i class="ti tabler-bed text-warning"></i>
-                </div>
-                <div>
-                    <div class="fs-4 fw-bold">{{ number_format($stats['admissions_active']) }}</div>
-                    <div class="text-muted small">Active Admissions</div>
-                </div>
-            </div>
-        </div>
-    </div>
-    @endcan
-    @endif
-
-    {{-- Revenue Today --}}
-    @if($settings->show_billing)
-    @can('read-billing')
-    <div class="col-6 col-md-3">
+    {{-- Completed Studies --}}
+    @can('read-radiology')
+    <div class="col-12 col-md-4">
         <div class="card stat-card shadow-sm h-100">
             <div class="card-body d-flex align-items-center gap-3">
                 <div class="stat-icon bg-label-success">
-                    <i class="ti tabler-currency-naira text-success"></i>
+                    <i class="ti tabler-circle-check text-success"></i>
                 </div>
                 <div>
-                    <div class="fs-4 fw-bold">₦{{ number_format($stats['revenue_today'], 0) }}</div>
-                    <div class="text-muted small">Revenue Today</div>
-                    <div class="text-muted small">₦{{ number_format($stats['revenue_month'], 0) }} this month</div>
+                    <div class="fs-4 fw-bold">{{ number_format($stats['completed']) }}</div>
+                    <div class="text-muted small">Completed Studies</div>
                 </div>
             </div>
         </div>
     </div>
     @endcan
-    @endif
 
-</div>
-
-{{-- Pending Requests Row --}}
-<div class="row g-4 mb-4">
-
-    {{-- Lab Pending --}}
-    @if($settings->show_laboratory)
-    @can('read-laboratory')
-    <div class="col-6 col-md-4">
-        <a href="{{ route('app.lab-requests.index') }}" class="quick-link-card card shadow-sm p-3">
-            <div class="d-flex align-items-center gap-3">
-                <div class="stat-icon bg-label-danger">
-                    <i class="ti tabler-flask text-danger"></i>
-                </div>
-                <div>
-                    <div class="fs-5 fw-bold">{{ $stats['lab_pending'] }}</div>
-                    <div class="text-muted small">Lab Requests Pending</div>
-                </div>
-            </div>
-        </a>
-    </div>
-    @endcan
-    @endif
-
-    {{-- Radiology Pending --}}
-    @if($settings->show_radiology)
+    {{-- Orders This Month --}}
     @can('read-radiology')
-    <div class="col-6 col-md-4">
-        <a href="{{ route('app.radiology-requests.index') }}" class="quick-link-card card shadow-sm p-3">
-            <div class="d-flex align-items-center gap-3">
+    <div class="col-12 col-md-4">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body d-flex align-items-center gap-3">
                 <div class="stat-icon bg-label-secondary">
-                    <i class="ti tabler-radioactive text-secondary"></i>
+                    <i class="ti tabler-calendar-stats text-secondary"></i>
                 </div>
                 <div>
-                    <div class="fs-5 fw-bold">{{ $stats['radiology_pending'] }}</div>
-                    <div class="text-muted small">Radiology Pending</div>
+                    <div class="fs-4 fw-bold">{{ number_format($stats['orders_month']) }}</div>
+                    <div class="text-muted small">Orders This Month</div>
                 </div>
             </div>
-        </a>
+        </div>
     </div>
     @endcan
-    @endif
-
-    {{-- Pharmacy Pending --}}
-    @if($settings->show_pharmacy)
-    @can('read-pharmacy')
-    <div class="col-6 col-md-4">
-        <a href="{{ route('app.drug-requests.index') }}" class="quick-link-card card shadow-sm p-3">
-            <div class="d-flex align-items-center gap-3">
-                <div class="stat-icon bg-label-warning">
-                    <i class="ti tabler-pill text-warning"></i>
-                </div>
-                <div>
-                    <div class="fs-5 fw-bold">{{ $stats['drug_pending'] }}</div>
-                    <div class="text-muted small">Pharmacy Pending</div>
-                </div>
-            </div>
-        </a>
-    </div>
-    @endcan
-    @endif
 
 </div>
 
-{{-- Chart + Quick Actions --}}
+{{-- ── Row 3: Charts ── --}}
 <div class="row g-4 mb-4">
 
-    {{-- Revenue Chart --}}
-    @if($settings->show_billing)
-    @can('read-billing')
-    <div class="col-md-7">
+    {{-- Monthly Order Volume Chart --}}
+    @can('read-radiology')
+    <div class="col-md-8">
         <div class="card shadow-sm h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <h6 class="mb-0">Revenue — Last 6 Months</h6>
+                <h6 class="mb-0">Order Volume — Last 6 Months</h6>
             </div>
             <div class="card-body">
-                <div id="revenueChart"></div>
+                <div id="ordersChart"></div>
             </div>
         </div>
     </div>
     @endcan
-    @endif
+
+    {{-- Orders by Modality Donut --}}
+    @can('read-radiology')
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header">
+                <h6 class="mb-0">Orders by Modality</h6>
+            </div>
+            <div class="card-body d-flex align-items-center justify-content-center">
+                <div id="modalityChart" style="width:100%"></div>
+            </div>
+        </div>
+    </div>
+    @endcan
+
+</div>
+
+{{-- ── Row 4: Recent Orders + Quick Actions ── --}}
+<div class="row g-4 mb-4">
+
+    {{-- Recent RIS Orders --}}
+    @can('read-radiology')
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">Recent RIS Orders</h6>
+                <a href="{{ route('app.ris.orders.index') }}" class="btn btn-sm btn-label-primary">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ref</th>
+                            <th>Patient</th>
+                            <th>Study</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($recentOrders as $order)
+                        <tr>
+                            <td><span class="badge bg-label-secondary font-monospace">{{ $order->order_ref }}</span></td>
+                            <td class="fw-medium">
+                                @if($order->patient)
+                                    {{ $order->patient->user->firstname ?? '' }} {{ $order->patient->user->lastname ?? '' }}
+                                @else
+                                    {{ $order->subject_name ?? '—' }}
+                                @endif
+                            </td>
+                            <td class="text-muted small">{{ $order->test->name ?? '—' }}</td>
+                            <td>
+                                @php
+                                    $priorityColor = match(strtolower($order->priority ?? '')) {
+                                        'urgent', 'stat' => 'danger',
+                                        'high'           => 'warning',
+                                        default          => 'secondary',
+                                    };
+                                @endphp
+                                <span class="badge bg-label-{{ $priorityColor }}">{{ $order->priority ?? 'Routine' }}</span>
+                            </td>
+                            <td>
+                                @php
+                                    $statusColor = match($order->status) {
+                                        'Completed' => 'success',
+                                        'Reported'  => 'info',
+                                        'Assigned'  => 'warning',
+                                        default     => 'secondary',
+                                    };
+                                @endphp
+                                <span class="status-badge bg-label-{{ $statusColor }}">{{ $order->status }}</span>
+                            </td>
+                            <td class="text-muted small">{{ $order->created_at->format('d M Y') }}</td>
+                        </tr>
+                        @empty
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">No orders yet.</td>
+                        </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    @endcan
 
     {{-- Quick Actions --}}
-    <div class="{{ ($settings->show_billing && auth()->user()->can('read-billing')) ? 'col-md-5' : 'col-md-12' }}">
+    <div class="col-md-4">
         <div class="card shadow-sm h-100">
             <div class="card-header">
                 <h6 class="mb-0">Quick Actions</h6>
@@ -223,12 +285,38 @@
             <div class="card-body">
                 <div class="row g-3">
 
-                    @if($settings->show_appointments)
-                    @can('read-appointments')
+                    @can('read-radiology')
                     <div class="col-6">
-                        <a href="{{ route('app.appointments.create') }}" class="quick-link-card p-3 text-center">
-                            <i class="ti tabler-calendar-plus fs-3 text-info d-block mb-1"></i>
-                            <small>Appointment</small>
+                        <a href="{{ route('app.ris.orders.create') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-plus fs-3 text-primary d-block mb-1"></i>
+                            <small>New Order</small>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="{{ route('app.ris.orders.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-radioactive fs-3 text-info d-block mb-1"></i>
+                            <small>RIS Worklist</small>
+                        </a>
+                    </div>
+                    @endcan
+
+                    @if($settings->show_radiology)
+                    @can('read-radiology')
+                    <div class="col-6">
+                        <a href="{{ route('app.radiology-requests.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-clock-hour-3 fs-3 text-danger d-block mb-1"></i>
+                            <small>Pending Requests</small>
+                        </a>
+                    </div>
+                    @endcan
+                    @endif
+
+                    @if($settings->show_patients)
+                    @can('read-patients')
+                    <div class="col-6">
+                        <a href="{{ route('app.patients.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-users fs-3 text-primary d-block mb-1"></i>
+                            <small>Patients</small>
                         </a>
                     </div>
                     @endcan
@@ -245,28 +333,6 @@
                     @endcan
                     @endif
 
-                    @if($settings->show_admission)
-                    @can('read-admission')
-                    <div class="col-6">
-                        <a href="{{ route('app.admissions.index') }}" class="quick-link-card p-3 text-center">
-                            <i class="ti tabler-bed fs-3 text-warning d-block mb-1"></i>
-                            <small>Admissions</small>
-                        </a>
-                    </div>
-                    @endcan
-                    @endif
-
-                    @if($settings->show_laboratory)
-                    @can('read-laboratory')
-                    <div class="col-6">
-                        <a href="{{ route('app.lab-requests.index') }}" class="quick-link-card p-3 text-center">
-                            <i class="ti tabler-flask fs-3 text-danger d-block mb-1"></i>
-                            <small>Laboratory</small>
-                        </a>
-                    </div>
-                    @endcan
-                    @endif
-
                     @if($settings->show_reports ?? true)
                     @can('read-report')
                     <div class="col-6">
@@ -278,41 +344,6 @@
                     @endcan
                     @endif
 
-                    {{-- Patients List --}}
-                    @if($settings->show_patients)
-                    @can('read-patients')
-                    <div class="col-6">
-                        <a href="{{ route('app.patients.index') }}" class="quick-link-card p-3 text-center">
-                            <i class="ti tabler-users fs-3 text-primary d-block mb-1"></i>
-                            <small>Patients</small>
-                        </a>
-                    </div>
-                    @endcan
-                    @endif
-
-                    {{-- Create Patient --}}
-                    @if($settings->show_patients)
-                    @can('create-patients')
-                    <div class="col-6">
-                        <a href="{{ route('app.patients.create') }}" class="quick-link-card p-3 text-center">
-                            <i class="ti tabler-user-plus fs-3 text-success d-block mb-1"></i>
-                            <small>Create Patient</small>
-                        </a>
-                    </div>
-                    @endcan
-                    @endif
-
-                    {{-- Authentication (Users) --}}
-                    @can('read-users')
-                    <div class="col-6">
-                        <a href="{{ route('app.users.index') }}" class="quick-link-card p-3 text-center">
-                            <i class="ti tabler-lock fs-3 text-danger d-block mb-1"></i>
-                            <small>User Management</small>
-                        </a>
-                    </div>
-                    @endcan
-
-                    {{-- Settings --}}
                     @can('read-settings')
                     <div class="col-6">
                         <a href="{{ route('app.settings.index') }}" class="quick-link-card p-3 text-center">
@@ -322,7 +353,15 @@
                     </div>
                     @endcan
 
-                    {{-- License --}}
+                    @can('read-users')
+                    <div class="col-6">
+                        <a href="{{ route('app.users.index') }}" class="quick-link-card p-3 text-center">
+                            <i class="ti tabler-lock fs-3 text-danger d-block mb-1"></i>
+                            <small>Users</small>
+                        </a>
+                    </div>
+                    @endcan
+
                     @role('super-admin')
                     <div class="col-6">
                         <a href="{{ route('app.license.index') }}" class="quick-link-card p-3 text-center">
@@ -336,95 +375,55 @@
             </div>
         </div>
     </div>
-</div>
 
-{{-- Recent Check-ins --}}
-@can('read-patients')
-<div class="card shadow-sm">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">Recent Check-ins</h6>
-        <a href="{{ route('app.patients.index') }}" class="btn btn-sm btn-label-primary">View All</a>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Patient</th>
-                    <th>Hospital No.</th>
-                    <th>Date</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($recentCheckins as $checkin)
-                <tr>
-                    <td>
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="avatar avatar-sm">
-                                <div class="avatar-initial rounded-circle bg-label-primary">
-                                    {{ strtoupper(substr($checkin->patient->user->firstname ?? 'P', 0, 1)) }}
-                                </div>
-                            </div>
-                            <span class="fw-medium">{{ $checkin->patient->user->firstname }} {{ $checkin->patient->user->lastname }}</span>
-                        </div>
-                    </td>
-                    <td><span class="badge bg-label-secondary">{{ $checkin->patient->hospital_no }}</span></td>
-                    <td class="text-muted small">{{ $checkin->created_at->format('d M Y, H:i') }}</td>
-                    <td>
-                        <a href="{{ route('app.patients.show', $checkin->patient_id) }}" class="btn btn-sm btn-icon btn-label-primary">
-                            <i class="ti tabler-eye"></i>
-                        </a>
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="4" class="text-center text-muted py-4">No check-ins today.</td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
 </div>
-@endcan
 
 @endsection
 
 @push('scripts')
-@if($settings->show_billing && auth()->user()->can('read-billing'))
+@can('read-radiology')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const labels = @json($monthLabels);
-    const data   = @json($monthlyRevenue);
 
-    const options = {
-        series: [{ name: 'Revenue (₦)', data: data }],
-        chart: {
-            type: 'area',
-            height: 220,
-            toolbar: { show: false },
-            sparkline: { enabled: false }
-        },
+    // ── Order Volume (area chart) ──────────────────────────────
+    new ApexCharts(document.querySelector('#ordersChart'), {
+        series: [{ name: 'RIS Orders', data: @json($monthlyOrders) }],
+        chart: { type: 'area', height: 220, toolbar: { show: false } },
         stroke: { curve: 'smooth', width: 2 },
         fill: {
             type: 'gradient',
             gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.05 }
         },
         colors: ['#0d6efd'],
-        xaxis: { categories: labels },
-        yaxis: {
-            labels: {
-                formatter: val => '₦' + Number(val).toLocaleString()
-            }
-        },
-        tooltip: {
-            y: { formatter: val => '₦' + Number(val).toLocaleString() }
-        },
+        xaxis: { categories: @json($monthLabels) },
+        yaxis: { labels: { formatter: val => Math.round(val) } },
         dataLabels: { enabled: false },
-        grid: { borderColor: '#f1f1f1' }
-    };
+        grid: { borderColor: '#f1f1f1' },
+        tooltip: { y: { formatter: val => val + ' orders' } }
+    }).render();
 
-    new ApexCharts(document.querySelector('#revenueChart'), options).render();
+    // ── Orders by Modality (donut chart) ──────────────────────
+    @php
+        $modalityLabels = $ordersByCategory->pluck('name')->toArray();
+        $modalityCounts = $ordersByCategory->pluck('count')->toArray();
+    @endphp
+    new ApexCharts(document.querySelector('#modalityChart'), {
+        series: @json($modalityCounts),
+        labels: @json($modalityLabels),
+        chart: { type: 'donut', height: 220 },
+        legend: { position: 'bottom', fontSize: '12px' },
+        dataLabels: { enabled: false },
+        colors: ['#0d6efd','#0dcaf0','#198754','#ffc107','#dc3545'],
+        plotOptions: {
+            pie: { donut: { size: '60%', labels: {
+                show: true,
+                total: { show: true, label: 'Total', formatter: w => w.globals.seriesTotals.reduce((a,b) => a+b, 0) }
+            }}}
+        },
+        tooltip: { y: { formatter: val => val + ' orders' } }
+    }).render();
+
 });
 </script>
-@endif
+@endcan
 @endpush

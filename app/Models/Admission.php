@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Admission extends Model
+{
+    protected $fillable = [
+        'branch_id', 'patient_id', 'ward_id', 'bed_id',
+        'status', 'reason', 'admitted_at', 'discharged_at',
+    ];
+
+    protected $casts = [
+        'admitted_at'    => 'datetime',
+        'discharged_at'  => 'datetime',
+    ];
+
+    public function patient()   { return $this->belongsTo(Patient::class); }
+    public function ward()      { return $this->belongsTo(Ward::class); }
+    public function bed()       { return $this->belongsTo(Bed::class); }
+    public function branch()    { return $this->belongsTo(Branch::class); }
+    public function nursingNotes()   { return $this->hasMany(NursingNote::class); }
+    public function nursingTasks()   { return $this->hasMany(NursingTask::class); }
+    public function progressReports(){ return $this->hasMany(ProgressReport::class); }
+}
