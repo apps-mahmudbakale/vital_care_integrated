@@ -13,7 +13,6 @@ return new class extends Migration
     {
         Schema::create('investigation_orders', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('check_in_id')->constrained()->onDelete('cascade');
             $table->foreignId('patient_id')->constrained()->onDelete('cascade');
             $table->morphs('investigatable'); // To LabTest or RadiologyTest
             $table->string('status')->default('pending');
