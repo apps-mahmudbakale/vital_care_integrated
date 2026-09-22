@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
     $this->call(DefaultBranchSeeder::class);
     $this->call(RolesAndPermissionsSeeder::class);
     $this->call(PatientSeeder::class);
+    $this->call(RadiologyTestSeeder::class);
 //    $this->call(CashPointsTableSeeder::class);
 //    $this->call(DrugsTableSeeder::class);
 //    $this->call(StaffSeeder::class);

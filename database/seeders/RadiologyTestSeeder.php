@@ -138,17 +138,31 @@ class RadiologyTestSeeder extends Seeder
     }
 
     /**
-     * Ensure radiology categories exist
+     * Ensure radiology categories exist with modality codes
      */
     private function ensureCategories(): array
     {
-        $categoryNames = ['X-Ray', 'CT Scan', 'MRI', 'Ultrasound', 'Mammography'];
+        $categoryData = [
+            'X-Ray'       => 'DX',
+            'CT Scan'     => 'CT',
+            'MRI'         => 'MR',
+            'Ultrasound'  => 'US',
+            'Mammography' => 'MG',
+        ];
+
         $categories = [];
 
-        foreach ($categoryNames as $name) {
+        foreach ($categoryData as $name => $modality) {
             $category = \App\Models\RadiologyCategory::firstOrCreate(
-                ['name' => $name]
+                ['name' => $name],
+                ['modality' => $modality]
             );
+
+            // Update modality if it's missing on existing records
+            if (!$category->modality) {
+                $category->update(['modality' => $modality]);
+            }
+
             $categories[$name] = $category->id;
         }
 
