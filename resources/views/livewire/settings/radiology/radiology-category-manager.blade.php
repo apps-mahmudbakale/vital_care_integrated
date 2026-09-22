@@ -28,6 +28,7 @@
                     <thead>
                         <tr>
                             <th>Category Name</th>
+                            <th>Modality</th>
                             <th class="text-end">Actions</th>
                         </tr>
                     </thead>
@@ -35,6 +36,13 @@
                         @forelse($categories as $category)
                             <tr>
                                 <td class="fw-medium text-heading">{{ $category->name }}</td>
+                                <td>
+                                    @if($category->modality)
+                                        <span class="badge bg-label-info">{{ $category->modality }}</span>
+                                    @else
+                                        <span class="text-muted">—</span>
+                                    @endif
+                                </td>
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end gap-1">
                                         <button wire:click="edit({{ $category->id }})" class="btn btn-sm btn-icon btn-label-primary">
@@ -75,6 +83,16 @@
                             <input type="text" class="form-control @error('name') is-invalid @enderror" 
                                    wire:model="name" placeholder="e.g. X-Ray">
                             @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Modality <span class="text-muted">(optional)</span></label>
+                            <select class="form-select @error('modality') is-invalid @enderror" wire:model="modality">
+                                <option value="">— Select Modality —</option>
+                                @foreach($modalities as $code => $label)
+                                    <option value="{{ $code }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            @error('modality') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                     </div>
                     <div class="modal-footer">

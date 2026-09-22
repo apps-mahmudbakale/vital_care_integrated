@@ -13,12 +13,14 @@ class RadiologyCategoryManager extends Component
     protected $paginationTheme = 'bootstrap';
 
     public $name;
+    public $modality = '';
     public $search = '';
     public $editingId = null;
     public $deletingId = null;
 
     protected $rules = [
-        'name' => 'required|min:2|max:255',
+        'name'     => 'required|min:2|max:255',
+        'modality' => 'nullable|string|max:10',
     ];
 
     public function updatedSearch()
@@ -33,12 +35,14 @@ class RadiologyCategoryManager extends Component
         if ($this->editingId) {
             $category = RadiologyCategory::find($this->editingId);
             $category->update([
-                'name' => $this->name,
+                'name'     => $this->name,
+                'modality' => $this->modality ?: null,
             ]);
             $this->dispatch('notify', ['type' => 'success', 'message' => 'Radiology Category updated successfully.']);
         } else {
             RadiologyCategory::create([
-                'name' => $this->name,
+                'name'     => $this->name,
+                'modality' => $this->modality ?: null,
             ]);
             $this->dispatch('notify', ['type' => 'success', 'message' => 'Radiology Category created successfully.']);
         }
@@ -58,6 +62,7 @@ class RadiologyCategoryManager extends Component
         $category = RadiologyCategory::findOrFail($id);
         $this->editingId = $id;
         $this->name = $category->name;
+        $this->modality = $category->modality ?? '';
         $this->dispatch('show-category-modal');
     }
 
@@ -83,6 +88,7 @@ class RadiologyCategoryManager extends Component
     protected function resetForm()
     {
         $this->name = '';
+        $this->modality = '';
         $this->editingId = null;
         $this->resetErrorBag();
     }
@@ -94,7 +100,8 @@ class RadiologyCategoryManager extends Component
             ->paginate(5);
 
         return view('livewire.settings.radiology.radiology-category-manager', [
-            'categories' => $categories
+            'categories' => $categories,
+            'modalities' => RadiologyCategory::MODALITIES,
         ]);
     }
 }
