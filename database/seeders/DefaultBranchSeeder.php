@@ -22,6 +22,16 @@ class DefaultBranchSeeder extends Seeder
             'updated_at'             => now(),
         ]);
 
+        // Create default branch settings with RIS enabled
+        DB::table('branch_settings')->insert([
+            'branch_id'        => $branchId,
+            'ris_mode_enabled' => true,
+            'show_radiology'   => true,
+            'show_billing'     => true,
+            'created_at'       => now(),
+            'updated_at'       => now(),
+        ]);
+
         // Backfill all branch-aware tables
         $tables = [
             'patients',
