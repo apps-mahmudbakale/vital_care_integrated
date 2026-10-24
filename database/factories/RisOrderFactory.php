@@ -3,7 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Branch;
-use App\Models\RadiologyTest;
+use App\Models\RadiologyCategory;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -21,7 +21,7 @@ class RisOrderFactory extends Factory
     {
         return [
             'branch_id' => Branch::factory(),
-            'radiology_test_id' => RadiologyTest::factory(),
+            'radiology_category_id' => RadiologyCategory::factory(),
             'created_by' => User::factory(),
             'subject_name' => $this->faker->name(),
             'subject_dob' => $this->faker->date(),

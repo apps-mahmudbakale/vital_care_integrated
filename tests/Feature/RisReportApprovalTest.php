@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\RadiologistProfile;
 use App\Models\RisOrder;
 use App\Models\RisReport;
-use App\Models\RadiologistProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -36,6 +36,10 @@ class RisReportApprovalTest extends TestCase
 
         // Create a branch and set it as active
         $branch = \App\Models\Branch::factory()->create();
+        \App\Models\BranchSettings::factory()->create([
+            'branch_id' => $branch->id,
+            'ris_mode_enabled' => true,
+        ]);
         $supervisor->branches()->attach($branch->id);
         $radiologist->branches()->attach($branch->id);
 
@@ -48,16 +52,16 @@ class RisReportApprovalTest extends TestCase
             ]);
 
             // Set a rate for the radiologist
-            $radiologistProfile->rates()->create([
-                'radiology_category_id' => $order->test->radiology_category_id,
-                'rate' => 100,
+            $radiologistProfile->categoryRates()->create([
+                'radiology_category_id' => $order->radiology_category_id,
+                'rate_per_report' => 100,
             ]);
 
             // Submit findings
             $this->actingAs($radiologist)
                 ->withSession(['active_branch_id' => $branch->id])
                 ->post(route('app.ris.reports.store', $order), [
-                    'findings' => 'Test findings for order ' . $_,
+                    'findings' => 'Test findings for order '.$_,
                 ]);
 
             // Get the report

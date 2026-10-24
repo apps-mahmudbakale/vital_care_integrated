@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\RadiologistProfile;
 use App\Models\RisOrder;
 use App\Models\RisReport;
-use App\Models\RadiologistProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -31,6 +31,10 @@ class RisEmptyFindingsRejectionTest extends TestCase
 
         // Create a branch and set it as active
         $branch = \App\Models\Branch::factory()->create();
+        \App\Models\BranchSettings::factory()->create([
+            'branch_id' => $branch->id,
+            'ris_mode_enabled' => true,
+        ]);
         $radiologist->branches()->attach($branch->id);
 
         // Test whitespace-only findings
@@ -44,9 +48,9 @@ class RisEmptyFindingsRejectionTest extends TestCase
             ]);
 
             // Set a rate for the radiologist
-            $radiologistProfile->rates()->create([
-                'radiology_category_id' => $order->test->radiology_category_id,
-                'rate' => 100,
+            $radiologistProfile->categoryRates()->create([
+                'radiology_category_id' => $order->radiology_category_id,
+                'rate_per_report' => 100,
             ]);
 
             // Submit whitespace-only findings

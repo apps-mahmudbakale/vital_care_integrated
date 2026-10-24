@@ -2,14 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\RisOrder;
-use App\Models\RadiologyTest;
+use App\Exceptions\DicomUploadException;
 use App\Models\RadiologyCategory;
+use App\Models\RisOrder;
+use App\Services\DicomUploadService;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 class RisOrderController extends Controller
 {
+    public function __construct(
+        private readonly DicomUploadService $dicom,
+    ) {}
+
     /**
      * Display the RIS orders worklist view.
      * Renders the view that hosts the Livewire RisWorklist component.
@@ -25,15 +30,20 @@ class RisOrderController extends Controller
     public function create()
     {
         $categories = RadiologyCategory::orderBy('name')->get();
+
         return view('ris.orders.create', compact('categories'));
     }
 
     /**
      * Store a newly created RIS order in storage.
-     * 
-     * Validates subject demographics, radiology_test_id, priority, and optional fields.
+     *
+     * Validates subject demographics, radiology_category_id, priority, and optional fields.
+     * The DICOM study is uploaded to Orthanc as part of the same request: the order
+     * and its Study Instance UID are only persisted once the upload succeeds, so a
+     * failed upload leaves no study-less order behind.
+     *
      * Enforces RBAC: only radiology-receptionist, radiologist, or admin can create orders.
-     * 
+     *
      * Requirements: 2.1, 2.3, 2.4, 2.5, 2.6, 11.1
      */
     public function store(Request $request)
@@ -45,18 +55,27 @@ class RisOrderController extends Controller
             'You do not have permission to create RIS orders.'
         );
 
+        // Large study uploads need more headroom than the default PHP limit
+        set_time_limit(config('orthanc.upload_timeout') + 5);
+
         // Validate input
         $validated = $request->validate([
-            'subject_name'          => 'required|string|max:255',
-            'subject_dob'           => 'nullable|date',
-            'subject_sex'           => 'nullable|string|max:10',
-            'subject_phone'         => 'nullable|string|max:20',
-            'external_patient_id'   => 'nullable|string|max:100',
+            'subject_name' => 'required|string|max:255',
+            'subject_dob' => 'nullable|date',
+            'subject_sex' => 'nullable|string|max:10',
+            'subject_phone' => 'nullable|string|max:20',
+            'external_patient_id' => 'nullable|string|max:100',
             'radiology_category_id' => 'required|exists:radiology_categories,id',
-            'priority'              => 'required|in:Routine,Urgent,STAT',
-            'referring_clinician'   => 'nullable|string|max:255',
-            'referring_facility'    => 'nullable|string|max:255',
-            'clinical_indication'   => 'nullable|string',
+            'priority' => 'required|in:Routine,Urgent,STAT',
+            'referring_clinician' => 'nullable|string|max:255',
+            'referring_facility' => 'nullable|string|max:255',
+            'clinical_indication' => 'nullable|string',
+            'dicom_file' => [
+                'required',
+                'file',
+                'mimes:dcm,zip',
+                'max:'.config('orthanc.max_upload_kilobytes'),
+            ],
         ]);
 
         // Add branch_id and created_by
@@ -64,12 +83,29 @@ class RisOrderController extends Controller
         $validated['created_by'] = auth()->id();
         $validated['status'] = 'Pending'; // New orders always start as Pending
 
-        // Create the RIS order
-        $risOrder = RisOrder::create($validated);
+        $risOrder = null;
+
+        try {
+            DB::transaction(function () use ($validated, $request, &$risOrder) {
+                $risOrder = RisOrder::create($validated);
+
+                $risOrder->update([
+                    'study_instance_uid' => $this->dicom->storeAndResolveStudyUid(
+                        $request->file('dicom_file')
+                    ),
+                ]);
+            });
+        } catch (DicomUploadException $e) {
+            report($e);
+
+            return back()
+                ->withInput()
+                ->withErrors(['dicom_file' => $e->getMessage()]);
+        }
 
         return redirect()
             ->route('app.ris.orders.show', $risOrder)
-            ->with('success', "RIS Order {$risOrder->order_ref} created successfully.");
+            ->with('success', "RIS Order {$risOrder->order_ref} created successfully with DICOM study attached.");
     }
 
     /**
@@ -78,7 +114,7 @@ class RisOrderController extends Controller
     public function show(RisOrder $risOrder)
     {
         $risOrder->load(['category', 'test.category', 'radiologistProfile.user', 'patient.user', 'createdBy', 'report']);
-        
+
         return view('ris.orders.show', compact('risOrder'));
     }
 
@@ -88,6 +124,7 @@ class RisOrderController extends Controller
     public function edit(RisOrder $risOrder)
     {
         $categories = RadiologyCategory::orderBy('name')->get();
+
         return view('ris.orders.edit', compact('risOrder', 'categories'));
     }
 
@@ -104,16 +141,16 @@ class RisOrderController extends Controller
         );
 
         $validated = $request->validate([
-            'subject_name'          => 'required|string|max:255',
-            'subject_dob'           => 'nullable|date',
-            'subject_sex'           => 'nullable|string|max:10',
-            'subject_phone'         => 'nullable|string|max:20',
-            'external_patient_id'   => 'nullable|string|max:100',
+            'subject_name' => 'required|string|max:255',
+            'subject_dob' => 'nullable|date',
+            'subject_sex' => 'nullable|string|max:10',
+            'subject_phone' => 'nullable|string|max:20',
+            'external_patient_id' => 'nullable|string|max:100',
             'radiology_category_id' => 'required|exists:radiology_categories,id',
-            'priority'              => 'required|in:Routine,Urgent,STAT',
-            'referring_clinician'   => 'nullable|string|max:255',
-            'referring_facility'    => 'nullable|string|max:255',
-            'clinical_indication'   => 'nullable|string',
+            'priority' => 'required|in:Routine,Urgent,STAT',
+            'referring_clinician' => 'nullable|string|max:255',
+            'referring_facility' => 'nullable|string|max:255',
+            'clinical_indication' => 'nullable|string',
         ]);
 
         $risOrder->update($validated);
@@ -126,7 +163,7 @@ class RisOrderController extends Controller
     /**
      * Assign a radiologist to the specified RIS order.
      * Transitions status from Pending to Assigned.
-     * 
+     *
      * RBAC: radiology-supervisor or admin
      */
     public function assign(Request $request, RisOrder $risOrder)
@@ -153,7 +190,7 @@ class RisOrderController extends Controller
 
     /**
      * Link a registered patient to the RIS order.
-     * 
+     *
      * RBAC: radiology-supervisor, receptionist, or admin
      * Re-linkage requires radiology-supervisor or admin
      */
@@ -191,15 +228,14 @@ class RisOrderController extends Controller
     }
 
     /**
-     * Show the form for adding a Study Instance UID.
+     * Show the form for adding a Study Instance UID manually.
+     *
+     * File uploads only happen at order creation, so this is limited to
+     * linking a study that was pushed to Orthanc out of band.
      */
     public function addStudyUid(RisOrder $risOrder)
     {
-        if (request()->ajax()) {
-            return view('ris.orders.add-study-uid-modal', compact('risOrder'));
-        }
-        
-        return view('ris.orders.add-study-uid', compact('risOrder'));
+        return view('ris.orders.add-study-uid-modal', compact('risOrder'));
     }
 
     /**
@@ -233,7 +269,7 @@ class RisOrderController extends Controller
     public function viewer(RisOrder $risOrder)
     {
         abort_if(
-            !$risOrder->hasStudyUid(),
+            ! $risOrder->hasStudyUid(),
             404,
             'No DICOM study is associated with this order.'
         );

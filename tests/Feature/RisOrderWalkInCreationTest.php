@@ -5,19 +5,21 @@ namespace Tests\Feature;
 use App\Models\Branch;
 use App\Models\BranchSettings;
 use App\Models\RadiologyCategory;
-use App\Models\RadiologyTest;
 use App\Models\RisOrder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\FakesOrthanc;
 use Tests\TestCase;
 
 class RisOrderWalkInCreationTest extends TestCase
 {
-    use RefreshDatabase;
+    use FakesOrthanc, RefreshDatabase;
 
     protected User $user;
+
     protected Branch $branch;
-    protected RadiologyTest $test;
+
+    protected RadiologyCategory $category;
 
     protected function setUp(): void
     {
@@ -25,7 +27,6 @@ class RisOrderWalkInCreationTest extends TestCase
 
         // Create roles
         \Spatie\Permission\Models\Role::create(['name' => 'radiology-receptionist', 'guard_name' => 'web']);
-        \Spatie\Permission\Models\Role::create(['name' => 'patient', 'guard_name' => 'web']);
 
         // Create a branch with RIS enabled
         $this->branch = Branch::factory()->create();
@@ -34,19 +35,17 @@ class RisOrderWalkInCreationTest extends TestCase
             'ris_mode_enabled' => true,
         ]);
 
-        // Create a radiology category and test
-        $category = RadiologyCategory::factory()->create(['name' => 'X-Ray']);
-        $this->test = RadiologyTest::factory()->create([
-            'radiology_category_id' => $category->id,
-            'name' => 'Chest X-Ray',
-        ]);
+        // Create a radiology category (the order's modality)
+        $this->category = RadiologyCategory::factory()->create(['name' => 'X-Ray']);
 
         // Create a user with radiology-receptionist role
         $this->user = User::factory()->create();
         $this->user->assignRole('radiology-receptionist');
-        
+
         // Assign user to the branch
         $this->user->branches()->attach($this->branch->id);
+
+        $this->fakeOrthanc();
     }
 
     // Feature: standalone-ris, Property 2: Walk-in order creation without patient
@@ -65,7 +64,8 @@ class RisOrderWalkInCreationTest extends TestCase
             ];
 
             $data = array_merge($demographics, [
-                'radiology_test_id' => $this->test->id,
+                'radiology_category_id' => $this->category->id,
+                'dicom_file' => $this->dicomFile(),
                 'priority' => fake()->randomElement(['Routine', 'Urgent', 'STAT']),
                 'referring_clinician' => fake()->optional(0.7)->name(),
                 'referring_facility' => fake()->optional(0.7)->company(),
@@ -117,7 +117,8 @@ class RisOrderWalkInCreationTest extends TestCase
                 'subject_dob' => fake()->dateTimeBetween('-80 years', '-5 years')->format('Y-m-d'),
                 'subject_sex' => fake()->randomElement(['M', 'F', 'Other']),
                 'subject_phone' => fake()->phoneNumber(),
-                'radiology_test_id' => $this->test->id,
+                'radiology_category_id' => $this->category->id,
+                'dicom_file' => $this->dicomFile(),
                 'priority' => $invalidPriority,
             ];
 
@@ -127,7 +128,7 @@ class RisOrderWalkInCreationTest extends TestCase
 
             // Should fail validation and redirect back with errors
             $response->assertSessionHasErrors('priority');
-            
+
             // Verify no order was created with this invalid priority
             $this->assertDatabaseMissing('ris_orders', [
                 'subject_name' => $data['subject_name'],
@@ -144,7 +145,8 @@ class RisOrderWalkInCreationTest extends TestCase
                 'subject_dob' => fake()->dateTimeBetween('-80 years', '-5 years')->format('Y-m-d'),
                 'subject_sex' => fake()->randomElement(['M', 'F', 'Other']),
                 'subject_phone' => fake()->phoneNumber(),
-                'radiology_test_id' => $this->test->id,
+                'radiology_category_id' => $this->category->id,
+                'dicom_file' => $this->dicomFile(),
                 'priority' => $validPriority,
             ];
 
@@ -166,13 +168,14 @@ class RisOrderWalkInCreationTest extends TestCase
         // Run 100 iterations with random valid priorities to ensure consistency
         foreach (range(1, 100) as $_) {
             $validPriority = fake()->randomElement(['Routine', 'Urgent', 'STAT']);
-            
+
             $data = [
                 'subject_name' => fake()->name(),
                 'subject_dob' => fake()->dateTimeBetween('-80 years', '-5 years')->format('Y-m-d'),
                 'subject_sex' => fake()->randomElement(['M', 'F', 'Other']),
                 'subject_phone' => fake()->phoneNumber(),
-                'radiology_test_id' => $this->test->id,
+                'radiology_category_id' => $this->category->id,
+                'dicom_file' => $this->dicomFile(),
                 'priority' => $validPriority,
             ];
 

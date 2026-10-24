@@ -13,11 +13,34 @@
 
 <div class="page-wrapper">
     <div class="container-xl">
+        @if(!config('orthanc.url'))
+            <div class="alert alert-warning alert-dismissible mb-4">
+                <i class="ti tabler-alert-triangle me-2"></i>
+                <strong>DICOM archive not configured.</strong>
+                Set <code>ORTHANC_URL</code> in your environment before creating orders — every RIS order
+                requires a study upload.
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        @endif
+
+        @if($errors->any())
+            <div class="alert alert-danger alert-dismissible mb-4">
+                <i class="ti tabler-alert-circle me-2"></i>
+                <strong>The order was not created.</strong> Fix the following and try again:
+                <ul class="mb-0 mt-2">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        @endif
+
         <div class="row">
             <div class="col-md-12">
                 <div class="card">
                     <div class="card-body">
-                        <form action="{{ route('app.ris.orders.store') }}" method="POST">
+                        <form action="{{ route('app.ris.orders.store') }}" method="POST" enctype="multipart/form-data" id="ris-order-form">
                             @csrf
 
                             <h6 class="text-muted text-uppercase fw-semibold mb-3" style="font-size:.75rem;letter-spacing:.05em;">Patient Information</h6>
@@ -132,9 +155,30 @@
                                 @error('clinical_indication')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
 
+                            <hr class="my-4">
+
+                            <h6 class="text-muted text-uppercase fw-semibold mb-3" style="font-size:.75rem;letter-spacing:.05em;">DICOM Study</h6>
+                            <div class="alert alert-info d-flex align-items-start mb-3">
+                                <i class="ti tabler-info-circle me-2 fs-5"></i>
+                                <div>
+                                    The DICOM study is uploaded as part of this order. If the upload fails,
+                                    the order is not created and you will be returned here to try again.
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="dicom_file">DICOM File <span class="text-danger">*</span></label>
+                                <input type="file" class="form-control @error('dicom_file') is-invalid @enderror"
+                                       id="dicom_file" name="dicom_file" accept=".dcm,.zip" required>
+                                <div class="form-text">Supported formats: .dcm (single file) or .zip (multiple files). Max size: 500MB</div>
+                                <div id="dicom_file_summary" class="form-text text-primary fw-semibold mt-1" style="display:none;"></div>
+                                @error('dicom_file')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            </div>
+
                             <div class="form-footer">
                                 <a href="{{ route('app.ris.orders.index') }}" class="btn btn-link">Cancel</a>
-                                <button type="submit" class="btn btn-primary">Create Order</button>
+                                <button type="submit" class="btn btn-primary" id="risOrderSubmitBtn">
+                                    <i class="ti tabler-device-floppy me-1"></i> Create Order &amp; Upload Study
+                                </button>
                             </div>
                         </form>
                     </div>
@@ -143,4 +187,34 @@
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+document.getElementById('dicom_file').addEventListener('change', function () {
+    var summary = document.getElementById('dicom_file_summary');
+    var file = this.files[0];
+
+    if (!file) {
+        summary.style.display = 'none';
+        return;
+    }
+
+    var mb = (file.size / (1024 * 1024)).toFixed(1);
+    summary.textContent = 'Selected: ' + file.name + ' (' + mb + ' MB)';
+    summary.style.display = 'block';
+});
+
+// Uploads can be large and the archive is remote — guard against a double submit.
+document.getElementById('ris-order-form').addEventListener('submit', function (event) {
+    var btn = document.getElementById('risOrderSubmitBtn');
+    if (btn.dataset.submitting === '1') {
+        event.preventDefault();
+        return;
+    }
+    btn.dataset.submitting = '1';
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Uploading study…';
+});
+</script>
+@endpush
 @endsection

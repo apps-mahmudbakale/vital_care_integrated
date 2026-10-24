@@ -47,7 +47,7 @@
                     </div>
                     <div class="mb-3">
                         <small class="text-muted d-block">Default Rate per Report</small>
-                        <strong>₦{{ number_format($radiologist->rate_per_report, 2) }}</strong>
+                        <strong>{{ $radiologist->rate_per_report !== null ? '₦'.number_format($radiologist->rate_per_report, 2) : 'Not set' }}</strong>
                     </div>
                     <div>
                         <small class="text-muted d-block">Member Since</small>

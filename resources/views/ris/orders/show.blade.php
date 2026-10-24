@@ -148,12 +148,6 @@
                             @endif
                         @endif
 
-                        @if($risOrder->isAssigned() && !$risOrder->hasStudyUid())
-                            <button class="btn btn-sm btn-info w-100" data-bs-toggle="modal" data-bs-target="#uploadModal">
-                                <i class="ti tabler-upload me-1"></i> Upload DICOM Images
-                            </button>
-                        @endif
-
                         @if($risOrder->hasStudyUid())
                             <a href="{{ env('ORTHANC_URL','http://localhost:8042') }}/ohif/viewer?StudyInstanceUIDs={{ $risOrder->study_instance_uid }}"
                                class="btn btn-sm btn-info w-100" target="_blank">
@@ -176,48 +170,6 @@
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
-</div>
-
-{{-- ═══════════════════════════════════════════════════════════
-     UPLOAD DICOM MODAL
-═══════════════════════════════════════════════════════════ --}}
-<div class="modal fade" id="uploadModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title"><i class="ti tabler-upload me-2"></i>Upload DICOM Images</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <form id="uploadForm" enctype="multipart/form-data">
-                @csrf
-                <input type="hidden" name="ris_order_id" value="{{ $risOrder->id }}">
-                <div class="modal-body">
-                    <div class="alert alert-info d-flex align-items-center mb-3">
-                        <i class="ti tabler-info-circle me-2 fs-5"></i>
-                        <div><strong>Subject:</strong> {{ $risOrder->subject_name }} &nbsp;·&nbsp; <strong>Modality:</strong> {{ $risOrder->category?->name ?? $risOrder->test?->category?->name ?? '—' }}</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Select DICOM File(s)</label>
-                        <input type="file" class="form-control" id="dicom_file" name="dicom_file" accept=".dcm,.zip" required>
-                        <div class="form-text">Supported: .dcm or .zip (multiple files). Max 500MB.</div>
-                    </div>
-                    <div id="upload_progress" class="mb-3" style="display:none;">
-                        <div class="progress">
-                            <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width:0%"></div>
-                        </div>
-                        <small class="text-muted mt-1 d-block">Uploading to Orthanc server...</small>
-                    </div>
-                    <div id="upload_status" class="alert" style="display:none;"></div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="uploadBtn">
-                        <i class="ti tabler-upload me-1"></i> Upload
-                    </button>
-                </div>
-            </form>
         </div>
     </div>
 </div>
@@ -273,35 +225,10 @@
                 <form action="{{ route('app.ris.reports.store', $risOrder) }}" method="POST" id="ris-findings-form">
                     @csrf
 
-                    {{-- Radiologist selector --}}
                     @php
                         $currentUserRadiologist = \App\Models\RadiologistProfile::where('user_id', auth()->id())->where('is_active', true)->first();
-                        $isAdmin = auth()->user()->hasRole('admin');
                     @endphp
-                    <div class="mb-4 px-1">
-                        @if($isAdmin)
-                            <label class="form-label fw-bold text-heading"><i class="ti tabler-user-check me-1"></i> Reporting Radiologist <span class="text-danger">*</span></label>
-                            <select name="radiologist_profile_id" class="form-select" required>
-                                <option value="">-- Select Radiologist --</option>
-                                @foreach(\App\Models\RadiologistProfile::where('is_active', true)->with('user:id,firstname,lastname')->get() as $rad)
-                                    <option value="{{ $rad->id }}" {{ $risOrder->radiologistProfile?->id === $rad->id ? 'selected' : '' }}>
-                                        {{ $rad->user->firstname }} {{ $rad->user->lastname }}{{ $rad->specialization ? ' — '.$rad->specialization : '' }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        @elseif($currentUserRadiologist)
-                            <input type="hidden" name="radiologist_profile_id" value="{{ $currentUserRadiologist->id }}">
-                            <div class="alert alert-info d-flex align-items-center">
-                                <i class="ti tabler-user-check me-2 fs-4"></i>
-                                <div><strong>Reporting as:</strong> {{ $currentUserRadiologist->user->firstname }} {{ $currentUserRadiologist->user->lastname }}{{ $currentUserRadiologist->specialization ? ' ('.$currentUserRadiologist->specialization.')' : '' }}</div>
-                            </div>
-                        @else
-                            <div class="alert alert-warning d-flex align-items-center">
-                                <i class="ti tabler-alert-triangle me-2 fs-4"></i>
-                                <div><strong>Notice:</strong> You don't have a radiologist profile. Contact an administrator.</div>
-                            </div>
-                        @endif
-                    </div>
+                    <input type="hidden" name="radiologist_profile_id" value="{{ $risOrder->radiologist_profile_id ?? ($currentUserRadiologist?->id ?? '') }}">
 
                     {{-- OHIF Viewer --}}
                     @if($risOrder->hasStudyUid())
@@ -434,60 +361,6 @@
 @push('scripts')
 <style>.trix-button-group--file-tools { display: none !important; }</style>
 <script>
-// ── DICOM Upload ──────────────────────────────────────────────────────────────
-$(document).on('submit', '#uploadForm', function(e) {
-    e.preventDefault();
-    const formData = new FormData(this);
-    const btn = $('#uploadBtn');
-    const progress = $('#upload_progress');
-    const status = $('#upload_status');
-
-    btn.prop('disabled', true);
-    progress.show();
-    status.hide();
-
-    $.ajax({
-        url: '{{ route("api.dicom.upload") }}',
-        type: 'POST',
-        data: formData,
-        processData: false,
-        contentType: false,
-        xhr: function() {
-            const xhr = new window.XMLHttpRequest();
-            xhr.upload.addEventListener('progress', function(e) {
-                if (e.lengthComputable) {
-                    progress.find('.progress-bar').css('width', (e.loaded / e.total * 100) + '%');
-                }
-            });
-            return xhr;
-        },
-        success: function(res) {
-            if (res.success) {
-                status.removeClass('alert-danger').addClass('alert-success')
-                    .html('<i class="ti tabler-check me-2"></i>' + res.message).show();
-                setTimeout(() => {
-                    $('#uploadModal').modal('hide');
-                    Swal.fire({ title: 'Uploaded!', text: 'DICOM images linked successfully.', icon: 'success', timer: 2000, showConfirmButton: false })
-                        .then(() => location.reload());
-                }, 1000);
-            } else {
-                status.removeClass('alert-success').addClass('alert-danger')
-                    .html('<i class="ti tabler-alert-circle me-2"></i>' + res.message).show();
-            }
-        },
-        error: function(xhr) {
-            const msg = xhr.responseJSON?.message ?? 'Upload failed. Please try again.';
-            status.removeClass('alert-success').addClass('alert-danger')
-                .html('<i class="ti tabler-alert-circle me-2"></i>' + msg).show();
-        },
-        complete: function() {
-            btn.prop('disabled', false);
-            progress.hide();
-            progress.find('.progress-bar').css('width', '0%');
-        }
-    });
-});
-
 // ── OHIF Viewer fullscreen ────────────────────────────────────────────────────
 function expandRisViewer() {
     const overlay = document.getElementById('ris-viewer-fullscreen-overlay');

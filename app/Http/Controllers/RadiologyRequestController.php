@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\RadiologyRequest;
 use App\Models\RadiologyResult;
+use App\Services\ServiceRequestHandler;
 use App\Settings\SystemSettings;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use App\Services\ServiceRequestHandler;
 
 class RadiologyRequestController extends Controller
 {
@@ -59,6 +59,7 @@ class RadiologyRequestController extends Controller
         if (request()->ajax()) {
             return view('radiology-requests.show-modal', compact('radiologyRequest'));
         }
+
         return view('radiology-requests.show', compact('radiologyRequest'));
     }
 
@@ -68,6 +69,7 @@ class RadiologyRequestController extends Controller
         if (request()->ajax()) {
             return view('radiology-requests.edit-modal', compact('radiologyRequest', 'radiologyTests'));
         }
+
         return view('radiology-requests.edit', compact('radiologyRequest', 'radiologyTests'));
     }
 
@@ -86,6 +88,7 @@ class RadiologyRequestController extends Controller
     public function destroy(RadiologyRequest $radiologyRequest)
     {
         $radiologyRequest->delete();
+
         return back()->with('success', 'Radiology request deleted successfully.');
     }
 
@@ -94,6 +97,7 @@ class RadiologyRequestController extends Controller
         if (request()->ajax()) {
             return view('radiology-requests.add-study-uid-modal', compact('radiologyRequest'));
         }
+
         return view('radiology-requests.add-study-uid', compact('radiologyRequest'));
     }
 
@@ -104,49 +108,49 @@ class RadiologyRequestController extends Controller
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('radiology_requests', 'study_instance_uid')->ignore($radiologyRequest->id)
-            ]
+                Rule::unique('radiology_requests', 'study_instance_uid')->ignore($radiologyRequest->id),
+            ],
         ];
 
         $request->validate($validationRules);
 
         try {
             $updated = $radiologyRequest->update([
-                'study_instance_uid' => $request->study_instance_uid
+                'study_instance_uid' => $request->study_instance_uid,
             ]);
 
-            if (!$updated) {
+            if (! $updated) {
                 throw new \Exception('Failed to update the record');
             }
 
             if ($request->ajax()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Study Instance UID added successfully. You can now record findings.'
+                    'message' => 'Study Instance UID added successfully. You can now record findings.',
                 ]);
             }
 
             return back()->with('success', 'Study Instance UID added successfully. You can now record findings.');
         } catch (\Exception $e) {
-            \Log::error('StudyInstanceUID save error: ' . $e->getMessage());
-            
+            \Log::error('StudyInstanceUID save error: '.$e->getMessage());
+
             if ($request->ajax()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Failed to save Study Instance UID: ' . $e->getMessage()
+                    'message' => 'Failed to save Study Instance UID: '.$e->getMessage(),
                 ], 422);
             }
-            
-            return back()->withErrors(['study_instance_uid' => 'Failed to save Study Instance UID: ' . $e->getMessage()]);
+
+            return back()->withErrors(['study_instance_uid' => 'Failed to save Study Instance UID: '.$e->getMessage()]);
         }
     }
 
     public function findings(RadiologyRequest $radiologyRequest)
     {
-        $serviceHandler = new ServiceRequestHandler();
-        $service = "Radiology:" . $radiologyRequest->test->name;
+        $serviceHandler = new ServiceRequestHandler;
+        $service = 'Radiology:'.$radiologyRequest->test->name;
         $paid = $serviceHandler->isBilled($radiologyRequest->radiology_test_id, $service, $radiologyRequest->request_ref);
-        if (!$paid) {
+        if (! $paid) {
             return "<script>
                 $('#global-modal').modal('hide');
                 Swal.fire({
@@ -160,12 +164,12 @@ class RadiologyRequestController extends Controller
         }
 
         // Check if non-admin user has radiologist profile
-        if (!auth()->user()->hasRole('admin')) {
+        if (! auth()->user()->hasRole('admin')) {
             $hasRadiologistProfile = \App\Models\RadiologistProfile::where('user_id', auth()->id())
                 ->where('is_active', true)
                 ->exists();
-            
-            if (!$hasRadiologistProfile) {
+
+            if (! $hasRadiologistProfile) {
                 return "<script>
                     $('#global-modal').modal('hide');
                     Swal.fire({
@@ -178,8 +182,9 @@ class RadiologyRequestController extends Controller
                 </script>";
             }
         }
-        
+
         $radiologyRequest->load(['patient.user', 'test', 'result']);
+
         return view('radiology-requests.findings', compact('radiologyRequest'));
     }
 
@@ -193,11 +198,11 @@ class RadiologyRequestController extends Controller
 
         $radiologyRequest = RadiologyRequest::findOrFail($request->radiology_request_id);
 
-        if (!$radiologyRequest->isPaid()) {
+        if (! $radiologyRequest->isPaid()) {
             return back()->with('error', 'Cannot save findings. Payment is required.');
         }
 
-        if (!$radiologyRequest->study_instance_uid) {
+        if (! $radiologyRequest->study_instance_uid) {
             return back()->with('error', 'Study Instance UID is required before adding findings.');
         }
 
@@ -214,38 +219,14 @@ class RadiologyRequestController extends Controller
             $data
         );
 
-        // Create earning record for radiologist
-        $radiologist = \App\Models\RadiologistProfile::findOrFail($request->radiologist_profile_id);
-        
-        // Get the category-specific rate or fall back to default rate
-        $test = $radiologyRequest->test;
-        $categoryId = $test->radiology_category_id;
-        $ratePerReport = $radiologist->getRateForCategory($categoryId);
-        
-        if (!$ratePerReport) {
-            return back()->with('error', 'Radiologist profile does not have a rate set for this imaging category. Please update the radiologist profile.');
-        }
-        
-        $earning = \App\Models\RadiologistEarning::updateOrCreate(
-            ['radiology_result_id' => $result->id],
-            [
-                'radiologist_profile_id' => $radiologist->id,
-                'amount' => $ratePerReport,
-                'status' => 'pending',
-            ]
-        );
-
-        \Log::info('Radiologist earning created', [
-            'earning_id' => $earning->id,
-            'radiologist_id' => $radiologist->id,
-            'amount' => $ratePerReport,
+        \Log::info('Radiology findings saved', [
             'result_id' => $result->id,
-            'category_id' => $categoryId,
+            'request_id' => $radiologyRequest->id,
         ]);
 
         $radiologyRequest->update([
             'status' => 'Completed',
-            'findings' => $request->findings
+            'findings' => $request->findings,
         ]);
 
         return redirect()->route('app.radiology-requests.index')->with('success', 'Radiology findings saved successfully.');
@@ -254,17 +235,17 @@ class RadiologyRequestController extends Controller
     public function print(RadiologyRequest $radiologyRequest, SystemSettings $settings)
     {
         $radiologyRequest->load(['patient.user', 'test']);
-        
+
         $result = RadiologyResult::where('radiology_request_id', $radiologyRequest->id)
             ->with(['approvedBy', 'user'])
             ->first();
 
-        if (!$result) {
+        if (! $result) {
             return back()->with('error', 'Result not found.');
         }
 
-        if (!$result->is_approved) {
-             return back()->with('error', 'Result must be approved before printing.');
+        if (! $result->is_approved) {
+            return back()->with('error', 'Result must be approved before printing.');
         }
 
         return view('radiology-requests.print', compact('radiologyRequest', 'result', 'settings'));
@@ -280,7 +261,7 @@ class RadiologyRequestController extends Controller
                 'approved_by' => auth()->id(),
                 'approved_at' => now(),
             ]);
-            
+
             return back()->with('success', 'Radiology result approved successfully.');
         }
 
@@ -290,29 +271,29 @@ class RadiologyRequestController extends Controller
     public function weasisManifest(RadiologyRequest $radiologyRequest)
     {
         $result = $radiologyRequest->result;
-        if (!$result || !$result->image) {
+        if (! $result || ! $result->image) {
             abort(404, 'No images found for this request.');
         }
 
         $basePath = $result->image;
-        $fullPath = storage_path('app/public/' . $basePath);
-        
+        $fullPath = storage_path('app/public/'.$basePath);
+
         $files = [];
-        if (!is_dir($fullPath)) {
+        if (! is_dir($fullPath)) {
             // Single file
             $files[] = [
                 'name' => basename($basePath),
-                'url' => asset('storage/' . $basePath)
+                'url' => asset('storage/'.$basePath),
             ];
         } else {
             // Directory - scan for files
             $allFiles = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($fullPath));
             foreach ($allFiles as $file) {
                 if ($file->isFile() && $file->getFilename() !== '.DS_Store') {
-                    $relative = str_replace($fullPath . DIRECTORY_SEPARATOR, '', $file->getPathname());
+                    $relative = str_replace($fullPath.DIRECTORY_SEPARATOR, '', $file->getPathname());
                     $files[] = [
                         'name' => str_replace(DIRECTORY_SEPARATOR, '/', $relative),
-                        'url' => asset('storage/' . $basePath . '/' . str_replace(DIRECTORY_SEPARATOR, '/', $relative))
+                        'url' => asset('storage/'.$basePath.'/'.str_replace(DIRECTORY_SEPARATOR, '/', $relative)),
                     ];
                 }
             }
@@ -320,7 +301,7 @@ class RadiologyRequestController extends Controller
 
         return response()->view('radiology-requests.weasis-xml', [
             'radiologyRequest' => $radiologyRequest,
-            'files' => $files
+            'files' => $files,
         ])->header('Content-Type', 'application/xml');
     }
 }

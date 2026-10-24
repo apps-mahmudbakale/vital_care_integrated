@@ -8,11 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 class RadiologistProfile extends Model
 {
     use HasFactory;
+
     protected $fillable = [
         'user_id',
         'license_number',
         'specialization',
         'is_active',
+        'rate_per_report',
     ];
 
     protected $casts = [
@@ -50,13 +52,28 @@ class RadiologistProfile extends Model
         return $this->hasMany(RadiologistCategoryRate::class);
     }
 
-    public function getRateForCategory($categoryId)
+    /**
+     * Resolve what this radiologist earns for a single report in an imaging category.
+     *
+     * A category-specific rate always wins; the radiologist's default
+     * rate_per_report is the fallback for any modality they have not priced.
+     *
+     * Returns null when the radiologist has no usable rate for the study, which
+     * callers treat as "unrated" and block on — so a missing rate can never
+     * silently produce a study-less earning. An explicit zero is treated the
+     * same as missing, since it is never a deliberate price point here.
+     */
+    public function getRateForCategory(?int $categoryId): ?float
     {
-        $rate = $this->categoryRates()
-            ->where('radiology_category_id', $categoryId)
-            ->first();
+        $rate = $categoryId
+            ? $this->categoryRates()
+                ->where('radiology_category_id', $categoryId)
+                ->value('rate_per_report')
+            : null;
 
-        return $rate?->rate_per_report;
+        $rate ??= $this->rate_per_report;
+
+        return $rate !== null && (float) $rate > 0 ? (float) $rate : null;
     }
 
     public function getTotalEarningsAttribute()
@@ -64,6 +81,7 @@ class RadiologistProfile extends Model
         if ($this->relationLoaded('earnings')) {
             return $this->earnings->where('status', 'paid')->sum('amount');
         }
+
         return $this->earnings()->where('status', 'paid')->sum('amount');
     }
 
@@ -72,6 +90,7 @@ class RadiologistProfile extends Model
         if ($this->relationLoaded('earnings')) {
             return $this->earnings->where('status', 'pending')->sum('amount');
         }
+
         return $this->earnings()->where('status', 'pending')->sum('amount');
     }
 
@@ -79,6 +98,7 @@ class RadiologistProfile extends Model
     {
         $radiology = $this->relationLoaded('results') ? $this->results->count() : $this->results()->count();
         $ris = $this->relationLoaded('risReports') ? $this->risReports->count() : $this->risReports()->count();
+
         return $radiology + $ris;
     }
 }

@@ -73,6 +73,19 @@
                         {{-- Modality Rates --}}
                         <h6 class="text-muted text-uppercase fw-semibold mb-1" style="font-size:.75rem;letter-spacing:.05em;">Modality Rates</h6>
                         <p class="text-muted small mb-3">Rate per report for each imaging modality. Used to calculate radiologist earnings.</p>
+                        <div class="mb-3">
+                            <label for="rate_per_report" class="form-label">Default Rate per Report (₦)</label>
+                            <input type="number" step="0.01" min="0"
+                                name="rate_per_report"
+                                id="rate_per_report"
+                                class="form-control @error('rate_per_report') is-invalid @enderror"
+                                placeholder="0.00"
+                                value="{{ old('rate_per_report', $radiologist->rate_per_report) }}">
+                            <div class="form-text">Applies to any modality left blank below. Studies can only be reported once a usable rate resolves, so set this or price each modality.</div>
+                            @error('rate_per_report')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
                         <div class="table-responsive">
                             <table class="table table-sm table-bordered">
                                 <thead class="table-light">
