@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('branch_settings', function (Blueprint $table) {
-            $table->boolean('ris_mode_enabled')->default(true)->after('auto_checkin');
+            $table->boolean('ris_mode_enabled')->default(true);
         });
     }
 

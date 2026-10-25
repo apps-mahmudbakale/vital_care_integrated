@@ -8,7 +8,6 @@ use App\Models\LabRequest;
 use App\Models\DrugRequest;
 use App\Models\Billing;
 use App\Models\Payment;
-use App\Models\CheckIn;
 use App\Models\RadiologistProfile;
 use App\Models\RadiologistEarning;
 use App\Models\CashPoint;
@@ -43,18 +42,12 @@ class ReportController extends Controller
 
         $data = [
             'total_patients' => $scope(Patient::query())->whereBetween('created_at', [$startDate, $endDate])->count(),
-            'total_check_ins' => $scope(CheckIn::query())->whereBetween('check_in_date', [$startDate, $endDate])->count(),
             'total_revenue' => Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount'),
             'total_billings' => $scope(Billing::query())->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
             'outstanding_balance' => $scope(Billing::query())->where('status', 0)->sum('amount'),
             'patients_by_gender' => $scope(Patient::query())->selectRaw('gender, COUNT(*) as count')
                 ->whereBetween('created_at', [$startDate, $endDate])
                 ->groupBy('gender')
-                ->get(),
-            'daily_check_ins' => $scope(CheckIn::query())->selectRaw('DATE(check_in_date) as date, COUNT(*) as count')
-                ->whereBetween('check_in_date', [$startDate, $endDate])
-                ->groupBy('date')
-                ->orderBy('date')
                 ->get(),
             'start_date' => $startDate,
             'end_date' => $endDate,

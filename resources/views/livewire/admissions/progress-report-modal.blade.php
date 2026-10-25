@@ -486,48 +486,6 @@
             $(this).closest('.prescription-entry').remove();
         });
 
-        // Dynamic Drug Fetching
-        $(document).on('change', '.location-select', function() {
-            let storeId = $(this).val();
-            let container = $(this).closest('.prescription-entry');
-            let genericSelect = container.find('.generic-select');
-            let brandSelect = container.find('.brand-select');
-
-            genericSelect.prop('disabled', true).empty().append('<option value="">Loading...</option>');
-            brandSelect.prop('disabled', true).empty().append('<option value="">Loading...</option>');
-
-            if (storeId) {
-                $.ajax({
-                    url: '/app/checkins/charting/drugs/' + storeId,
-                    type: 'GET',
-                    success: function(response) {
-                        genericSelect.empty().append('<option value="">Select Generic</option>');
-                        brandSelect.empty().append('<option value="">Select Brand</option>');
-
-                        if (response.generics.length > 0) {
-                            $.each(response.generics, function(key, value) {
-                                genericSelect.append('<option value="' + value.id + '">' + value.name + '</option>');
-                            });
-                            genericSelect.prop('disabled', false);
-                        }
-
-                        if (response.brands.length > 0) {
-                            $.each(response.brands, function(key, value) {
-                                brandSelect.append('<option value="' + value.id + '">' + value.name + '</option>');
-                            });
-                            brandSelect.prop('disabled', false);
-                        }
-                    },
-                    error: function() {
-                        genericSelect.empty().append('<option value="">Error loading</option>');
-                        brandSelect.empty().append('<option value="">Error loading</option>');
-                    }
-                });
-            } else {
-                genericSelect.empty().append('<option value="">Select Generic</option>');
-                brandSelect.empty().append('<option value="">Select Brand</option>');
-            }
-        });
     });
 
     document.addEventListener('click', function (e) {

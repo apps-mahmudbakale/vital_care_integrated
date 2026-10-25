@@ -179,10 +179,6 @@
                     </div>
                     <div class="mt-3">
                         <div class="d-flex justify-content-between mb-2">
-                            <span class="text-muted">Today's Check-ins:</span>
-                            <span class="fw-bold">{{ \App\Models\CheckIn::whereDate('check_in_date', today())->count() }}</span>
-                        </div>
-                        <div class="d-flex justify-content-between mb-2">
                             <span class="text-muted">Today's Revenue:</span>
                             <span class="fw-bold">₦{{ number_format(\App\Models\Payment::whereDate('created_at', today())->sum('paying_amount'), 2) }}</span>
                         </div>

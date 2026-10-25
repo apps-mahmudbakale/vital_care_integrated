@@ -18,7 +18,6 @@ return new class extends Migration
             $table->boolean('show_admission')->nullable();
             $table->boolean('show_appointments')->nullable();
             $table->string('clinic_type', 50)->nullable();
-            $table->boolean('auto_checkin')->nullable();
             $table->timestamps();
         });
     }

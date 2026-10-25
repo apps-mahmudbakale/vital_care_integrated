@@ -354,38 +354,6 @@
                     </div>
                     <!-- /Next of Kin -->
 
-                    <!-- Activity Timeline -->
-                    <div class="card card-action mb-6">
-                        <div class="card-header align-items-center">
-                            <h5 class="card-action-title mb-0">
-                                <i class="icon-base ti tabler-chart-bar-popular icon-lg me-4"></i>Activity Timeline
-                            </h5>
-                        </div>
-                        <div class="card-body pt-3">
-                            <ul class="timeline mb-0">
-                                @forelse($patient->checkIns()->latest()->take(5)->get() as $checkIn)
-                                <li class="timeline-item timeline-item-transparent {{ $loop->last ? 'border-transparent' : '' }}">
-                                    <span class="timeline-point timeline-point-primary"></span>
-                                    <div class="timeline-event">
-                                        <div class="timeline-header mb-1">
-                                            <h6 class="mb-0">Visit / Attendance</h6>
-                                            <small class="text-body-secondary">{{ $checkIn->created_at->diffForHumans() }}</small>
-                                        </div>
-                                        <p class="mb-2">Patient checked in for consultation/procedure.</p>
-                                    </div>
-                                </li>
-                                @empty
-                                <li class="timeline-item timeline-item-transparent border-transparent">
-                                    <span class="timeline-point timeline-point-secondary"></span>
-                                    <div class="timeline-event">
-                                        <p class="mb-0 text-muted">No recent activities found.</p>
-                                    </div>
-                                </li>
-                                @endforelse
-                            </ul>
-                        </div>
-                    </div>
-                    <!--/ Activity Timeline -->
                 </div>
             </div>
         </div>

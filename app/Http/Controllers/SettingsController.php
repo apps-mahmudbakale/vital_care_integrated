@@ -20,7 +20,6 @@ class SettingsController extends Controller
         $settings->system_phone = $request->input('system_phone');
         $settings->system_address = $request->input('system_address');
         $settings->hospital_number_prefix = $request->input('hospital_number_prefix');
-        $settings->auto_checkin = $request->boolean('auto_checkin');
         $settings->insurance_billers = $request->boolean('insurance_billers');
         $settings->clinic_type = $request->input('clinic_type');
 

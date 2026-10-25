@@ -17,19 +17,13 @@ class VisitHistory extends Component
 
     public function render()
     {
-        $checkIns = $this->patient->checkIns()->with(['clinic', 'appointmentType', 'specialty', 'appointment'])->latest('check_in_date')->get()->map(function($item) {
-            $item->type = 'Visit';
-            $item->date = $item->check_in_date;
-            return $item;
-        });
-
-        $appointments = $this->patient->appointments()->with(['clinic', 'appointmentType', 'specialty'])->whereNotIn('status', ['Checked-in'])->get()->map(function($item) {
+        $appointments = $this->patient->appointments()->with(['clinic', 'appointmentType', 'specialty'])->get()->map(function($item) {
             $item->type = 'Appointment';
             $item->date = $item->start_at;
             return $item;
         });
 
-        $history = $checkIns->concat($appointments)->sortByDesc('date');
+        $history = $appointments->sortByDesc('date');
 
         return view('livewire.visit-history', [
             'history' => $history

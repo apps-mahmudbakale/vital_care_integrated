@@ -81,10 +81,6 @@
 
                                 <div class="col-md-6 mb-3">
                                      <label class="form-label d-block">&nbsp;</label>
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" id="auto_checkin" name="auto_checkin" value="1" {{ $settings->auto_checkin ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="auto_checkin">Auto Check-in</label>
-                                    </div>
                                      <div class="form-check form-switch mb-2">
                                         <input class="form-check-input" type="checkbox" id="insurance_billers" name="insurance_billers" value="1" {{ $settings->insurance_billers ? 'checked' : '' }}>
                                         <label class="form-check-label" for="insurance_billers">Insurance Billers</label>

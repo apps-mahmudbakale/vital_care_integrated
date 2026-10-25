@@ -59,22 +59,6 @@
             <div class="card">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
-                        <div class="avatar avatar-md me-3 bg-label-success">
-                            <i class="ti tabler-clipboard-check icon-md"></i>
-                        </div>
-                        <div>
-                            <small class="text-muted d-block">Total Check-ins</small>
-                            <h4 class="mb-0">{{ number_format($total_check_ins) }}</h4>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="card">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
                         <div class="avatar avatar-md me-3 bg-label-info">
                             <i class="ti tabler-currency-naira icon-md"></i>
                         </div>
@@ -116,17 +100,6 @@
                 </div>
             </div>
         </div>
-
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0">Daily Check-ins</h5>
-                </div>
-                <div class="card-body">
-                    <canvas id="checkInsChart"></canvas>
-                </div>
-            </div>
-        </div>
     </div>
 </div>
 
@@ -142,21 +115,6 @@ new Chart(genderCtx, {
         datasets: [{
             data: {!! json_encode($patients_by_gender->pluck('count')) !!},
             backgroundColor: ['#696cff', '#ff3e1d', '#ffab00']
-        }]
-    }
-});
-
-// Check-ins Chart
-const checkInsCtx = document.getElementById('checkInsChart').getContext('2d');
-new Chart(checkInsCtx, {
-    type: 'line',
-    data: {
-        labels: {!! json_encode($daily_check_ins->pluck('date')) !!},
-        datasets: [{
-            label: 'Check-ins',
-            data: {!! json_encode($daily_check_ins->pluck('count')) !!},
-            borderColor: '#696cff',
-            tension: 0.4
         }]
     }
 });

@@ -41,7 +41,6 @@
                         <select class="form-select" wire:model.live="status_filter">
                             <option value="">All Statuses</option>
                             <option value="Scheduled">Scheduled</option>
-                            <option value="Checked-in">Checked-in</option>
                             <option value="In Progress">In Progress</option>
                             <option value="Completed">Completed</option>
                             <option value="Cancelled">Cancelled</option>
@@ -91,7 +90,6 @@
                                         @php
                                             $statusClass = match($appointment->status) {
                                                 'Scheduled' => 'bg-label-primary',
-                                                'Checked-in' => 'bg-label-info',
                                                 'In Progress' => 'bg-label-warning',
                                                 'Completed' => 'bg-label-success',
                                                 'Cancelled' => 'bg-label-danger',
@@ -106,51 +104,6 @@
                                                 <i class="ti tabler-dots-vertical"></i>
                                             </button>
                                             <ul class="dropdown-menu dropdown-menu-end">
-                                                @php
-                                                    $checkIn = $appointment->checkIn;
-                                                    dd($checkIn);
-                                                    $isCharted = $checkIn?->status === 'completed';
-                                                    $canEdit = $isCharted && $checkIn->charted_at && now()->diffInHours($checkIn->charted_at, false) <= 3;
-                                                @endphp
-
-                                                {{-- Chart / Edit Chart --}}
-                                                @if(!$isCharted && $checkIn)
-                                                    <li>
-                                                        <a class="dropdown-item" href="{{ route('app.checkins.complaint', $checkIn->id) }}">
-                                                            <i class="ti tabler-notes-medical me-1"></i> Chart
-                                                        </a>
-                                                    </li>
-                                                @elseif($isCharted && $canEdit)
-                                                    <li>
-                                                        <a class="dropdown-item text-warning" href="{{ route('app.checkins.complaint', $checkIn->id) }}">
-                                                            <i class="ti tabler-edit me-1"></i> Edit Chart
-                                                            <small class="text-muted d-block" style="font-size:0.7rem;">
-                                                                Editable for {{ 3 - (int) now()->diffInHours($checkIn->charted_at, false) }}h more
-                                                            </small>
-                                                        </a>
-                                                    </li>
-                                                @elseif($isCharted)
-                                                    <li>
-                                                        <span class="dropdown-item text-muted disabled">
-                                                            <i class="ti tabler-lock me-1"></i> Chart Locked
-                                                        </span>
-                                                    </li>
-                                                @endif
-
-                                                {{-- View Chart --}}
-                                                @if($checkIn)
-                                                    <li>
-                                                        <a class="dropdown-item" href="{{ route('app.checkins.complaint', $checkIn->id) }}{{ $isCharted && !$canEdit ? '?view=1' : '' }}">
-                                                            <i class="ti tabler-eye me-1"></i> View Chart
-                                                        </a>
-                                                    </li>
-                                                @endif
-
-                                                <li><hr class="dropdown-divider"></li>
-
-                                                <li><a class="dropdown-item" href="javascript:void(0)" wire:click="updateStatus({{ $appointment->id }}, 'Checked-in')">
-                                                    <i class="ti tabler-user-check me-1"></i> Check-in
-                                                </a></li>
                                                 <li><a class="dropdown-item" href="javascript:void(0)" wire:click="updateStatus({{ $appointment->id }}, 'Completed')">
                                                     <i class="ti tabler-check me-1"></i> Mark Completed
                                                 </a></li>
@@ -296,24 +249,6 @@
                     if (calendar) calendar.refetchEvents();
                 });
 
-                Livewire.on('confirm-checkin', (data) => {
-                    Swal.fire({
-                        title: 'Start Visit?',
-                        text: `Would you like to start the visit for ${data.patient} now?`,
-                        icon: 'question',
-                        showCancelButton: true,
-                        confirmButtonText: 'Yes, Start Visit',
-                        customClass: {
-                            confirmButton: 'btn btn-primary me-3',
-                            cancelButton: 'btn btn-label-secondary'
-                        },
-                        buttonsStyling: false
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            @this.call('checkIn', data.id);
-                        }
-                    });
-                });
             });
         </script>
     @endpush

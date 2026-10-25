@@ -230,9 +230,7 @@ class PatientController extends Controller
         // Load patient without branch scoping to allow access from any branch
         $patient = \App\Models\Patient::withoutGlobalScope(\App\Models\Scopes\BranchScope::class)->find($patient->id);
         
-        $patient->load(['user', 'religion', 'hmo', 'checkIns' => function($query) {
-        $query->latest();
-    }, 'wallet', 'transactions' => function($query) {
+        $patient->load(['user', 'religion', 'hmo', 'wallet', 'transactions' => function($query) {
         $query->latest();
     }, 'vitals' => function($query) {
         $query->latest();

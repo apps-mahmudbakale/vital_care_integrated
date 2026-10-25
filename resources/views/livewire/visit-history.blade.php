@@ -16,68 +16,21 @@
                 @forelse($history as $item)
                 <tr>
                     <td>{{ \Carbon\Carbon::parse($item->date)->format('d M Y') }}</td>
-                    <td><span class="badge bg-{{ $item->type == 'Visit' ? 'primary' : 'secondary' }}">{{ $item->type }}</span></td>
+                    <td><span class="badge bg-secondary">Appointment</span></td>
                     <td>{{ $item->clinic->name ?? '-' }}</td>
                     <td>{{ $item->appointmentType->name ?? '-' }}</td>
                     <td>{{ $item->specialty->name ?? '-' }}</td>
 
                     <td>
-                        @if($item->type == 'Visit')
-                            <span class="badge bg-label-success">Visit ({{ $item->appointment->status ?? 'Completed' }})</span>
-                        @else
-                            <span class="badge bg-label-info">Appt: {{ $item->status }}</span>
-                        @endif
+                        <span class="badge bg-label-info">Appt: {{ $item->status }}</span>
                     </td>
                     <td>
-                        @if($item->type == 'Visit')
-                        @php
-                            $isCharted = $item->status === 'completed';
-                            $withinWindow = $isCharted && now()->diffInHours($item->charted_at, false) <= 3;
-                        @endphp
-
-                        <div class="d-inline-block">
-                            <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                              <i class="icon-base ti tabler-dots-vertical icon-md"></i>
-                            </a>
-                            <div class="dropdown-menu dropdown-menu-end m-0">
-                                @if($item->status != 'completed')
-                                    <a href="javascript:;"
-                                        class="dropdown-item"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#global-modal"
-                                        data-url="{{ route('app.checkins.complaint', $item->id) }}">
-                                        <i class="ti tabler-clipboard-text me-1"></i> Chart
-                                    </a>
-                                @elseif($withinWindow)
-                                    <a href="javascript:;"
-                                        class="dropdown-item"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#global-modal"
-                                        data-url="{{ route('app.checkins.complaint', $item->id) }}">
-                                        <i class="ti tabler-edit me-1"></i> Edit Chart
-                                    </a>
-                                @else
-                                    <span class="dropdown-item text-muted disabled">
-                                        <i class="ti tabler-lock me-1"></i> Chart Locked
-                                    </span>
-                                @endif
-                                <a href="javascript:;"
-                                    class="dropdown-item"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#global-modal"
-                                    data-url="{{ route('app.checkins.view', $item->id) }}">
-                                    <i class="ti tabler-eye me-1"></i> View
-                                </a>
-                            </div>
-                        </div>
-                        @else
-                           <span class="text-muted small">N/A</span>
-                        @endif
+                        <span class="text-muted small">N/A</span>
                     </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="text-center text-muted py-5">No history found.</td>
+                    <td colspan="7" class="text-center text-muted py-5">No history found.</td>
                 </tr>
                 @endforelse
             </tbody>

@@ -41,7 +41,7 @@ class Branch extends Model
     public function branchAwareRecordsExist(): bool
     {
         $tables = [
-            'patients', 'admissions', 'check_ins', 'appointments',
+            'patients', 'admissions', 'appointments',
             'lab_requests', 'radiology_requests', 'drug_requests',
             'consumable_requests', 'dialysis_sessions', 'procedure_orders',
             'antenatal_enrollments', 'billings',

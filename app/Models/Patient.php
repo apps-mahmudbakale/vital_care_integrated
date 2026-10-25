@@ -87,17 +87,6 @@ class Patient extends Model
     }
 
 
-    public function isCheckedInToday()
-    {
-        $today = Carbon::today();
-        return $this->checkIns()->whereDate('check_in_date', $today)->exists();
-    }
-
-    public function checkIns()
-    {
-        return $this->hasMany(CheckIn::class);
-    }
-
     public function appointments()
     {
         return $this->hasMany(Appointment::class);
@@ -147,18 +136,6 @@ class Patient extends Model
     {
         return $this->wallet->balance >= $amount;
     }
-
-    public function lastVisitMoreThanFiveDays()
-    {
-        $lastVisit = $this->checkIns()->latest()->first(); // Assuming you have a `visits` relationship
-
-        if (!$lastVisit) {
-            return true; // If no visits, allow check-in
-        }
-
-        return now()->diffInDays($lastVisit->created_at) > 5;
-    }
-
 
     public function billings()
     {

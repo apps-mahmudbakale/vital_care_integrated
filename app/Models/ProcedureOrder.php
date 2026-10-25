@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class ProcedureOrder extends Model
 {
     protected $fillable = [
-        'branch_id', 'check_in_id', 'patient_id', 'procedure_id',
+        'branch_id', 'patient_id', 'procedure_id',
         'icd_10_id', 'notes', 'status', 'start_time', 'end_time', 'user_id',
     ];
 
@@ -18,7 +18,6 @@ class ProcedureOrder extends Model
 
     public function patient()        { return $this->belongsTo(Patient::class); }
     public function procedure()      { return $this->belongsTo(Procedure::class); }
-    public function checkIn()        { return $this->belongsTo(CheckIn::class); }
     public function user()           { return $this->belongsTo(User::class); }
     public function branch()         { return $this->belongsTo(Branch::class); }
     public function notes()          { return $this->hasMany(ProcedureNote::class); }

@@ -10,7 +10,6 @@ class InvestigationOrder extends Model
     use HasFactory;
 
     protected $fillable = [
-        'check_in_id',
         'patient_id',
         'investigatable_id',
         'investigatable_type',
@@ -22,11 +21,6 @@ class InvestigationOrder extends Model
     public function investigatable()
     {
         return $this->morphTo();
-    }
-
-    public function checkIn()
-    {
-        return $this->belongsTo(CheckIn::class);
     }
 
     public function patient()

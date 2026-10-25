@@ -29,7 +29,6 @@ class SystemSettings extends Settings
     public ?string $system_logo;
     public string $system_address;
     public string $hospital_number_prefix;
-    public bool $auto_checkin;
     public bool $insurance_billers;
     public string $clinic_type;
 

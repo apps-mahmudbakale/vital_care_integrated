@@ -9,7 +9,7 @@ class DrugRequest extends Model
     protected $fillable = [
         'branch_id', 'patient_id', 'drug_id', 'quantity', 'dosage',
         'instruction', 'status', 'user_id', 'bill_ref', 'store_id',
-        'frequency', 'duration', 'duration_unit', 'notes', 'check_in_id', 'generic_id',
+        'frequency', 'duration', 'duration_unit', 'notes', 'generic_id',
     ];
 
     public function patient()  { return $this->belongsTo(Patient::class); }
@@ -17,6 +17,5 @@ class DrugRequest extends Model
     public function generic()  { return $this->belongsTo(DrugGeneric::class, 'generic_id'); }
     public function store()    { return $this->belongsTo(PharmacyStore::class, 'store_id'); }
     public function user()     { return $this->belongsTo(User::class); }
-    public function checkIn()  { return $this->belongsTo(CheckIn::class); }
     public function branch()   { return $this->belongsTo(Branch::class); }
 }

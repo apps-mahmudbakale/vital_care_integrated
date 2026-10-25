@@ -52,7 +52,6 @@ class Consumables extends Component
             'status' => 'pending',
             'user_id' => Auth::id(),
             'store_id' => $this->selectedStoreId,
-            'check_in_id' => $this->procedureOrder->check_in_id,
             'notes' => $this->notes,
         ]);
 

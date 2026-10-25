@@ -3,7 +3,6 @@
 namespace App\Livewire\Appointments;
 
 use App\Models\Appointment;
-use App\Models\CheckIn;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -20,14 +19,8 @@ class AppointmentList extends Component
     protected $listeners = [
         'refreshAppointments' => '$refresh',
         'updateAppointment' => 'updateAppointmentTime',
-        'triggerCheckIn' => 'triggerCheckIn',
         'triggerCancel' => 'triggerCancel'
     ];
-
-    public function triggerCheckIn($id)
-    {
-        $this->checkIn($id);
-    }
 
     public function triggerCancel($id)
     {
@@ -73,26 +66,6 @@ class AppointmentList extends Component
         }
     }
 
-    public function checkIn($id)
-    {
-        $appointment = Appointment::find($id);
-        if ($appointment) {
-            CheckIn::create([
-                'patient_id' => $appointment->patient_id,
-                'appointment_id' => $appointment->id,
-                'clinic_id' => $appointment->clinic_id,
-                'specialty_id' => $appointment->specialty_id,
-                'appointment_type_id' => $appointment->appointment_type_id,
-                'check_in_date' => now(),
-            ]);
-
-            $appointment->update(['status' => 'Checked-in']);
-            
-            $this->dispatch('notify', ['type' => 'success', 'message' => 'Visit started! Patient checked in.']);
-            $this->dispatch('refreshCalendar');
-        }
-    }
-
     public function getEvents()
     {
         return Appointment::with(['patient.user', 'appointmentType'])
@@ -124,7 +97,6 @@ class AppointmentList extends Component
     {
         return match($status) {
             'Scheduled' => '#7367f0', // primary
-            'Checked-in' => '#00bad1', // info
             'In Progress' => '#ff9f43', // warning
             'Completed' => '#28c76f', // success
             'Cancelled' => '#ea5455', // danger
@@ -139,7 +111,7 @@ class AppointmentList extends Component
 
     public function render()
     {
-        $appointments = Appointment::with(['patient.user', 'appointmentType', 'clinic', 'specialty', 'checkIn'])
+        $appointments = Appointment::with(['patient.user', 'appointmentType', 'clinic', 'specialty'])
             ->when(auth()->user()->hasRole('patient'), function($query) {
                  $query->whereHas('patient', function($q) {
                      $q->where('user_id', auth()->id());
