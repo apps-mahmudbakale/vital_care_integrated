@@ -55,7 +55,7 @@
                     <p class="text-muted small mb-3">
                         Review radiology orders and generate reports for assigned orders.
                     </p>
-                    <a href="{{ route('ris.orders.index') }}" class="btn btn-info w-100">
+                    <a href="{{ route('app.ris.orders.index') }}" class="btn btn-info w-100">
                         <i class="ti tabler-eye me-1"></i> View Report
                     </a>
                 </div>
