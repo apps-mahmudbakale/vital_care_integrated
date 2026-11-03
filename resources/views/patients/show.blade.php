@@ -52,15 +52,15 @@
                                         <a class="dropdown-item" href="javascript:void(0)">
                                             <i class="icon-base ti tabler-calendar-plus icon-xs me-2"></i>Schedule Appointment
                                         </a>
-                                        <a class="dropdown-item" href="javascript:void(0)" 
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#global-modal" 
+                                        <a class="dropdown-item" href="javascript:void(0)"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#global-modal"
                                             data-url="{{ route('app.admissions.create', $patient->id) }}">
                                             <i class="icon-base ti tabler-bed icon-xs me-2"></i>Add Admission
                                         </a>
-                                        <a class="dropdown-item" href="javascript:void(0)" 
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#global-modal" 
+                                        <a class="dropdown-item" href="javascript:void(0)"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#global-modal"
                                             data-url="{{ route('app.procedure-orders.create', $patient->id) }}">
                                             <i class="icon-base ti tabler-briefcase icon-xs me-2"></i>Schedule Procedure
                                         </a>
@@ -219,8 +219,7 @@
                         <button class="nav-link" id="pharmacy-tab" data-bs-toggle="tab" data-bs-target="#pharmacy" type="button" role="tab" aria-controls="pharmacy" aria-selected="false">
                             <i class="icon-base ti tabler-pill icon-sm me-1_5"></i> Pharmacy
                         </button>
-                    </li>
-                    <li class="nav-item">
+                                    <li class="nav-item">
                         <button class="nav-link" id="consumables-tab" data-bs-toggle="tab" data-bs-target="#consumables" type="button" role="tab" aria-controls="consumables" aria-selected="false">
                             <i class="icon-base ti tabler-first-aid-kit icon-sm me-1_5"></i> Consumables
                         </button>
@@ -415,9 +414,9 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Allergies</h5>
-                    <button type="button" 
-                        class="btn btn-sm btn-primary" 
-                        data-bs-toggle="modal" 
+                    <button type="button"
+                        class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
                         data-bs-target="#global-modal"
                         data-url="{{ route('app.allergies.create', $patient->id) }}">
                         <i class="icon-base ti tabler-plus icon-md"></i> New Allergy
@@ -450,9 +449,9 @@
                                                 <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                                             </a>
                                             <div class="dropdown-menu dropdown-menu-end m-0">
-                                                <a href="javascript:;" 
-                                                    class="dropdown-item" 
-                                                    data-bs-toggle="modal" 
+                                                <a href="javascript:;"
+                                                    class="dropdown-item"
+                                                    data-bs-toggle="modal"
                                                     data-bs-target="#global-modal"
                                                     data-url="{{ route('app.allergies.edit', $allergy->id) }}">
                                                     <i class="icon-base ti tabler-edit icon-xs me-2"></i> Edit
@@ -631,9 +630,9 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Radiology Requests</h5>
-                    <button type="button" 
-                        class="btn btn-sm btn-primary" 
-                        data-bs-toggle="modal" 
+                    <button type="button"
+                        class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
                         data-bs-target="#global-modal"
                         data-url="{{ route('app.radiology-requests.create', $patient->id) }}">
                         <i class="icon-base ti tabler-plus icon-md"></i> New Radiology Request
@@ -766,9 +765,9 @@
             <div class="card mb-6">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Pharmacy Requests (Orders)</h5>
-                    <button type="button" 
-                        class="btn btn-sm btn-primary" 
-                        data-bs-toggle="modal" 
+                    <button type="button"
+                        class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
                         data-bs-target="#global-modal"
                         data-url="{{ route('app.drug-requests.create', $patient->id) }}">
                         <i class="icon-base ti tabler-plus icon-md"></i> New Drug Request
@@ -814,17 +813,17 @@
                                                     <a href="{{ route('app.drug-requests.print', $request->id) }}?by_ref=1&items={{ $idString }}" target="_blank" class="btn btn-xs btn-label-primary">
                                                         <i class="icon-base ti tabler-printer icon-xs me-1"></i> Print Group
                                                     </a>
-                                                    <a href="javascript:void(0)" 
+                                                    <a href="javascript:void(0)"
                                                         class="btn btn-xs btn-label-info"
-                                                        data-bs-toggle="modal" 
-                                                        data-bs-target="#global-modal" 
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#global-modal"
                                                         data-url="{{ route('app.drug-requests.show', $request->id) }}?by_ref=1&items={{ $idString }}">
                                                         <i class="icon-base ti tabler-eye icon-xs me-1"></i> View Group
                                                     </a>
-                                                    <a href="javascript:void(0)" 
+                                                    <a href="javascript:void(0)"
                                                         class="btn btn-xs btn-label-success"
-                                                        data-bs-toggle="modal" 
-                                                        data-bs-target="#global-modal" 
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#global-modal"
                                                         data-url="{{ route('app.drug-requests.fill', $request->id) }}?by_ref=1&items={{ $idString }}">
                                                         <i class="icon-base ti tabler-pill icon-xs me-1"></i> Fill Group
                                                     </a>
@@ -916,6 +915,9 @@
         </div>
         <!-- /Antenatal Tab -->
 
+
+
+
         <!-- Documents Tab -->
         <div class="tab-pane fade" id="documents" role="tabpanel" aria-labelledby="documents-tab">
             <livewire:patient-documents :patient="$patient" />
@@ -982,7 +984,7 @@
                                             </button>
                                             <div class="dropdown-menu">
                                                 @if($billing->bill_ref)
-                                                <a class="dropdown-item" href="javascript:void(0);" 
+                                                <a class="dropdown-item" href="javascript:void(0);"
                                                    data-url="{{ route('app.billing.show', $billing->bill_ref) }}"
                                                    data-bs-toggle="modal"
                                                    data-bs-target="#global-modal">
@@ -1033,11 +1035,11 @@
                     function updatePatientBulkActions() {
                         const checked = $('.patient-billing-checkbox:checked');
                         const checkedCount = checked.length;
-                        
+
                         if (checkedCount > 0) {
-                            patientBulkActions.css('display', 'flex'); 
+                            patientBulkActions.css('display', 'flex');
                             patientSelectedCount.text(checkedCount);
-                            
+
                             const selectedIds = [];
                             const unpaidIds = [];
                             const paidIds = [];
@@ -1049,7 +1051,7 @@
                             checked.each(function() {
                                 const id = $(this).val();
                                 const amount = parseFloat($(this).data('amount') || 0);
-                                const status = $(this).data('status'); 
+                                const status = $(this).data('status');
                                 const ref = $(this).data('ref');
 
                                 selectedIds.push(id);
@@ -1122,10 +1124,10 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Procedure History</h5>
-                    <a href="javascript:void(0)" 
+                    <a href="javascript:void(0)"
                         class="btn btn-primary btn-sm"
-                        data-bs-toggle="modal" 
-                        data-bs-target="#global-modal" 
+                        data-bs-toggle="modal"
+                        data-bs-target="#global-modal"
                         data-url="{{ route('app.procedure-orders.create', $patient->id) }}">
                         <i class="ti tabler-plus me-1"></i> New Procedure
                     </a>
@@ -1240,7 +1242,7 @@
         $(document).on('click', '.confirm-delete-drug', function(e) {
             e.preventDefault();
             let form = $(this).closest('.delete-drug-form');
-            
+
             Swal.fire({
                 title: 'Delete Drug Request?',
                 text: "This action cannot be undone!",

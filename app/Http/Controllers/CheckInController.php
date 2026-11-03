@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CheckIn;
+use App\Models\Billing;
 use Illuminate\Http\Request;
 use App\Models\VitalReading;
 use App\Models\Diagnosis;
@@ -44,6 +45,22 @@ class CheckInController extends Controller
 
     public function complaint(CheckIn $checkIn)
     {
+        // Gate: consultation fee must be paid before charting can begin
+        if ($checkIn->appointment_id) {
+            $unpaidConsultation = Billing::where('user_id', $checkIn->patient_id)
+                ->where('service', 'like', 'consultation:%')
+                ->where('bill_ref', 'like', 'CONSULT-' . $checkIn->appointment_id . '-%')
+                ->where('status', 0)
+                ->exists();
+
+            if ($unpaidConsultation) {
+                return redirect()->back()->with(
+                    'error',
+                    'Consultation fee has not been paid. Please clear the outstanding bill before charting.'
+                );
+            }
+        }
+
         $currentStep = 1;
         $totalSteps = 6;
         $patient = $checkIn->patient;

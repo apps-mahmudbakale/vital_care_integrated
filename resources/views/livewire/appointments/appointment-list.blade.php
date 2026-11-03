@@ -26,6 +26,83 @@
                 <div wire:ignore id="calendar-container" class="mt-4" style="min-height: 700px;">
                     <div id="calendar"></div>
                 </div>
+
+                {{-- Appointment Detail Modal (calendar click) --}}
+                <div class="modal fade" id="appointmentDetailModal" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered modal-md">
+                        <div class="modal-content">
+                            <div class="modal-header" id="apptModalHeader">
+                                <h5 class="modal-title fw-bold" id="apptModalTitle">Appointment Details</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body px-4 py-3">
+                                <div class="d-flex align-items-center mb-3 gap-3">
+                                    <div class="avatar avatar-md">
+                                        <span class="avatar-initial rounded-circle bg-label-primary fw-bold" id="apptAvatarInitials"></span>
+                                    </div>
+                                    <div>
+                                        <div class="fw-semibold fs-6" id="apptPatientName"></div>
+                                        <small class="text-muted" id="apptHospitalNo"></small>
+                                    </div>
+                                    <span class="badge ms-auto" id="apptStatusBadge"></span>
+                                </div>
+
+                                <hr class="my-2">
+
+                                <div class="row g-2 small">
+                                    <div class="col-6">
+                                        <div class="text-muted mb-1"><i class="ti tabler-clock me-1"></i>Start</div>
+                                        <div class="fw-medium" id="apptStart"></div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="text-muted mb-1"><i class="ti tabler-clock-off me-1"></i>End</div>
+                                        <div class="fw-medium" id="apptEnd"></div>
+                                    </div>
+                                    <div class="col-6 mt-2">
+                                        <div class="text-muted mb-1"><i class="ti tabler-stethoscope me-1"></i>Type</div>
+                                        <div class="fw-medium" id="apptType"></div>
+                                    </div>
+                                    <div class="col-6 mt-2">
+                                        <div class="text-muted mb-1"><i class="ti tabler-building-hospital me-1"></i>Clinic</div>
+                                        <div class="fw-medium" id="apptClinic"></div>
+                                    </div>
+                                    <div class="col-6 mt-2">
+                                        <div class="text-muted mb-1"><i class="ti tabler-microscope me-1"></i>Specialty</div>
+                                        <div class="fw-medium" id="apptSpecialty"></div>
+                                    </div>
+                                    <div class="col-6 mt-2">
+                                        <div class="text-muted mb-1"><i class="ti tabler-refresh me-1"></i>Visit Type</div>
+                                        <div class="fw-medium" id="apptFollowUp"></div>
+                                    </div>
+                                    <div class="col-12 mt-2">
+                                        <div class="text-muted mb-1"><i class="ti tabler-user me-1"></i>Scheduled By</div>
+                                        <div class="fw-medium" id="apptCreator"></div>
+                                    </div>
+                                    <div class="col-12 mt-2" id="apptConsultFeeRow">
+                                        <div class="text-muted mb-1"><i class="ti tabler-receipt me-1"></i>Consultation Fee</div>
+                                        <div class="fw-semibold text-primary" id="apptConsultFee"></div>
+                                    </div>
+                                </div>
+
+                                <div class="mt-3" id="apptNotesRow" style="display:none;">
+                                    <div class="text-muted small mb-1"><i class="ti tabler-notes me-1"></i>Notes</div>
+                                    <div class="p-2 rounded bg-light small" id="apptNotes"></div>
+                                </div>
+                            </div>
+                            <div class="modal-footer gap-2">
+                                <button type="button" class="btn btn-label-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                                {{-- Edit button — shown only if the current user created the appointment --}}
+                                <button type="button" id="apptEditBtn" class="btn btn-warning btn-sm d-none">
+                                    <i class="ti tabler-edit me-1"></i> Edit
+                                </button>
+                                {{-- Start Visit — hidden once already checked in --}}
+                                <button type="button" id="apptStartVisitBtn" class="btn btn-success btn-sm d-none">
+                                    <i class="ti tabler-player-play me-1"></i> Start Visit
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             @endif
 
             <!-- List View - FULL SPACE -->
@@ -108,18 +185,29 @@
                                             <ul class="dropdown-menu dropdown-menu-end">
                                                 @php
                                                     $checkIn = $appointment->checkIn;
-                                                    dd($checkIn);
                                                     $isCharted = $checkIn?->status === 'completed';
                                                     $canEdit = $isCharted && $checkIn->charted_at && now()->diffInHours($checkIn->charted_at, false) <= 3;
+                                                    $hasCheckIn  = !is_null($checkIn);
+                                                    $consultPaid = isset($consultPaidIds[$appointment->id]);
                                                 @endphp
 
                                                 {{-- Chart / Edit Chart --}}
-                                                @if(!$isCharted && $checkIn)
-                                                    <li>
-                                                        <a class="dropdown-item" href="{{ route('app.checkins.complaint', $checkIn->id) }}">
-                                                            <i class="ti tabler-notes-medical me-1"></i> Chart
-                                                        </a>
-                                                    </li>
+                                                @if(!$isCharted && $hasCheckIn)
+                                                    @if($consultPaid)
+                                                        <li>
+                                                            <a class="dropdown-item" href="{{ route('app.checkins.complaint', $checkIn->id) }}">
+                                                                <i class="ti tabler-notes-medical me-1"></i> Chart
+                                                            </a>
+                                                        </li>
+                                                    @else
+                                                        <li>
+                                                            <span class="dropdown-item text-muted" style="cursor:not-allowed;"
+                                                                  title="Consultation fee unpaid — clear billing first">
+                                                                <i class="ti tabler-lock me-1 text-danger"></i> Chart
+                                                                <small class="d-block text-danger" style="font-size:0.7rem;">Fee unpaid</small>
+                                                            </span>
+                                                        </li>
+                                                    @endif
                                                 @elseif($isCharted && $canEdit)
                                                     <li>
                                                         <a class="dropdown-item text-warning" href="{{ route('app.checkins.complaint', $checkIn->id) }}">
@@ -138,7 +226,7 @@
                                                 @endif
 
                                                 {{-- View Chart --}}
-                                                @if($checkIn)
+                                                @if($hasCheckIn)
                                                     <li>
                                                         <a class="dropdown-item" href="{{ route('app.checkins.complaint', $checkIn->id) }}{{ $isCharted && !$canEdit ? '?view=1' : '' }}">
                                                             <i class="ti tabler-eye me-1"></i> View Chart
@@ -147,6 +235,18 @@
                                                 @endif
 
                                                 <li><hr class="dropdown-divider"></li>
+
+                                                {{-- Edit — only for the creator --}}
+                                                @if($appointment->created_by === auth()->id())
+                                                    <li>
+                                                        <a class="dropdown-item" href="#"
+                                                           data-bs-toggle="modal"
+                                                           data-bs-target="#global-modal"
+                                                           data-url="{{ route('app.appointments.edit', $appointment->id) }}">
+                                                            <i class="ti tabler-edit me-1"></i> Edit Appointment
+                                                        </a>
+                                                    </li>
+                                                @endif
 
                                                 <li><a class="dropdown-item" href="javascript:void(0)" wire:click="updateStatus({{ $appointment->id }}, 'Checked-in')">
                                                     <i class="ti tabler-user-check me-1"></i> Check-in
@@ -237,10 +337,143 @@
                         height: 'auto', // Takes full available height
                         editable: true,
                         selectable: true,
-                        events: @json($this->getEvents()),
+                        events: '{{ route("app.appointments.events") }}',
                         eventClick: function(info) {
                             info.jsEvent.preventDefault();
-                            // Optional: open edit modal here later
+
+                            const p  = info.event.extendedProps;
+                            const id = info.event.id;
+                            const currentUserId = @js(auth()->id());
+                            const editUrl = '{{ route("app.appointments.edit", ":id") }}'.replace(':id', id);
+
+                            const statusColors = {
+                                'Scheduled':  { bg: '#7367f0', text: '#fff' },
+                                'Checked-in': { bg: '#00bad1', text: '#fff' },
+                                'In Progress':{ bg: '#ff9f43', text: '#fff' },
+                                'Completed':  { bg: '#28c76f', text: '#fff' },
+                                'Cancelled':  { bg: '#ea5455', text: '#fff' },
+                            };
+                            const color = statusColors[p.status] || { bg: '#a8aaae', text: '#fff' };
+
+                            // Header accent
+                            document.getElementById('apptModalHeader').style.borderBottom = `3px solid ${color.bg}`;
+
+                            // Avatar initials
+                            const names   = p.patient_name.split(' ');
+                            const initials = names.length >= 2
+                                ? names[0][0] + names[names.length - 1][0]
+                                : names[0].substring(0, 2);
+                            document.getElementById('apptAvatarInitials').textContent = initials.toUpperCase();
+
+                            // Fields
+                            document.getElementById('apptPatientName').textContent   = p.patient_name;
+                            document.getElementById('apptHospitalNo').textContent    = 'ID: ' + p.hospital_no;
+                            document.getElementById('apptStart').textContent         = p.is_all_day ? 'All Day' : p.start_formatted;
+                            document.getElementById('apptEnd').textContent           = p.is_all_day ? 'All Day' : p.end_formatted;
+                            document.getElementById('apptType').textContent          = p.appointment_type;
+                            document.getElementById('apptClinic').textContent        = p.clinic;
+                            document.getElementById('apptSpecialty').textContent     = p.specialty;
+                            document.getElementById('apptFollowUp').textContent      = p.is_follow_up ? 'Follow-Up' : 'New Visit';
+                            document.getElementById('apptCreator').textContent       = p.creator_name;
+
+                            // Status badge
+                            const badge = document.getElementById('apptStatusBadge');
+                            badge.textContent      = p.status;
+                            badge.style.background = color.bg;
+                            badge.style.color      = color.text;
+
+                            // Consultation fee
+                            const feeRow = document.getElementById('apptConsultFeeRow');
+                            const feeEl  = document.getElementById('apptConsultFee');
+                            if (p.consult_price && p.consult_price > 0) {
+                                feeEl.textContent = '₦' + parseFloat(p.consult_price).toLocaleString('en-NG', { minimumFractionDigits: 2 });
+                                feeRow.style.display = '';
+                            } else {
+                                feeEl.textContent = '₦0.00';
+                                feeRow.style.display = '';
+                            }
+
+                            // Notes
+                            const notesRow = document.getElementById('apptNotesRow');
+                            if (p.notes && p.notes.trim() !== '') {
+                                document.getElementById('apptNotes').textContent = p.notes;
+                                notesRow.style.display = '';
+                            } else {
+                                notesRow.style.display = 'none';
+                            }
+
+                            // Edit button — only visible if current user created this appointment
+                            const editBtn = document.getElementById('apptEditBtn');
+                            // Clone to remove any stacked old listeners
+                            const newEditBtn = editBtn.cloneNode(true);
+                            editBtn.parentNode.replaceChild(newEditBtn, editBtn);
+
+                            if (parseInt(p.created_by_id) === parseInt(currentUserId)) {
+                                newEditBtn.classList.remove('d-none');
+                                newEditBtn.addEventListener('click', function () {
+                                    // 1. Close the detail modal
+                                    const detailModal = bootstrap.Modal.getInstance(document.getElementById('appointmentDetailModal'));
+                                    if (detailModal) detailModal.hide();
+
+                                    // 2. Load edit form into global-modal exactly like the layout's AJAX loader does
+                                    const globalModal = $('#global-modal');
+                                    globalModal.find('.modal-content').html(
+                                        '<div class="p-5 text-center"><div class="spinner-border text-primary" role="status"></div></div>'
+                                    );
+                                    $.get(editUrl, function (html) {
+                                        globalModal.find('.modal-content').html(html);
+                                    }).fail(function () {
+                                        globalModal.find('.modal-content').html(
+                                            '<div class="alert alert-danger m-3">Failed to load the edit form.</div>'
+                                        );
+                                    });
+
+                                    // 3. Show it
+                                    globalModal.modal('show');
+                                });
+                            } else {
+                                newEditBtn.classList.add('d-none');
+                            }
+
+                            // Start Visit button — only when status is Scheduled and not yet checked in
+                            const startBtn = document.getElementById('apptStartVisitBtn');
+                            const canStart = (p.status === 'Scheduled' || p.status === 'Checked-in') && !p.has_checkin;
+                            if (canStart) {
+                                startBtn.classList.remove('d-none');
+                                // Remove any old listener to avoid stacking
+                                const newBtn = startBtn.cloneNode(true);
+                                startBtn.parentNode.replaceChild(newBtn, startBtn);
+
+                                newBtn.addEventListener('click', function() {
+                                    const feeText = p.consult_price > 0
+                                        ? `<br><br><strong>Consultation fee of ₦${parseFloat(p.consult_price).toLocaleString('en-NG', { minimumFractionDigits: 2 })} will be billed to the patient.</strong>`
+                                        : '';
+
+                                    Swal.fire({
+                                        title: 'Start Visit?',
+                                        html: `Start visit for <strong>${p.patient_name}</strong>?${feeText}`,
+                                        icon: 'question',
+                                        showCancelButton: true,
+                                        confirmButtonText: 'Yes, Start Visit',
+                                        customClass: {
+                                            confirmButton: 'btn btn-success me-3',
+                                            cancelButton:  'btn btn-label-secondary'
+                                        },
+                                        buttonsStyling: false
+                                    }).then((result) => {
+                                        if (result.isConfirmed) {
+                                            const detailModal = bootstrap.Modal.getInstance(document.getElementById('appointmentDetailModal'));
+                                            if (detailModal) detailModal.hide();
+                                            @this.call('checkIn', id);
+                                        }
+                                    });
+                                });
+                            } else {
+                                startBtn.classList.add('d-none');
+                            }
+
+                            const modal = new bootstrap.Modal(document.getElementById('appointmentDetailModal'));
+                            modal.show();
                         },
                         eventDrop: function(info) {
                             @this.dispatch('updateAppointment', {
@@ -281,7 +514,7 @@
                     if (calendar) {
                         calendar.refetchEvents();
                     } else if (@js($view) === 'calendar') {
-                        setTimeout(initCalendar, 200);
+                        setTimeout(initCalendar, 300);
                     }
                 });
 
