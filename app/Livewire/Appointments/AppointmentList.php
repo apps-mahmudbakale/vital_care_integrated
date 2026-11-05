@@ -3,7 +3,9 @@
 namespace App\Livewire\Appointments;
 
 use App\Models\Appointment;
+use App\Models\Billing;
 use App\Models\CheckIn;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -63,27 +65,60 @@ class AppointmentList extends Component
 
     public function checkIn($id)
     {
-        $appointment = Appointment::find($id);
-        if ($appointment) {
+        $appointment = Appointment::with('specialty')->find($id);
+        if (!$appointment) return;
+
+        // Prevent double check-in
+        if ($appointment->checkIn()->exists()) {
+            $this->dispatch('notify', ['type' => 'warning', 'message' => 'Patient is already checked in.']);
+            return;
+        }
+
+        \DB::transaction(function () use ($appointment) {
+            // 1. Create the CheckIn record
             CheckIn::create([
-                'patient_id' => $appointment->patient_id,
-                'appointment_id' => $appointment->id,
-                'clinic_id' => $appointment->clinic_id,
-                'specialty_id' => $appointment->specialty_id,
+                'patient_id'          => $appointment->patient_id,
+                'appointment_id'      => $appointment->id,
+                'clinic_id'           => $appointment->clinic_id,
+                'specialty_id'        => $appointment->specialty_id,
                 'appointment_type_id' => $appointment->appointment_type_id,
-                'check_in_date' => now(),
+                'check_in_date'       => now(),
             ]);
 
+            // 2. Charge consultation fee based on specialty
+            $specialty = $appointment->specialty;
+            if ($specialty) {
+                $amount = $appointment->is_follow_up
+                    ? (float) ($specialty->follow_up_price ?? 0)
+                    : (float) ($specialty->price ?? 0);
+
+                if ($amount > 0) {
+                    $billRef = 'CONSULT-' . $appointment->id . '-' . now()->timestamp;
+
+                    Billing::create([
+                        'service'    => 'consultation:' . $specialty->name,
+                        'service_id' => $specialty->id,
+                        'user_id'    => $appointment->patient_id,
+                        'quantity'   => 1,
+                        'amount'     => $amount,
+                        'bill_ref'   => $billRef,
+                        'payer_id'   => $appointment->patient_id,
+                        'status'     => 0, // unpaid
+                    ]);
+                }
+            }
+
+            // 3. Update appointment status
             $appointment->update(['status' => 'Checked-in']);
-            
-            $this->dispatch('notify', ['type' => 'success', 'message' => 'Visit started! Patient checked in.']);
-            $this->dispatch('refreshCalendar');
-        }
+        });
+
+        $this->dispatch('notify', ['type' => 'success', 'message' => 'Visit started! Patient checked in and consultation fee billed.']);
+        $this->dispatch('refreshCalendar');
     }
 
     public function getEvents()
     {
-        return Appointment::with(['patient.user', 'appointmentType'])
+        return Appointment::with(['patient.user', 'appointmentType', 'clinic', 'specialty', 'creator'])
             ->when(auth()->user()->hasRole('patient'), function($query) {
                  $query->whereHas('patient', function($q) {
                      $q->where('user_id', auth()->id());
@@ -91,19 +126,43 @@ class AppointmentList extends Component
             })
             ->get()
             ->map(function ($appointment) {
+                $specialty     = $appointment->specialty;
+                $isFollowUp    = $appointment->is_follow_up;
+                $consultPrice  = $isFollowUp
+                    ? ($specialty?->follow_up_price ?? 0)
+                    : ($specialty?->price ?? 0);
+
+                $creator = $appointment->creator;
+                $creatorName = $creator
+                    ? trim(($creator->firstname ?? '') . ' ' . ($creator->lastname ?? ''))
+                    : 'System';
+
                 return [
                     'id' => $appointment->id,
                     'title' => $appointment->patient->user->firstname . ' ' . $appointment->patient->user->lastname . ' (' . $appointment->appointmentType->name . ')',
                     'start' => $appointment->start_at->toIso8601String(),
-                    'end' => $appointment->end_at->toIso8601String(),
+                    'end'   => $appointment->end_at->toIso8601String(),
                     'allDay' => $appointment->is_all_day,
                     'extendedProps' => [
-                        'status' => $appointment->status,
-                        'hospital_no' => $appointment->patient->hospital_no,
+                        'status'           => $appointment->status,
+                        'hospital_no'      => $appointment->patient->hospital_no,
+                        'patient_name'     => $appointment->patient->user->firstname . ' ' . $appointment->patient->user->lastname,
+                        'appointment_type' => $appointment->appointmentType->name,
+                        'clinic'           => $appointment->clinic?->name ?? '—',
+                        'specialty'        => $appointment->specialty?->name ?? '—',
+                        'notes'            => $appointment->notes ?? '',
+                        'is_follow_up'     => $appointment->is_follow_up,
+                        'is_all_day'       => $appointment->is_all_day,
+                        'start_formatted'  => $appointment->start_at->format('M j, Y  h:i A'),
+                        'end_formatted'    => $appointment->end_at->format('M j, Y  h:i A'),
+                        'creator_name'     => $creatorName,
+                        'created_by_id'    => $appointment->created_by,
+                        'consult_price'    => $consultPrice,
+                        'has_checkin'      => $appointment->checkIn()->exists(),
                     ],
                     'backgroundColor' => $this->getStatusColor($appointment->status),
-                    'borderColor' => $this->getStatusColor($appointment->status),
-                    'textColor' => '#ffffff',
+                    'borderColor'     => $this->getStatusColor($appointment->status),
+                    'textColor'       => '#ffffff',
                 ];
             })->toArray();
     }
@@ -148,8 +207,29 @@ class AppointmentList extends Component
             ->latest()
             ->paginate(10);
 
+        // Build a set of appointment IDs whose consultation bill has been paid (status=1)
+        // bill_ref format: CONSULT-{appointment_id}-{timestamp}
+        $appointmentIds = $appointments->pluck('id')->toArray();
+        $consultPaidIds = [];
+
+        if (!empty($appointmentIds)) {
+            $paidBills = Billing::where('service', 'like', 'consultation:%')
+                ->where('status', 1)
+                ->get(['bill_ref']);
+
+            foreach ($paidBills as $bill) {
+                if (preg_match('/^CONSULT-(\d+)-/', $bill->bill_ref, $m)) {
+                    $aid = (int) $m[1];
+                    if (in_array($aid, $appointmentIds)) {
+                        $consultPaidIds[$aid] = true;
+                    }
+                }
+            }
+        }
+
         return view('livewire.appointments.appointment-list', [
-            'appointments' => $appointments
+            'appointments'   => $appointments,
+            'consultPaidIds' => $consultPaidIds,
         ]);
     }
 }

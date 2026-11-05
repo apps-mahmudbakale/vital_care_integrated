@@ -1,4 +1,4 @@
-<div>
+<div id="radiology-requests-root">
     <!-- Header with New Request Button -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h4 class="mb-0">Radiology Requests</h4>
@@ -69,30 +69,7 @@
         </div>
     </div>
 
-    <script>
-        document.addEventListener('livewire:navigated', function() {
-            initRadiologySelect2();
-        });
-
-        // For initial load
-        $(document).ready(function() {
-            initRadiologySelect2();
-        });
-
-        function initRadiologySelect2() {
-            $('#radiology-patient-select').select2({
-                placeholder: 'Search Patient...',
-                allowClear: true,
-                width: '100%'
-            }).on('change', function (e) {
-                @this.set('patientId', $(this).val());
-            });
-        }
-
-        Livewire.on('filtersReset', () => {
-            $('#radiology-patient-select').val(null).trigger('change');
-        });
-    </script>
+    {{-- Patient filter select2 is initialised in @push('scripts') below --}}
 
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
@@ -314,199 +291,235 @@
 
     @push('scripts')
     <script>
-        // Open upload modal
-        function openUploadModal(requestId, patientInfo, testInfo) {
-            $('#upload_radiology_request_id').val(requestId);
-            $('#upload_patient_info').text(patientInfo);
-            $('#upload_test_info').text(testInfo);
-            $('#upload_status').hide();
-            $('#upload_progress').hide();
-            $('#uploadForm')[0].reset();
-            $('#upload_radiology_request_id').val(requestId); // Reset after form reset
-            $('#uploadModal').modal('show');
+    document.addEventListener('livewire:init', function () {
+
+        // ── get the RadiologyRequests component instance ──────────────────────
+        function getRadComponent() {
+            const el = document.getElementById('radiology-requests-root');
+            if (!el) return null;
+            const root = el.hasAttribute('wire:id') ? el : el.closest('[wire\\:id]');
+            return root ? Livewire.find(root.getAttribute('wire:id')) : null;
         }
 
-        // Handle upload form submission
-        $(document).on('submit', '#uploadForm', function(e) {
-            e.preventDefault();
-            
-            const formData = new FormData(this);
-            const uploadBtn = $('#uploadBtn');
-            const progressBar = $('#upload_progress');
-            const statusDiv = $('#upload_status');
-            
-            uploadBtn.prop('disabled', true);
-            progressBar.show();
-            statusDiv.hide();
-            
-            $.ajax({
-                url: '{{ route("api.dicom.upload") }}',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                xhr: function() {
-                    const xhr = new window.XMLHttpRequest();
-                    xhr.upload.addEventListener('progress', function(e) {
-                        if (e.lengthComputable) {
-                            const percentComplete = (e.loaded / e.total) * 100;
-                            progressBar.find('.progress-bar').css('width', percentComplete + '%');
-                        }
-                    }, false);
-                    return xhr;
-                },
-                success: function(response) {
-                    if (response.success) {
-                        statusDiv.removeClass('alert-danger').addClass('alert-success')
-                            .html('<i class="ti tabler-check me-2"></i>' + response.message)
-                            .show();
-                        
-                        setTimeout(function() {
-                            $('#uploadModal').modal('hide');
-                            Swal.fire({
-                                title: 'Success!',
-                                text: 'DICOM images uploaded successfully. Study Instance UID has been linked.',
-                                icon: 'success',
-                                timer: 2000,
-                                showConfirmButton: false
-                            }).then(function() {
-                                // Reload the page after the notification
-                                location.reload();
-                            });
-                        }, 1500);
-                    } else {
-                        statusDiv.removeClass('alert-success').addClass('alert-danger')
-                            .html('<i class="ti tabler-alert-circle me-2"></i>' + response.message)
-                            .show();
-                    }
-                },
-                error: function(xhr) {
-                    let errorMsg = 'Upload failed. Please try again.';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
-                        errorMsg = xhr.responseJSON.message;
-                    }
-                    statusDiv.removeClass('alert-success').addClass('alert-danger')
-                        .html('<i class="ti tabler-alert-circle me-2"></i>' + errorMsg)
-                        .show();
-                },
-                complete: function() {
-                    uploadBtn.prop('disabled', false);
-                    progressBar.hide();
-                    progressBar.find('.progress-bar').css('width', '0%');
-                }
+        // ── patient filter select2 (outside modal) ────────────────────────────
+        function initPatientSelect2() {
+            const $sel = $('#radiology-patient-select');
+            if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+            $sel.select2({ placeholder: 'Search Patient...', allowClear: true, width: '100%' })
+                .on('change', function () {
+                    const cmp = getRadComponent();
+                    if (cmp) cmp.set('patientId', $(this).val() || '');
+                });
+        }
+
+        // ── new-request modal: patient select2 ───────────────────────────────
+        function initNewPatientSelect2() {
+            const $sel = $('#new-request-patient-select');
+            if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+            $sel.select2({
+                placeholder: 'Search by name or hospital number...',
+                allowClear: true,
+                width: '100%',
+                dropdownParent: $('#newRequestModal')
+            }).on('change', function () {
+                const cmp = getRadComponent();
+                if (cmp) cmp.call('setNewRequestPatient', $(this).val() || null);
             });
+        }
+
+        // ── modal lifecycle ───────────────────────────────────────────────────
+        const modal = document.getElementById('newRequestModal');
+        if (modal) {
+            modal.addEventListener('shown.bs.modal', function () {
+                initNewPatientSelect2();
+            });
+            modal.addEventListener('hidden.bs.modal', function () {
+                const $sel = $('#new-request-patient-select');
+                if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
+            });
+        }
+
+        // ── global Livewire events ────────────────────────────────────────────
+        Livewire.on('filtersReset', () => {
+            $('#radiology-patient-select').val(null).trigger('change');
+        });
+        Livewire.on('showPaymentRestrictedAlert', () => {
+            Swal.fire({ title: 'Payment Required!', text: 'This service has not been paid for. Please ensure payment is confirmed before adding findings.', icon: 'warning', confirmButtonText: 'Understood' });
+        });
+        Livewire.on('openFindingsModal',  () => $('#findingsModal').modal('show'));
+        Livewire.on('closeFindingsModal', () => $('#findingsModal').modal('hide'));
+        Livewire.on('findingsSaved', () => {
+            Swal.fire({ title: 'Saved!', text: 'Radiology findings have been recorded successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
+        });
+        Livewire.on('new-radiology-request-saved', () => {
+            $('#newRequestModal').modal('hide');
+            Swal.fire({ title: 'Success!', text: 'Radiology request submitted successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
         });
 
-        (function() {
-            function initializeComponent() {
-                if (typeof jQuery === 'undefined' || typeof Livewire === 'undefined') {
-                    setTimeout(initializeComponent, 50);
-                    return;
+        // ── confirm dialogs ───────────────────────────────────────────────────
+        $(document).on('click', '.confirm-approve', function (e) {
+            e.preventDefault();
+            const form = $(this).closest('.approve-form');
+            Swal.fire({ title: 'Approve Result?', text: 'This will finalize the result and allow printing.', icon: 'question', showCancelButton: true, confirmButtonText: 'Yes, Approve', customClass: { confirmButton: 'btn btn-success me-1', cancelButton: 'btn btn-label-secondary' }, buttonsStyling: false })
+                .then(r => { if (r.isConfirmed) form.submit(); });
+        });
+        $(document).on('click', '.confirm-delete', function (e) {
+            e.preventDefault();
+            const form = $(this).closest('.delete-form');
+            Swal.fire({ title: 'Are you sure?', text: "You won't be able to revert this!", icon: 'warning', showCancelButton: true, confirmButtonText: 'Yes, delete it!', customClass: { confirmButton: 'btn btn-danger me-1', cancelButton: 'btn btn-label-secondary' }, buttonsStyling: false })
+                .then(r => { if (r.isConfirmed) form.submit(); });
+        });
+
+        // ── init filter patient select on load ────────────────────────────────
+        initPatientSelect2();
+    });
+    @push('scripts')
+    <script>
+    // ── DICOM upload modal ────────────────────────────────────────────────────
+    function openUploadModal(requestId, patientInfo, testInfo) {
+        $('#upload_radiology_request_id').val(requestId);
+        $('#upload_patient_info').text(patientInfo);
+        $('#upload_test_info').text(testInfo);
+        $('#upload_status').hide();
+        $('#upload_progress').hide();
+        $('#uploadForm')[0].reset();
+        $('#upload_radiology_request_id').val(requestId);
+        $('#uploadModal').modal('show');
+    }
+
+    $(document).on('submit', '#uploadForm', function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+        const uploadBtn = $('#uploadBtn');
+        const progressBar = $('#upload_progress');
+        const statusDiv = $('#upload_status');
+        uploadBtn.prop('disabled', true);
+        progressBar.show();
+        statusDiv.hide();
+        $.ajax({
+            url: '{{ route("api.dicom.upload") }}',
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            xhr: function() {
+                const xhr = new window.XMLHttpRequest();
+                xhr.upload.addEventListener('progress', function(e) {
+                    if (e.lengthComputable) {
+                        progressBar.find('.progress-bar').css('width', (e.loaded / e.total * 100) + '%');
+                    }
+                }, false);
+                return xhr;
+            },
+            success: function(response) {
+                if (response.success) {
+                    statusDiv.removeClass('alert-danger').addClass('alert-success')
+                        .html('<i class="ti tabler-check me-2"></i>' + response.message).show();
+                    setTimeout(function() {
+                        $('#uploadModal').modal('hide');
+                        Swal.fire({ title: 'Success!', text: 'DICOM images uploaded successfully.', icon: 'success', timer: 2000, showConfirmButton: false })
+                            .then(function() { location.reload(); });
+                    }, 1500);
+                } else {
+                    statusDiv.removeClass('alert-success').addClass('alert-danger')
+                        .html('<i class="ti tabler-alert-circle me-2"></i>' + response.message).show();
                 }
-
-                initRadiologySelect2();
-
-                Livewire.on('filtersReset', () => {
-                    $('#radiology-patient-select').val(null).trigger('change');
-                });
-
-                Livewire.on('showPaymentRestrictedAlert', () => {
-                    Swal.fire({
-                        title: 'Payment Required!',
-                        text: 'This service has not been paid for. Please ensure payment is confirmed before adding findings.',
-                        icon: 'warning',
-                        confirmButtonColor: '#3085d6',
-                        confirmButtonText: 'Understood'
-                    });
-                });
-
-                Livewire.on('openFindingsModal', () => {
-                     $('#findingsModal').modal('show');
-                });
-
-                Livewire.on('closeFindingsModal', () => {
-                     $('#findingsModal').modal('hide');
-                });
-
-                Livewire.on('findingsSaved', () => {
-                    Swal.fire({
-                        title: 'Saved!',
-                        text: 'Radiology findings have been recorded successfully.',
-                        icon: 'success',
-                        timer: 2000,
-                        showConfirmButton: false
-                    });
-                });
-
-                $(document).on('click', '.confirm-delete', function(e) {
-                    e.preventDefault();
-                    let form = $(this).closest('.delete-form');
-                    Swal.fire({
-                        title: 'Are you sure?',
-                        text: "You won't be able to revert this!",
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonColor: '#3085d6',
-                        cancelButtonColor: '#d33',
-                        confirmButtonText: 'Yes, delete it!',
-                        customClass: {
-                            confirmButton: 'btn btn-danger me-1',
-                            cancelButton: 'btn btn-label-secondary'
-                        },
-                        buttonsStyling: false
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            form.submit();
-                        }
-                    });
-                });
-
-                $(document).on('click', '.confirm-approve', function(e) {
-                    e.preventDefault();
-                    let form = $(this).closest('.approve-form');
-                    Swal.fire({
-                        title: 'Approve Result?',
-                        text: "This will finalize the result and allow printing.",
-                        icon: 'question',
-                        showCancelButton: true,
-                        confirmButtonColor: '#28a745',
-                        cancelButtonColor: '#6c757d',
-                        confirmButtonText: 'Yes, Approve',
-                        customClass: {
-                            confirmButton: 'btn btn-success me-1',
-                            cancelButton: 'btn btn-label-secondary'
-                        },
-                        buttonsStyling: false
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            form.submit();
-                        }
-                    });
-                });
+            },
+            error: function(xhr) {
+                const errorMsg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Upload failed. Please try again.';
+                statusDiv.removeClass('alert-success').addClass('alert-danger')
+                    .html('<i class="ti tabler-alert-circle me-2"></i>' + errorMsg).show();
+            },
+            complete: function() {
+                uploadBtn.prop('disabled', false);
+                progressBar.hide();
+                progressBar.find('.progress-bar').css('width', '0%');
             }
+        });
+    });
 
-            function initRadiologySelect2() {
-                if (typeof jQuery !== 'undefined' && $('#radiology-patient-select').length) {
-                    $('#radiology-patient-select').select2({
-                        placeholder: 'Search Patient...',
-                        allowClear: true,
-                        width: '100%'
-                    }).on('change', function (e) {
-                        @this.set('patientId', $(this).val());
-                    });
-                }
-            }
+    document.addEventListener('livewire:init', function () {
 
-            // Initialize on load
-            initializeComponent();
+        // ── get the RadiologyRequests component instance ──────────────────────
+        function getRadComponent() {
+            const el = document.getElementById('radiology-requests-root');
+            if (!el) return null;
+            const root = el.hasAttribute('wire:id') ? el : el.closest('[wire\\:id]');
+            return root ? Livewire.find(root.getAttribute('wire:id')) : null;
+        }
 
-            // Re-initialize on Livewire navigation
-            document.addEventListener('livewire:navigated', function() {
-                if (typeof jQuery !== 'undefined') {
-                    initRadiologySelect2();
-                }
+        // ── patient filter select2 (outside modal) ────────────────────────────
+        function initPatientSelect2() {
+            const $sel = $('#radiology-patient-select');
+            if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+            $sel.select2({ placeholder: 'Search Patient...', allowClear: true, width: '100%' })
+                .on('change', function () {
+                    const cmp = getRadComponent();
+                    if (cmp) cmp.set('patientId', $(this).val() || '');
+                });
+        }
+
+        // ── new-request modal: patient select2 ───────────────────────────────
+        function initNewPatientSelect2() {
+            const $sel = $('#new-request-patient-select');
+            if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+            $sel.select2({
+                placeholder: 'Search by name or hospital number...',
+                allowClear: true,
+                width: '100%',
+                dropdownParent: $('#newRequestModal')
+            }).on('change', function () {
+                const cmp = getRadComponent();
+                if (cmp) cmp.call('setNewRequestPatient', $(this).val() || null);
             });
-        })();
+        }
+
+        // ── modal lifecycle ───────────────────────────────────────────────────
+        const modal = document.getElementById('newRequestModal');
+        if (modal) {
+            modal.addEventListener('shown.bs.modal', function () {
+                initNewPatientSelect2();
+            });
+            modal.addEventListener('hidden.bs.modal', function () {
+                const $sel = $('#new-request-patient-select');
+                if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
+            });
+        }
+
+        // ── global Livewire events ────────────────────────────────────────────
+        Livewire.on('filtersReset', () => {
+            $('#radiology-patient-select').val(null).trigger('change');
+        });
+        Livewire.on('showPaymentRestrictedAlert', () => {
+            Swal.fire({ title: 'Payment Required!', text: 'This service has not been paid for. Please ensure payment is confirmed before adding findings.', icon: 'warning', confirmButtonText: 'Understood' });
+        });
+        Livewire.on('openFindingsModal',  () => $('#findingsModal').modal('show'));
+        Livewire.on('closeFindingsModal', () => $('#findingsModal').modal('hide'));
+        Livewire.on('findingsSaved', () => {
+            Swal.fire({ title: 'Saved!', text: 'Radiology findings have been recorded successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
+        });
+        Livewire.on('new-radiology-request-saved', () => {
+            $('#newRequestModal').modal('hide');
+            Swal.fire({ title: 'Success!', text: 'Radiology request submitted successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
+        });
+
+        // ── confirm dialogs ───────────────────────────────────────────────────
+        $(document).on('click', '.confirm-approve', function (e) {
+            e.preventDefault();
+            const form = $(this).closest('.approve-form');
+            Swal.fire({ title: 'Approve Result?', text: 'This will finalize the result and allow printing.', icon: 'question', showCancelButton: true, confirmButtonText: 'Yes, Approve', customClass: { confirmButton: 'btn btn-success me-1', cancelButton: 'btn btn-label-secondary' }, buttonsStyling: false })
+                .then(r => { if (r.isConfirmed) form.submit(); });
+        });
+        $(document).on('click', '.confirm-delete', function (e) {
+            e.preventDefault();
+            const form = $(this).closest('.delete-form');
+            Swal.fire({ title: 'Are you sure?', text: "You won't be able to revert this!", icon: 'warning', showCancelButton: true, confirmButtonText: 'Yes, delete it!', customClass: { confirmButton: 'btn btn-danger me-1', cancelButton: 'btn btn-label-secondary' }, buttonsStyling: false })
+                .then(r => { if (r.isConfirmed) form.submit(); });
+        });
+
+        // ── init filter patient select on load ────────────────────────────────
+        initPatientSelect2();
+    });
     </script>
     @endpush
 
@@ -551,12 +564,70 @@
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label class="form-label">Radiology Test <span class="text-danger">*</span></label>
-                                    <select wire:model="newRows.{{ $index }}.radiology_test_id" class="form-select">
-                                        <option value="">-- Select Test --</option>
-                                        @foreach($radiologyTests as $test)
-                                            <option value="{{ $test->id }}">{{ $test->name }} (₦{{ number_format($test->price, 2) }})</option>
-                                        @endforeach
-                                    </select>
+                                    <input type="hidden"
+                                           wire:model="newRows.{{ $index }}.radiology_test_id"
+                                           id="rad_test_id_{{ $index }}">
+                                    <div wire:ignore
+                                         x-data="{
+                                            open: false,
+                                            search: '',
+                                            selected: '',
+                                            tests: {{ $radiologyTests->map(fn($t) => ['id' => $t->id, 'label' => $t->name . ' (₦' . number_format($t->price, 2) . ')'])->values()->toJson() }},
+                                            get filtered() {
+                                                if (!this.search) return this.tests;
+                                                const q = this.search.toLowerCase();
+                                                return this.tests.filter(t => t.label.toLowerCase().includes(q));
+                                            },
+                                            pick(test) {
+                                                this.selected = test.label;
+                                                this.search   = test.label;
+                                                this.open     = false;
+                                                const el = document.getElementById('rad_test_id_{{ $index }}');
+                                                el.value = test.id;
+                                                el.dispatchEvent(new Event('input'));
+                                            },
+                                            clear() {
+                                                this.selected = '';
+                                                this.search   = '';
+                                                const el = document.getElementById('rad_test_id_{{ $index }}');
+                                                el.value = '';
+                                                el.dispatchEvent(new Event('input'));
+                                            }
+                                         }"
+                                         x-on:click.outside="open = false"
+                                         style="position:relative;">
+                                        <div class="input-group">
+                                            <input type="text"
+                                                   class="form-control"
+                                                   placeholder="Type to search test..."
+                                                   x-model="search"
+                                                   x-on:focus="open = true"
+                                                   x-on:input="open = true"
+                                                   autocomplete="off">
+                                            <button type="button"
+                                                    class="btn btn-outline-secondary"
+                                                    x-show="selected"
+                                                    x-on:click="clear()"
+                                                    tabindex="-1">
+                                                <i class="ti tabler-x" style="font-size:12px;"></i>
+                                            </button>
+                                        </div>
+                                        <div x-show="open && filtered.length > 0"
+                                             style="position:absolute;z-index:9999;width:100%;max-height:220px;overflow-y:auto;background:#fff;border:1px solid #d9dee3;border-radius:0 0 6px 6px;box-shadow:0 4px 12px rgba(0,0,0,.1);">
+                                            <template x-for="test in filtered" :key="test.id">
+                                                <div x-text="test.label"
+                                                     x-on:click="pick(test)"
+                                                     style="padding:8px 12px;cursor:pointer;"
+                                                     x-on:mouseenter="$el.style.background='#f5f5f9'"
+                                                     x-on:mouseleave="$el.style.background='#fff'">
+                                                </div>
+                                            </template>
+                                        </div>
+                                        <div x-show="open && filtered.length === 0 && search.length > 0"
+                                             style="position:absolute;z-index:9999;width:100%;background:#fff;border:1px solid #d9dee3;border-radius:0 0 6px 6px;padding:8px 12px;color:#a1acb8;">
+                                            No tests found.
+                                        </div>
+                                    </div>
                                     @error("newRows.$index.radiology_test_id") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                                 </div>
                                 <div class="col-md-3">
@@ -591,38 +662,5 @@
         </div>
     </div>
 
-    <script>
-        (function() {
-            function initNewRequestSelect2() {
-                if (typeof jQuery === 'undefined') return;
-                const $sel = $('#new-request-patient-select');
-                if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
-                $sel.select2({
-                    placeholder: 'Search by name or hospital number...',
-                    allowClear: true,
-                    width: '100%',
-                    dropdownParent: $('#newRequestModal')
-                }).on('change', function() {
-                    @this.set('newRequestPatientId', $(this).val() || null);
-                });
-            }
 
-            document.getElementById('newRequestModal').addEventListener('shown.bs.modal', function() {
-                initNewRequestSelect2();
-            });
-
-            document.getElementById('newRequestModal').addEventListener('hidden.bs.modal', function() {
-                if (typeof jQuery !== 'undefined') {
-                    const $sel = $('#new-request-patient-select');
-                    if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
-                }
-                @this.set('newRequestPatientId', null);
-            });
-
-            Livewire.on('new-radiology-request-saved', () => {
-                $('#newRequestModal').modal('hide');
-                Swal.fire({ title: 'Success!', text: 'Radiology request submitted successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
-            });
-        })();
-    </script>
 </div>

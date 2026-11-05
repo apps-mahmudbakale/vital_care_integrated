@@ -78,6 +78,13 @@ class SettingsController extends Controller
         return view('settings.laboratory.index');
     }
 
+    public function labTestForm(?\App\Models\LabTest $labTest = null)
+    {
+        return view('livewire.settings.laboratory.lab-test-form-modal', [
+            'labTestId' => $labTest?->id,
+        ]);
+    }
+
     public function radiology()
     {
         return view('settings.radiology.index');

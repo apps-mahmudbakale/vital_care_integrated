@@ -144,26 +144,26 @@
         renderCharts(@json($this->vitalsHistory));
 
         // Listen for updates
-        Livewire.on('refreshVitals', (payload) => {
-            const data = payload[0]?.data || payload.data; 
-            if (data) renderCharts(data);
+        document.addEventListener('livewire:init', () => {
+            Livewire.on('refreshVitals', (payload) => {
+                const data = payload[0]?.data || payload.data;
+                if (data) renderCharts(data);
+            });
+
+            Livewire.on('close-modal', () => {
+                $('#global-modal').modal('hide');
+            });
         });
 
         // Modal Loading Logic
         $(document).on('click', '#record-vitals-btn', function() {
             let url = $(this).data('url');
-            let modal = $('#global-modal'); // Make sure this ID Matches global modal
-            
+            let modal = $('#global-modal');
             modal.modal('show');
             modal.find('.modal-content').html('<div class="p-5 text-center"><div class="spinner-border text-primary" role="status"></div></div>');
-            
             $.get(url, function(data) {
                 modal.find('.modal-content').html(data);
             });
-        });
-        
-        Livewire.on('close-modal', () => {
-             $('#global-modal').modal('hide');
         });
 
     </script>

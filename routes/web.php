@@ -76,6 +76,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::resource('procedure-orders', \App\Http\Controllers\ProcedureOrderController::class)->except(['create']);
     Route::resource('antenatal-enrollments', \App\Http\Controllers\AntenatalEnrollmentController::class);
     Route::resource('appointments', \App\Http\Controllers\AppointmentController::class);
+    Route::get('appointments-events', [\App\Http\Controllers\AppointmentController::class, 'events'])->name('appointments.events');
     Route::get('vitals/create/{patient}', [\App\Http\Controllers\VitalsController::class, 'create'])->name('vitals.create');
     Route::get('checkins/complaint/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'complaint'])->name('checkins.complaint');
     Route::get('checkins/view/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'viewChart'])->name('checkins.view');
@@ -206,6 +207,8 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('/consultation', [SettingsController::class, 'consultation'])->name('consultation');
         Route::get('/pharmacy', [SettingsController::class, 'pharmacy'])->name('pharmacy');
         Route::get('/lab', [SettingsController::class, 'lab'])->name('lab');
+        Route::get('/lab/tests/create', [SettingsController::class, 'labTestForm'])->name('lab.tests.create');
+        Route::get('/lab/tests/{labTest}/edit', [SettingsController::class, 'labTestForm'])->name('lab.tests.edit');
         Route::get('/radiology', [SettingsController::class, 'radiology'])->name('radiology');
         Route::get('/antenatal', [SettingsController::class, 'antenatal'])->name('antenatal');
         Route::get('/consumables', [SettingsController::class, 'consumables'])->name('consumables');

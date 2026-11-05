@@ -31,8 +31,9 @@
                     <td>
                         @if($item->type == 'Visit')
                         @php
-                            $isCharted = $item->status === 'completed' && $item->charted_at;
+                            $isCharted   = $item->status === 'completed' && $item->charted_at;
                             $withinWindow = $isCharted && now()->diffInHours($item->charted_at, false) <= 3;
+                            $consultPaid = isset($consultPaidIds[$item->appointment_id]);
                         @endphp
                         <div class="d-inline-block">
                             <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
@@ -40,19 +41,21 @@
                             </a>
                             <div class="dropdown-menu dropdown-menu-end m-0">
                                 @if(!$isCharted)
-                                    <a href="javascript:;"
-                                        class="dropdown-item"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#global-modal"
-                                        data-url="{{ route('app.checkins.complaint', $item->id) }}">
-                                        <i class="ti tabler-clipboard-text me-1"></i> Chart
-                                    </a>
+                                    @if($consultPaid)
+                                        <a data-bs-toggle="modal" data-bs-target="#global-modal" data-url="{{ route('app.checkins.complaint', $item->id) }}"
+                                            class="dropdown-item">
+                                            <i class="ti tabler-clipboard-text me-1"></i> Chart
+                                        </a>
+                                    @else
+                                        <span class="dropdown-item text-muted" style="cursor:not-allowed;"
+                                              title="Consultation fee unpaid — clear billing first">
+                                            <i class="ti tabler-lock me-1 text-danger"></i> Chart
+                                            <small class="d-block text-danger" style="font-size:0.7rem;">Fee unpaid</small>
+                                        </span>
+                                    @endif
                                 @elseif($withinWindow)
-                                    <a href="javascript:;"
-                                        class="dropdown-item"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#global-modal"
-                                        data-url="{{ route('app.checkins.complaint', $item->id) }}">
+                                    <a data-bs-toggle="modal" data-bs-target="#global-modal" data-url="{{ route('app.checkins.complaint', $item->id) }}"
+                                        class="dropdown-item">
                                         <i class="ti tabler-edit me-1"></i> Edit Chart
                                     </a>
                                 @else
@@ -60,11 +63,8 @@
                                         <i class="ti tabler-lock me-1"></i> Chart Locked
                                     </span>
                                 @endif
-                                <a href="javascript:;"
-                                    class="dropdown-item"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#global-modal"
-                                    data-url="{{ route('app.checkins.view', $item->id) }}">
+                                <a href="{{ route('app.checkins.view', $item->id) }}"
+                                    class="dropdown-item">
                                     <i class="ti tabler-eye me-1"></i> View
                                 </a>
                             </div>

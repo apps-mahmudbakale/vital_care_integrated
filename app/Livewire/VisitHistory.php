@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\Billing;
 use Livewire\Component;
 
 class VisitHistory extends Component
@@ -31,8 +32,28 @@ class VisitHistory extends Component
 
         $history = $checkIns->concat($appointments)->sortByDesc('date');
 
+        // Build set of appointment IDs whose consultation bill is paid
+        $appointmentIds = $checkIns->pluck('appointment_id')->filter()->toArray();
+        $consultPaidIds = [];
+
+        if (!empty($appointmentIds)) {
+            $paidBills = Billing::where('service', 'like', 'consultation:%')
+                ->where('status', 1)
+                ->get(['bill_ref']);
+
+            foreach ($paidBills as $bill) {
+                if (preg_match('/^CONSULT-(\d+)-/', $bill->bill_ref, $m)) {
+                    $aid = (int) $m[1];
+                    if (in_array($aid, $appointmentIds)) {
+                        $consultPaidIds[$aid] = true;
+                    }
+                }
+            }
+        }
+
         return view('livewire.visit-history', [
-            'history' => $history
+            'history'        => $history,
+            'consultPaidIds' => $consultPaidIds,
         ]);
     }
 }

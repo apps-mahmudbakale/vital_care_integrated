@@ -6,6 +6,9 @@ namespace Database\Seeders;
 
 use App\Models\Religion;
 use Illuminate\Database\Seeder;
+use Database\Seeders\AppointmentTypeSeeder;
+use Database\Seeders\ClinicSeeder;
+use Database\Seeders\SpecialtySeeder;
 
 class DatabaseSeeder extends Seeder
 {
@@ -22,6 +25,9 @@ class DatabaseSeeder extends Seeder
     $this->call(PatientSeeder::class);
     $this->call(ServiceItemBackfillSeeder::class);
     $this->call(ServiceItemCostSeeder::class);
+    $this->call(AppointmentTypeSeeder::class);
+    $this->call(ClinicSeeder::class);
+    $this->call(SpecialtySeeder::class);
 //    $this->call(CashPointsTableSeeder::class);
 //    $this->call(DepartmentsTableSeeder::class);
 //    $this->call(DrugsTableSeeder::class);

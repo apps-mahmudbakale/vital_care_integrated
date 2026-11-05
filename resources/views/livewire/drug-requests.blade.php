@@ -1,4 +1,4 @@
-<div>
+<div id="drug-requests-root">
     <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h4 class="mb-0">Pharmacy Requests</h4>
@@ -42,42 +42,73 @@
 
     @push('scripts')
     <script>
-        (function() {
-            function initializeDrugComponent() {
-                if (typeof jQuery === 'undefined' || typeof Livewire === 'undefined') {
-                    setTimeout(initializeDrugComponent, 50);
-                    return;
-                }
+    document.addEventListener('livewire:init', function () {
 
-                initIdxSelect2();
+        // ── get the DrugRequests component instance ───────────────────────────
+        function getDrugComponent() {
+            const el = document.getElementById('drug-requests-root');
+            if (!el) return null;
+            const root = el.hasAttribute('wire:id') ? el : el.closest('[wire\\:id]');
+            return root ? Livewire.find(root.getAttribute('wire:id')) : null;
+        }
 
-                Livewire.on('filtersReset', () => {
-                    $('#patient-select-idx').val(null).trigger('change');
+        // ── patient filter select2 ────────────────────────────────────────────
+        function initPatientSelect2() {
+            const $sel = $('#patient-select-idx');
+            if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+            $sel.select2({ placeholder: 'Search Patient...', allowClear: true, width: '100%' })
+                .on('change', function () {
+                    const cmp = getDrugComponent();
+                    if (cmp) cmp.set('patientId', $(this).val() || '');
                 });
-            }
+        }
 
-            function initIdxSelect2() {
-                if (typeof jQuery !== 'undefined' && $('#patient-select-idx').length) {
-                    $('#patient-select-idx').select2({
-                        placeholder: 'Search Patient...',
-                        allowClear: true,
-                        width: '100%'
-                    }).on('change', function (e) {
-                        @this.set('patientId', $(this).val());
-                    });
-                }
-            }
-
-            // Initialize on load
-            initializeDrugComponent();
-
-            // Re-initialize on Livewire navigation
-            document.addEventListener('livewire:navigated', function() {
-                if (typeof jQuery !== 'undefined') {
-                    initIdxSelect2();
-                }
+        // ── new request modal: patient select2 ───────────────────────────────
+        function initNewPatientSelect2() {
+            const $sel = $('#new-drug-patient-select');
+            if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+            $sel.select2({
+                placeholder: 'Search by name or hospital number...',
+                allowClear: true,
+                width: '100%',
+                dropdownParent: $('#newDrugRequestModal')
+            }).on('change', function () {
+                const cmp = getDrugComponent();
+                if (cmp) cmp.call('setNewRequestPatient', $(this).val() || null);
             });
-        })();
+        }
+
+        // ── modal lifecycle ───────────────────────────────────────────────────
+        const modal = document.getElementById('newDrugRequestModal');
+        if (modal) {
+            modal.addEventListener('shown.bs.modal', function () {
+                initNewPatientSelect2();
+            });
+            modal.addEventListener('hidden.bs.modal', function () {
+                const $sel = $('#new-drug-patient-select');
+                if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
+            });
+        }
+
+        // ── global Livewire events ────────────────────────────────────────────
+        Livewire.on('filtersReset', () => {
+            $('#patient-select-idx').val(null).trigger('change');
+        });
+        Livewire.on('new-drug-request-saved', () => {
+            $('#newDrugRequestModal').modal('hide');
+            Swal.fire({ title: 'Success!', text: 'Drug request submitted successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
+        });
+
+        // ── confirm delete ────────────────────────────────────────────────────
+        $(document).on('click', '.confirm-delete-idx', function (e) {
+            e.preventDefault();
+            const form = $(this).closest('.delete-form-idx');
+            Swal.fire({ title: 'Are you sure?', text: "You won't be able to revert this!", icon: 'warning', showCancelButton: true, confirmButtonText: 'Yes, delete it!', customClass: { confirmButton: 'btn btn-danger me-1', cancelButton: 'btn btn-label-secondary' }, buttonsStyling: false })
+                .then(r => { if (r.isConfirmed) form.submit(); });
+        });
+
+        initPatientSelect2();
+    });
     </script>
     @endpush
 
@@ -222,33 +253,6 @@
         </div>
     </div>
 
-    @push('scripts')
-    <script>
-        $(document).on('click', '.confirm-delete-idx', function(e) {
-            e.preventDefault();
-            let form = $(this).closest('.delete-form-idx');
-            Swal.fire({
-                title: 'Are you sure?',
-                text: "You won't be able to revert this!",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Yes, delete it!',
-                customClass: {
-                    confirmButton: 'btn btn-danger me-1',
-                    cancelButton: 'btn btn-label-secondary'
-                },
-                buttonsStyling: false
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    form.submit();
-                }
-            });
-        });
-    </script>
-    @endpush
-
     <!-- New Drug Request Modal -->
     <div class="modal fade" id="newDrugRequestModal" tabindex="-1" aria-hidden="true" wire:ignore.self>
         <div class="modal-dialog modal-dialog-centered modal-xl">
@@ -285,12 +289,67 @@
                             <div class="row g-3">
                                 <div class="col-md-4">
                                     <label class="form-label">Drug (Generic) <span class="text-danger">*</span></label>
-                                    <select wire:model="newRows.{{ $index }}.generic_id" class="form-select">
-                                        <option value="">-- Select Drug --</option>
-                                        @foreach($drugGenerics as $generic)
-                                            <option value="{{ $generic->id }}">{{ $generic->name }}</option>
-                                        @endforeach
-                                    </select>
+                                    <input type="hidden"
+                                           wire:model="newRows.{{ $index }}.generic_id"
+                                           id="drq_generic_id_{{ $index }}">
+                                    <div wire:ignore
+                                         x-data="{
+                                            open: false,
+                                            search: '',
+                                            selected: '',
+                                            items: {{ $drugGenerics->map(fn($g) => ['id' => $g->id, 'label' => $g->name])->values()->toJson() }},
+                                            get filtered() {
+                                                if (!this.search) return this.items;
+                                                const q = this.search.toLowerCase();
+                                                return this.items.filter(i => i.label.toLowerCase().includes(q));
+                                            },
+                                            pick(item) {
+                                                this.selected = item.label;
+                                                this.search   = item.label;
+                                                this.open     = false;
+                                                const el = document.getElementById('drq_generic_id_{{ $index }}');
+                                                el.value = item.id;
+                                                el.dispatchEvent(new Event('input'));
+                                            },
+                                            clear() {
+                                                this.selected = '';
+                                                this.search   = '';
+                                                const el = document.getElementById('drq_generic_id_{{ $index }}');
+                                                el.value = '';
+                                                el.dispatchEvent(new Event('input'));
+                                            }
+                                         }"
+                                         x-on:click.outside="open = false"
+                                         style="position:relative;">
+                                        <div class="input-group">
+                                            <input type="text"
+                                                   class="form-control"
+                                                   placeholder="Type to search drug..."
+                                                   x-model="search"
+                                                   x-on:focus="open = true"
+                                                   x-on:input="open = true"
+                                                   autocomplete="off">
+                                            <button type="button" class="btn btn-outline-secondary"
+                                                    x-show="selected" x-on:click="clear()" tabindex="-1">
+                                                <i class="ti tabler-x" style="font-size:12px;"></i>
+                                            </button>
+                                        </div>
+                                        <div x-show="open && filtered.length > 0"
+                                             style="position:absolute;z-index:9999;width:100%;max-height:220px;overflow-y:auto;background:#fff;border:1px solid #d9dee3;border-radius:0 0 6px 6px;box-shadow:0 4px 12px rgba(0,0,0,.1);">
+                                            <template x-for="item in filtered" :key="item.id">
+                                                <div x-text="item.label"
+                                                     x-on:click="pick(item)"
+                                                     style="padding:8px 12px;cursor:pointer;"
+                                                     x-on:mouseenter="$el.style.background='#f5f5f9'"
+                                                     x-on:mouseleave="$el.style.background='#fff'">
+                                                </div>
+                                            </template>
+                                        </div>
+                                        <div x-show="open && filtered.length === 0 && search.length > 0"
+                                             style="position:absolute;z-index:9999;width:100%;background:#fff;border:1px solid #d9dee3;border-radius:0 0 6px 6px;padding:8px 12px;color:#a1acb8;">
+                                            No drugs found.
+                                        </div>
+                                    </div>
                                     @error("newRows.$index.generic_id") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                                 </div>
                                 <div class="col-md-2">
@@ -357,38 +416,6 @@
         </div>
     </div>
 
-    <script>
-        (function() {
-            function initNewDrugSelect2() {
-                if (typeof jQuery === 'undefined') return;
-                const $sel = $('#new-drug-patient-select');
-                if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
-                $sel.select2({
-                    placeholder: 'Search by name or hospital number...',
-                    allowClear: true,
-                    width: '100%',
-                    dropdownParent: $('#newDrugRequestModal')
-                }).on('change', function() {
-                    @this.set('newRequestPatientId', $(this).val() || null);
-                });
-            }
 
-            document.getElementById('newDrugRequestModal').addEventListener('shown.bs.modal', function() {
-                initNewDrugSelect2();
-            });
-
-            document.getElementById('newDrugRequestModal').addEventListener('hidden.bs.modal', function() {
-                if (typeof jQuery !== 'undefined') {
-                    const $sel = $('#new-drug-patient-select');
-                    if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
-                }
-                @this.set('newRequestPatientId', null);
-            });
-
-            Livewire.on('new-drug-request-saved', () => {
-                $('#newDrugRequestModal').modal('hide');
-                Swal.fire({ title: 'Success!', text: 'Drug request submitted successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
-            });
-        })();
-    </script>
 </div>
+

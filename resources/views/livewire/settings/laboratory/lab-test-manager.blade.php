@@ -8,20 +8,30 @@
                     <input type="text" class="form-control" wire:model.live="search" placeholder="Search tests...">
                 </div>
                 <div class="dropdown">
-                    <button class="btn btn-icon btn-text-secondary rounded-pill dropdown-toggle hide-arrow" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <button class="btn btn-icon btn-text-secondary rounded-pill dropdown-toggle hide-arrow"
+                            type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <i class="ti tabler-dots-vertical icon-md"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="javascript:void(0)" wire:click="create">
-                            <i class="ti tabler-plus me-1"></i> Add Lab Test
-                        </a></li>
-                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="location.reload()">
-                            <i class="ti tabler-refresh me-1"></i> Refresh
-                        </a></li>
+                        <li>
+                            <a class="dropdown-item"
+                               href="javascript:void(0)"
+                               data-bs-toggle="modal"
+                               data-bs-target="#global-modal"
+                               data-url="{{ route('app.settings.lab.tests.create') }}">
+                                <i class="ti tabler-plus me-1"></i> Add Lab Test
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item" href="javascript:void(0)" onclick="location.reload()">
+                                <i class="ti tabler-refresh me-1"></i> Refresh
+                            </a>
+                        </li>
                     </ul>
                 </div>
             </div>
         </div>
+
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-hover border-top">
@@ -43,10 +53,17 @@
                                 <td>{{ number_format($test->price, 2) }}</td>
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end gap-1">
-                                        <button wire:click="edit({{ $test->id }})" class="btn btn-sm btn-icon btn-label-primary">
+                                        <a href="javascript:void(0)"
+                                           class="btn btn-sm btn-icon btn-label-primary"
+                                           data-bs-toggle="modal"
+                                           data-bs-target="#global-modal"
+                                           data-url="{{ route('app.settings.lab.tests.edit', $test->id) }}">
                                             <i class="ti tabler-edit"></i>
-                                        </button>
-                                        <button wire:click="confirmDelete({{ $test->id }})" class="btn btn-sm btn-icon btn-label-danger" data-bs-toggle="modal" data-bs-target="#deleteLabTestModal">
+                                        </a>
+                                        <button wire:click="confirmDelete({{ $test->id }})"
+                                                class="btn btn-sm btn-icon btn-label-danger"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#deleteLabTestModal">
                                             <i class="ti tabler-trash"></i>
                                         </button>
                                     </div>
@@ -66,69 +83,7 @@
         </div>
     </div>
 
-    <!-- Add/Edit Modal -->
-    <div wire:ignore.self class="modal fade" id="labTestModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">{{ $editingId ? 'Edit' : 'Add' }} Lab Test</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" wire:click="resetForm"></button>
-                </div>
-                <form wire:submit.prevent="save">
-                    <div class="modal-body">
-                        <div class="row g-3">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Category</label>
-                                <select class="form-select @error('lab_category_id') is-invalid @enderror" wire:model="lab_category_id">
-                                    <option value="">Select Category</option>
-                                    @foreach($categories as $category)
-                                        <option value="{{ $category->id }}">{{ $category->name }}</option>
-                                    @endforeach
-                                </select>
-                                @error('lab_category_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Test Name</label>
-                                <input type="text" class="form-control @error('name') is-invalid @enderror" 
-                                       wire:model="name" placeholder="e.g. Full Blood Count">
-                                @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Price</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">{{ config('app.currency', '₦') }}</span>
-                                    <input type="number" step="0.01" class="form-control @error('price') is-invalid @enderror" 
-                                           wire:model="price" placeholder="0.00">
-                                </div>
-                                @error('price') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Template</label>
-                               <select name="template" id="" class="form-select @error('template') is-invalid @enderror" wire:model="template">
-                                <option value="">Select Template</option>
-                                @foreach($templates as $template)
-                                    <option value="{{ $template->id }}">{{ $template->name }}</option>
-                                @endforeach
-                               </select>
-                               @error('template') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                            </div>
-                        </div>
-
-                        <hr class="my-4">
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal" wire:click="resetForm">Cancel</button>
-                        <button type="submit" class="btn btn-primary">
-                            <i class="ti tabler-{{ $editingId ? 'check' : 'plus' }} me-1"></i>
-                            {{ $editingId ? 'Update' : 'Save' }}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Delete Modal -->
+    <!-- Delete Confirmation Modal -->
     <div wire:ignore.self class="modal fade" id="deleteLabTestModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm">
             <div class="modal-content">
@@ -146,12 +101,4 @@
             </div>
         </div>
     </div>
-
-    <script>
-        document.addEventListener('livewire:init', () => {
-            const labTestModal = new bootstrap.Modal(document.getElementById('labTestModal'));
-            Livewire.on('show-test-modal', () => labTestModal.show());
-            Livewire.on('hide-test-modal', () => labTestModal.hide());
-        });
-    </script>
 </div>

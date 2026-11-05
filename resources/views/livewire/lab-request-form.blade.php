@@ -12,25 +12,85 @@
                         </button>
                         @endif
                     </div>
-                    
+
                     <div class="row g-3">
-                        <!-- Lab Test Select2 -->
-                        <div class="col-md-6" wire:ignore>
+                        {{-- Searchable Lab Test dropdown (Alpine.js) --}}
+                        <div class="col-md-6">
                             <label class="form-label">Select Lab Test <span class="text-danger">*</span></label>
-                            <select class="form-select select2" 
-                                data-index="{{ $index }}" 
-                                id="test-select-{{ $index }}"
-                                data-placeholder="Select a test">
-                                <option value=""></option>
-                                @foreach($labTests as $test)
-                                <option value="{{ $test->id }}" {{ $row['test_id'] == $test->id ? 'selected' : '' }}>
-                                    {{ $test->name }} (₦{{ number_format($test->price, 2) }})
-                                </option>
-                                @endforeach
-                            </select>
+
+                            {{-- Hidden input Livewire binds to --}}
+                            <input type="hidden"
+                                   wire:model="rows.{{ $index }}.test_id"
+                                   id="lrf_test_id_{{ $index }}">
+
+                            <div wire:ignore
+                                 x-data="{
+                                    open: false,
+                                    search: '',
+                                    selected: '',
+                                    tests: {{ $labTests->map(fn($t) => ['id' => $t->id, 'label' => $t->name . ' (₦' . number_format($t->price, 2) . ')'])->values()->toJson() }},
+                                    get filtered() {
+                                        if (!this.search) return this.tests;
+                                        const q = this.search.toLowerCase();
+                                        return this.tests.filter(t => t.label.toLowerCase().includes(q));
+                                    },
+                                    pick(test) {
+                                        this.selected = test.label;
+                                        this.search   = test.label;
+                                        this.open     = false;
+                                        const el = document.getElementById('lrf_test_id_{{ $index }}');
+                                        el.value = test.id;
+                                        el.dispatchEvent(new Event('input'));
+                                    },
+                                    clear() {
+                                        this.selected = '';
+                                        this.search   = '';
+                                        const el = document.getElementById('lrf_test_id_{{ $index }}');
+                                        el.value = '';
+                                        el.dispatchEvent(new Event('input'));
+                                    }
+                                 }"
+                                 x-on:click.outside="open = false"
+                                 style="position:relative;">
+                                <div class="input-group">
+                                    <input type="text"
+                                           class="form-control"
+                                           placeholder="Type to search test..."
+                                           x-model="search"
+                                           x-on:focus="open = true"
+                                           x-on:input="open = true"
+                                           autocomplete="off">
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            x-show="selected"
+                                            x-on:click="clear()"
+                                            tabindex="-1">
+                                        <i class="ti tabler-x" style="font-size:12px;"></i>
+                                    </button>
+                                </div>
+                                <div x-show="open && filtered.length > 0"
+                                     style="position:absolute;z-index:9999;width:100%;max-height:220px;overflow-y:auto;background:#fff;border:1px solid #d9dee3;border-radius:0 0 6px 6px;box-shadow:0 4px 12px rgba(0,0,0,.1);">
+                                    <template x-for="test in filtered" :key="test.id">
+                                        <div x-text="test.label"
+                                             x-on:click="pick(test)"
+                                             style="padding:8px 12px;cursor:pointer;"
+                                             x-on:mouseenter="$el.style.background='#f5f5f9'"
+                                             x-on:mouseleave="$el.style.background='#fff'">
+                                        </div>
+                                    </template>
+                                </div>
+                                <div x-show="open && filtered.length === 0 && search.length > 0"
+                                     style="position:absolute;z-index:9999;width:100%;background:#fff;border:1px solid #d9dee3;border-radius:0 0 6px 6px;padding:8px 12px;color:#a1acb8;">
+                                    No tests found.
+                                </div>
+                            </div>
+
+                            @error("rows.$index.test_id")
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
                         </div>
 
-                        <!-- Priority -->
+                        {{-- Priority --}}
                         <div class="col-md-6">
                             <label class="form-label">Priority</label>
                             <select wire:model="rows.{{ $index }}.priority" class="form-select">
@@ -40,13 +100,14 @@
                             </select>
                         </div>
 
-                        <!-- Request Note -->
+                        {{-- Request Note --}}
                         <div class="col-12">
                             <label class="form-label">Request Note (Optional)</label>
-                            <textarea wire:model="rows.{{ $index }}.request_note" class="form-control" rows="1" placeholder="Instructions..."></textarea>
+                            <textarea wire:model="rows.{{ $index }}.request_note"
+                                      class="form-control" rows="1"
+                                      placeholder="Instructions..."></textarea>
                         </div>
                     </div>
-                    @error("rows.$index.test_id") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                 </div>
             </div>
             @endforeach
@@ -65,31 +126,4 @@
             </div>
         </div>
     </form>
-
-    <script>
-        $(document).ready(function() {
-            initSelect2();
-
-            // Re-init on Livewire update
-            Livewire.on('rowAdded', () => {
-                setTimeout(() => initSelect2(), 50);
-            });
-        });
-
-        function initSelect2() {
-            $('.select2').each(function() {
-                if (!$(this).hasClass("select2-hidden-accessible")) {
-                    $(this).select2({
-                        dropdownParent: $(this).closest('.modal'),
-                        width: '100%',
-                        allowClear: true
-                    }).on('change', function (e) {
-                        let index = $(this).data('index');
-                        let value = $(this).val();
-                        @this.set(`rows.${index}.test_id`, value);
-                    });
-                }
-            });
-        }
-    </script>
 </div>

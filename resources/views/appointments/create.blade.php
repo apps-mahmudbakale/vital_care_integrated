@@ -133,22 +133,24 @@ $(document).ready(function() {
 
         $.post(url, data, function(response) {
             $('#global-modal').modal('hide');
-            
-            if (typeof Livewire !== 'undefined') {
-                Livewire.dispatch('refreshAppointments');
-                
-                if (response.check_in_prompt) {
-                    Livewire.dispatch('confirm-checkin', {
-                        id: response.appointment_id,
-                        patient: response.patient_name
-                    });
-                } else {
-                    Livewire.dispatch('notify', {type: 'success', message: response.message});
+
+            // Safely dispatch Livewire events — Livewire may not exist on all pages
+            function safeDispatch(event, data) {
+                if (typeof window.Livewire !== 'undefined') {
+                    window.Livewire.dispatch(event, data);
                 }
-            } else {
-                Swal.fire('Success', response.message, 'success').then(() => {
-                    location.reload();
+            }
+
+            safeDispatch('refreshAppointments');
+            safeDispatch('refreshCalendar');
+
+            if (response.check_in_prompt) {
+                safeDispatch('confirm-checkin', {
+                    id: response.appointment_id,
+                    patient: response.patient_name
                 });
+            } else {
+                safeDispatch('notify', { type: 'success', message: response.message });
             }
         }).fail(function(xhr) {
             let errors = xhr.responseJSON.errors;
