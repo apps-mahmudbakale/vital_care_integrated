@@ -2,9 +2,7 @@
 
 namespace App\Livewire\Settings\Laboratory;
 
-use App\Models\LabCategory;
 use App\Models\LabTest;
-use App\Models\LabTemplate;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -14,81 +12,26 @@ class LabTestManager extends Component
 
     protected $paginationTheme = 'bootstrap';
 
-    public $lab_category_id;
-    public $name;
-    public $price = 0.00;
-    public $template;
+    public string $search = '';
+    public ?int $deletingId = null;
 
-    public $search = '';
-    public $editingId = null;
-    public $deletingId = null;
+    protected $listeners = ['refresh-tests' => '$refresh'];
 
-    protected $rules = [
-        'lab_category_id' => 'required|exists:lab_categories,id',
-        'name' => 'required|min:2|max:255',
-        'price' => 'required|numeric|min:0',
-        'template' => 'required|exists:lab_templates,id',
-    ];
-    public function updatedSearch()
+    public function updatedSearch(): void
     {
         $this->resetPage();
     }
 
-    public function save()
-    {
-        $this->validate();
+    // Stub kept for backwards-compatibility with any cached Livewire snapshots.
+    // The edit form is now loaded via the global AJAX modal.
+    public function edit(int $id): void {}
 
-        if ($this->editingId) {
-            $test = LabTest::find($this->editingId);
-            $test->update([
-                'lab_category_id' => $this->lab_category_id,
-                'name' => $this->name,
-                'price' => $this->price,
-                'template_id' => $this->template,
-            ]);
-
-
-            $this->dispatch('notify', ['type' => 'success', 'message' => 'Lab Test updated successfully.']);
-        } else {
-            LabTest::create([ // Removed $test =
-                'lab_category_id' => $this->lab_category_id,
-                'name' => $this->name,
-                'price' => $this->price,
-                'template_id' => $this->template,
-            ]);
-
-
-            $this->dispatch('notify', ['type' => 'success', 'message' => 'Lab Test created successfully.']);
-        }
-
-        $this->dispatch('hide-test-modal');
-        $this->resetForm();
-    }
-
-    public function create()
-    {
-        $this->resetForm();
-        $this->dispatch('show-test-modal');
-    }
-
-    public function edit($id)
-    {
-        $test = LabTest::findOrFail($id);
-        $this->editingId = $id;
-        $this->lab_category_id = $test->lab_category_id;
-        $this->name = $test->name;
-        $this->price = $test->price;
-        $this->template = $test->template_id;
-
-        $this->dispatch('show-test-modal');
-    }
-
-    public function confirmDelete($id)
+    public function confirmDelete(int $id): void
     {
         $this->deletingId = $id;
     }
 
-    public function delete()
+    public function delete(): void
     {
         if ($this->deletingId) {
             LabTest::destroy($this->deletingId);
@@ -97,30 +40,15 @@ class LabTestManager extends Component
         }
     }
 
-    public function resetForm()
-    {
-        $this->lab_category_id = null;
-        $this->name = '';
-        $this->price = 0.00;
-        $this->template = null;
-        $this->editingId = null;
-        $this->resetErrorBag();
-    }
-
     public function render()
     {
-        $tests = LabTest::with(['category'])
+        $tests = LabTest::with(['category', 'template'])
             ->where('name', 'like', '%' . $this->search . '%')
             ->latest()
             ->paginate(10);
 
-        $categories = LabCategory::all();
-        $templates = LabTemplate::all();
-
         return view('livewire.settings.laboratory.lab-test-manager', [
             'tests' => $tests,
-            'categories' => $categories,
-            'templates' => $templates,
         ]);
     }
 }

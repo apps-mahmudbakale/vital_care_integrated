@@ -207,6 +207,8 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('/consultation', [SettingsController::class, 'consultation'])->name('consultation');
         Route::get('/pharmacy', [SettingsController::class, 'pharmacy'])->name('pharmacy');
         Route::get('/lab', [SettingsController::class, 'lab'])->name('lab');
+        Route::get('/lab/tests/create', [SettingsController::class, 'labTestForm'])->name('lab.tests.create');
+        Route::get('/lab/tests/{labTest}/edit', [SettingsController::class, 'labTestForm'])->name('lab.tests.edit');
         Route::get('/radiology', [SettingsController::class, 'radiology'])->name('radiology');
         Route::get('/antenatal', [SettingsController::class, 'antenatal'])->name('antenatal');
         Route::get('/consumables', [SettingsController::class, 'consumables'])->name('consumables');

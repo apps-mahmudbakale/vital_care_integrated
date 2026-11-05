@@ -3,7 +3,7 @@
       class="layout-navbar-fixed layout-menu-fixed layout-compact"
       dir="ltr"
       data-skin="default"
-      data-assets-path="{{ asset('assets/') }}"
+      data-assets-path="{{ asset('assets') }}/"
       data-template="vertical-menu-template"
       data-bs-theme="light">
 

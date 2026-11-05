@@ -190,9 +190,11 @@
                 @this.call('setNewRequestPatient', null);
             });
 
-            Livewire.on('new-request-saved', () => {
-                $('#newConsumableModal').modal('hide');
-                Swal.fire({ title: 'Success!', text: 'Consumable request submitted.', icon: 'success', timer: 2000, showConfirmButton: false });
+            document.addEventListener('livewire:init', () => {
+                Livewire.on('new-request-saved', () => {
+                    $('#newConsumableModal').modal('hide');
+                    Swal.fire({ title: 'Success!', text: 'Consumable request submitted.', icon: 'success', timer: 2000, showConfirmButton: false });
+                });
             });
         })();
     </script>

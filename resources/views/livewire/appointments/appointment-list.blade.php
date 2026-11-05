@@ -195,7 +195,7 @@
                                                 @if(!$isCharted && $hasCheckIn)
                                                     @if($consultPaid)
                                                         <li>
-                                                            <a class="dropdown-item" href="{{ route('app.checkins.complaint', $checkIn->id) }}">
+                                                            <a data-bs-toggle="modal" data-bs-target="#global-modal" data-url="{{ route('app.checkins.complaint', $checkIn->id) }}" class="dropdown-item"
                                                                 <i class="ti tabler-notes-medical me-1"></i> Chart
                                                             </a>
                                                         </li>
@@ -210,7 +210,7 @@
                                                     @endif
                                                 @elseif($isCharted && $canEdit)
                                                     <li>
-                                                        <a class="dropdown-item text-warning" href="{{ route('app.checkins.complaint', $checkIn->id) }}">
+                                                        <a data-bs-toggle="modal" data-bs-target="#global-modal" data-url="{{ route('app.checkins.complaint', $checkIn->id) }}" class="dropdown-item text-warning">
                                                             <i class="ti tabler-edit me-1"></i> Edit Chart
                                                             <small class="text-muted d-block" style="font-size:0.7rem;">
                                                                 Editable for {{ 3 - (int) now()->diffInHours($checkIn->charted_at, false) }}h more
@@ -228,7 +228,7 @@
                                                 {{-- View Chart --}}
                                                 @if($hasCheckIn)
                                                     <li>
-                                                        <a class="dropdown-item" href="{{ route('app.checkins.complaint', $checkIn->id) }}{{ $isCharted && !$canEdit ? '?view=1' : '' }}">
+                                                        <a data-bs-toggle="modal" data-bs-target="#global-modal" data-url="{{ route('app.checkins.complaint', $checkIn->id) }}{{ $isCharted && !$canEdit ? '?view=1' : '' }}" class="dropdown-item">
                                                             <i class="ti tabler-eye me-1"></i> View Chart
                                                         </a>
                                                     </li>

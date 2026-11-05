@@ -25,7 +25,6 @@ class PatientsList extends Component
 
     public function render()
     {
-        $settings = app(\App\Settings\SystemSettings::class);
         $isSuperAdmin = auth()->user()->hasRole('super-admin');
 
         // Query all patients without branch scoping
@@ -48,6 +47,6 @@ class PatientsList extends Component
 
         $branches = $isSuperAdmin ? Branch::orderBy('name')->get() : collect();
 
-        return view('livewire.patients-list', compact('patients', 'settings', 'branches', 'isSuperAdmin'));
+        return view('livewire.patients-list', compact('patients', 'branches', 'isSuperAdmin'));
     }
 }

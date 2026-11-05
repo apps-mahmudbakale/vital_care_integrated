@@ -83,16 +83,16 @@ class PatientController extends Controller
         if (empty($validated['hospital_no'])) {
             $system = app(\App\Settings\SystemSettings::class);
             $branch = \App\Models\Branch::find(session('active_branch_id'));
-            $prefix = ($branch?->hospital_number_prefix) ?: ($system->hospital_number_prefix ?: 'PAT');
+            $prefix = ($branch?->hospital_number_prefix) ?: ($system->hospital_number_prefix ?: 'EMR');
 
             // Count globally across all branches for uniqueness
             $count = \App\Models\Patient::withoutGlobalScopes()->count() + 1;
-            $validated['hospital_no'] = $prefix . str_pad($count, 5, '0', STR_PAD_LEFT);
+            $validated['hospital_no'] = $prefix . str_pad($count, 4, '0', STR_PAD_LEFT);
 
             // Ensure uniqueness in case of collision
             while (\App\Models\Patient::withoutGlobalScopes()->where('hospital_no', $validated['hospital_no'])->exists()) {
                 $count++;
-                $validated['hospital_no'] = $prefix . str_pad($count, 5, '0', STR_PAD_LEFT);
+                $validated['hospital_no'] = $prefix . str_pad($count, 4, '0', STR_PAD_LEFT);
             }
         }
 
@@ -132,16 +132,16 @@ class PatientController extends Controller
             'next_of_kin_relationship' => $validated['next_of_kin_relationship'],
             'next_of_kin_phone' => $validated['next_of_kin_phone'],
             'next_of_kin_address' => $validated['next_of_kin_address'],
-            'hmo_id' => $validated['hmo_id'] ?? (\App\Models\HmoPlan::find($validated['hmo_plan_id'])->hmo_id ?? null),
-            'hmo_plan_id' => $validated['hmo_plan_id'],
-            'dependent' => $validated['dependent'],
-            'principal_id' => $validated['principal_id'],
+            'hmo_id' => $validated['hmo_id'] ?? (\App\Models\HmoPlan::find($validated['hmo_plan_id'] ?? null)?->hmo_id ?? null),
+            'hmo_plan_id' => $validated['hmo_plan_id'] ?? null,
+            'dependent' => $validated['dependent'] ?? null,
+            'principal_id' => $validated['principal_id'] ?? null,
         ]);
         
         // Assign a default role if needed, e.g. 'Patient'
         // $user->assignRole('Patient');
 
-        return redirect()->route('app.patients.index')->with('success', 'Patient registered successfully.');
+        return redirect()->route('app.patients.index')->with('success', 'Patient registered successfully. Hospital ID: ' . $patient->hospital_no);
     }
 
     public function edit(\App\Models\Patient $patient)
@@ -216,10 +216,10 @@ class PatientController extends Controller
             'next_of_kin_relationship' => $validated['next_of_kin_relationship'],
             'next_of_kin_phone' => $validated['next_of_kin_phone'],
             'next_of_kin_address' => $validated['next_of_kin_address'],
-            'hmo_plan_id' => $validated['hmo_plan_id'],
-            'hmo_id' => \App\Models\HmoPlan::find($validated['hmo_plan_id'])->hmo_id ?? null,
-            'dependent' => $validated['dependent'],
-            'principal_id' => $validated['principal_id'],
+            'hmo_plan_id' => $validated['hmo_plan_id'] ?? null,
+            'hmo_id' => \App\Models\HmoPlan::find($validated['hmo_plan_id'] ?? null)?->hmo_id ?? null,
+            'dependent' => $validated['dependent'] ?? null,
+            'principal_id' => $validated['principal_id'] ?? null,
         ]);
 
         return redirect()->route('app.patients.show', $patient->id)->with('success', 'Patient updated successfully.');

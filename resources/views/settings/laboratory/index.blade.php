@@ -15,10 +15,10 @@
 
     <!-- First row: Lab Tests & Categories -->
     <div class="row g-6 mb-6">
-        <div class="col-md-6">
+        <div class="col-md-12">
             <livewire:settings.laboratory.lab-test-manager />
         </div>
-        <div class="col-md-6">
+        <div class="col-md-12">
              <livewire:settings.laboratory.lab-category-manager />
         </div>
     </div>

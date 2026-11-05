@@ -1,4 +1,4 @@
-<div>
+<div id="lab-requests-root">
     <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h4 class="mb-0">Laboratory Requests</h4>
@@ -229,118 +229,91 @@
 
     @push('scripts')
     <script>
-        (function() {
-            function initializeLabComponent() {
-                if (typeof jQuery === 'undefined' || typeof Livewire === 'undefined') {
-                    setTimeout(initializeLabComponent, 50);
-                    return;
-                }
+    document.addEventListener('livewire:init', function () {
 
-                initSelect2();
+        // ── helper: get the LabRequests component instance ───────────────────
+        function getLabComponent() {
+            const el = document.getElementById('lab-requests-root');
+            if (!el) return null;
+            const root = el.hasAttribute('wire:id') ? el : el.closest('[wire\\:id]');
+            return root ? Livewire.find(root.getAttribute('wire:id')) : null;
+        }
 
-                Livewire.on('filtersReset', () => {
-                    $('#patient-select').val(null).trigger('change');
+        // ── patient filter select2 (outside modal) ───────────────────────────
+        function initPatientSelect2() {
+            const $sel = $('#patient-select');
+            if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+            $sel.select2({ placeholder: 'Search Patient...', allowClear: true, width: '100%' })
+                .on('change', function () {
+                    const cmp = getLabComponent();
+                    if (cmp) cmp.set('patientId', $(this).val() || '');
                 });
+        }
 
-                Livewire.on('showSpecimenRestrictedAlert', () => {
-                    Swal.fire({
-                        title: 'Specimen Required!',
-                        text: 'Specimens have not been received for this test. Please click "Receive Specimen" before recording findings.',
-                        icon: 'info',
-                        confirmButtonColor: '#3085d6',
-                        confirmButtonText: 'Understood'
-                    });
-                });
-
-                Livewire.on('showPaymentRestrictedAlert', () => {
-                    Swal.fire({
-                        title: 'Payment Required!',
-                        text: 'This service has not been paid for. Please ensure payment is confirmed before adding findings.',
-                        icon: 'warning',
-                        confirmButtonColor: '#3085d6',
-                        confirmButtonText: 'Understood'
-                    });
-                });
-
-                Livewire.on('openFindingsModal', () => {
-                    $('#findingsModal').modal('show');
-                });
-
-                Livewire.on('closeFindingsModal', () => {
-                    $('#findingsModal').modal('hide');
-                });
-
-                Livewire.on('findingsSaved', () => {
-                    Swal.fire({
-                        title: 'Saved!',
-                        text: 'Lab findings have been recorded successfully.',
-                        icon: 'success',
-                        timer: 2000,
-                        showConfirmButton: false
-                    });
-                });
-
-                $(document).on('click', '.confirm-approve', function(e) {
-                    e.preventDefault();
-                    let form = $(this).closest('.approve-form');
-                    Swal.fire({
-                        title: 'Approve Result?',
-                        text: "Once approved, the result will be ready for printing. This cannot be undone.",
-                        icon: 'info',
-                        showCancelButton: true,
-                        confirmButtonColor: '#28a745',
-                        cancelButtonColor: '#d33',
-                        confirmButtonText: 'Yes, Approve',
-                        customClass: {
-                            confirmButton: 'btn btn-success me-1',
-                            cancelButton: 'btn btn-label-secondary'
-                        },
-                        buttonsStyling: false
-                    }).then((result) => {
-                        if (result.isConfirmed) form.submit();
-                    });
-                });
-
-                $(document).on('click', '.confirm-delete', function(e) {
-                    e.preventDefault();
-                    let form = $(this).closest('.delete-form');
-                    Swal.fire({
-                        title: 'Are you sure?',
-                        text: "You won't be able to revert this!",
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonColor: '#3085d6',
-                        cancelButtonColor: '#d33',
-                        confirmButtonText: 'Yes, delete it!',
-                        customClass: {
-                            confirmButton: 'btn btn-danger me-1',
-                            cancelButton: 'btn btn-label-secondary'
-                        },
-                        buttonsStyling: false
-                    }).then((result) => {
-                        if (result.isConfirmed) form.submit();
-                    });
-                });
-            }
-
-            function initSelect2() {
-                if (typeof jQuery !== 'undefined' && $('#patient-select').length) {
-                    $('#patient-select').select2({
-                        placeholder: 'Search Patient...',
-                        allowClear: true,
-                        width: '100%'
-                    }).on('change', function (e) {
-                        @this.set('patientId', $(this).val());
-                    });
-                }
-            }
-
-            initializeLabComponent();
-
-            document.addEventListener('livewire:navigated', function() {
-                if (typeof jQuery !== 'undefined') initSelect2();
+        // ── new-request modal: patient select2 ───────────────────────────────
+        function initNewPatientSelect2() {
+            const $sel = $('#new-lab-patient-select');
+            if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
+            $sel.select2({
+                placeholder: 'Search by name or hospital number...',
+                allowClear: true,
+                width: '100%',
+                dropdownParent: $('#newLabRequestModal')
+            }).on('change', function () {
+                const cmp = getLabComponent();
+                if (cmp) cmp.call('setNewRequestPatient', $(this).val() || null);
             });
-        })();
+        }
+
+        // ── modal lifecycle ───────────────────────────────────────────────────
+        const modal = document.getElementById('newLabRequestModal');
+        if (modal) {
+            modal.addEventListener('shown.bs.modal', function () {
+                initNewPatientSelect2();
+            });
+            modal.addEventListener('hidden.bs.modal', function () {
+                const $sel = $('#new-lab-patient-select');
+                if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
+            });
+        }
+
+        // ── global Livewire events ────────────────────────────────────────────
+        Livewire.on('filtersReset', () => {
+            $('#patient-select').val(null).trigger('change');
+        });
+        Livewire.on('showSpecimenRestrictedAlert', () => {
+            Swal.fire({ title: 'Specimen Required!', text: 'Specimens have not been received for this test. Please click "Receive Specimen" before recording findings.', icon: 'info', confirmButtonText: 'Understood' });
+        });
+        Livewire.on('showPaymentRestrictedAlert', () => {
+            Swal.fire({ title: 'Payment Required!', text: 'This service has not been paid for. Please ensure payment is confirmed before adding findings.', icon: 'warning', confirmButtonText: 'Understood' });
+        });
+        Livewire.on('openFindingsModal',  () => $('#findingsModal').modal('show'));
+        Livewire.on('closeFindingsModal', () => $('#findingsModal').modal('hide'));
+        Livewire.on('findingsSaved', () => {
+            Swal.fire({ title: 'Saved!', text: 'Lab findings have been recorded successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
+        });
+        Livewire.on('new-lab-request-saved', () => {
+            $('#newLabRequestModal').modal('hide');
+            Swal.fire({ title: 'Success!', text: 'Lab request submitted successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
+        });
+
+        // ── confirm dialogs ───────────────────────────────────────────────────
+        $(document).on('click', '.confirm-approve', function (e) {
+            e.preventDefault();
+            const form = $(this).closest('.approve-form');
+            Swal.fire({ title: 'Approve Result?', text: 'Once approved, the result will be ready for printing. This cannot be undone.', icon: 'info', showCancelButton: true, confirmButtonText: 'Yes, Approve', customClass: { confirmButton: 'btn btn-success me-1', cancelButton: 'btn btn-label-secondary' }, buttonsStyling: false })
+                .then(r => { if (r.isConfirmed) form.submit(); });
+        });
+        $(document).on('click', '.confirm-delete', function (e) {
+            e.preventDefault();
+            const form = $(this).closest('.delete-form');
+            Swal.fire({ title: 'Are you sure?', text: "You won't be able to revert this!", icon: 'warning', showCancelButton: true, confirmButtonText: 'Yes, delete it!', customClass: { confirmButton: 'btn btn-danger me-1', cancelButton: 'btn btn-label-secondary' }, buttonsStyling: false })
+                .then(r => { if (r.isConfirmed) form.submit(); });
+        });
+
+        // ── init filter patient select on load ────────────────────────────────
+        initPatientSelect2();
+    });
     </script>
     @endpush
 
@@ -380,12 +353,62 @@
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label class="form-label">Lab Test <span class="text-danger">*</span></label>
-                                    <select wire:model="newRows.{{ $index }}.test_id" class="form-select">
-                                        <option value="">-- Select Test --</option>
-                                        @foreach($labTests as $test)
-                                            <option value="{{ $test->id }}">{{ $test->name }} (₦{{ number_format($test->price, 2) }})</option>
-                                        @endforeach
-                                    </select>
+                                    <input type="hidden" wire:model="newRows.{{ $index }}.test_id" id="test_id_{{ $index }}">
+                                    <div wire:ignore
+                                         x-data="{
+                                            open: false,
+                                            search: '',
+                                            selected: '',
+                                            tests: {{ $labTests->map(fn($t) => ['id' => $t->id, 'label' => $t->name . ' (₦' . number_format($t->price, 2) . ')'])->values()->toJson() }},
+                                            get filtered() {
+                                                if (!this.search) return this.tests;
+                                                const q = this.search.toLowerCase();
+                                                return this.tests.filter(t => t.label.toLowerCase().includes(q));
+                                            },
+                                            pick(test) {
+                                                this.selected = test.label;
+                                                this.search = test.label;
+                                                this.open = false;
+                                                document.getElementById('test_id_{{ $index }}').value = test.id;
+                                                document.getElementById('test_id_{{ $index }}').dispatchEvent(new Event('input'));
+                                            },
+                                            clear() {
+                                                this.selected = '';
+                                                this.search = '';
+                                                document.getElementById('test_id_{{ $index }}').value = '';
+                                                document.getElementById('test_id_{{ $index }}').dispatchEvent(new Event('input'));
+                                            }
+                                         }"
+                                         x-on:click.outside="open = false"
+                                         style="position:relative;">
+                                        <div class="input-group">
+                                            <input type="text"
+                                                   class="form-control"
+                                                   placeholder="Type to search test..."
+                                                   x-model="search"
+                                                   x-on:focus="open = true"
+                                                   x-on:input="open = true"
+                                                   autocomplete="off">
+                                            <button type="button" class="btn btn-outline-secondary" x-show="selected" x-on:click="clear()" tabindex="-1">
+                                                <i class="ti tabler-x" style="font-size:12px;"></i>
+                                            </button>
+                                        </div>
+                                        <div x-show="open && filtered.length > 0"
+                                             style="position:absolute;z-index:9999;width:100%;max-height:220px;overflow-y:auto;background:#fff;border:1px solid #d9dee3;border-radius:0 0 6px 6px;box-shadow:0 4px 12px rgba(0,0,0,.1);">
+                                            <template x-for="test in filtered" :key="test.id">
+                                                <div x-text="test.label"
+                                                     x-on:click="pick(test)"
+                                                     style="padding:8px 12px;cursor:pointer;"
+                                                     x-on:mouseenter="$el.style.background='#f5f5f9'"
+                                                     x-on:mouseleave="$el.style.background='#fff'">
+                                                </div>
+                                            </template>
+                                        </div>
+                                        <div x-show="open && filtered.length === 0 && search.length > 0"
+                                             style="position:absolute;z-index:9999;width:100%;background:#fff;border:1px solid #d9dee3;border-radius:0 0 6px 6px;padding:8px 12px;color:#a1acb8;">
+                                            No tests found.
+                                        </div>
+                                    </div>
                                     @error("newRows.$index.test_id") <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                                 </div>
                                 <div class="col-md-3">
@@ -419,39 +442,3 @@
             </div>
         </div>
     </div>
-
-    <script>
-        (function() {
-            function initNewLabSelect2() {
-                if (typeof jQuery === 'undefined') return;
-                const $sel = $('#new-lab-patient-select');
-                if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
-                $sel.select2({
-                    placeholder: 'Search by name or hospital number...',
-                    allowClear: true,
-                    width: '100%',
-                    dropdownParent: $('#newLabRequestModal')
-                }).on('change', function() {
-                    @this.set('newRequestPatientId', $(this).val() || null);
-                });
-            }
-
-            document.getElementById('newLabRequestModal').addEventListener('shown.bs.modal', function() {
-                initNewLabSelect2();
-            });
-
-            document.getElementById('newLabRequestModal').addEventListener('hidden.bs.modal', function() {
-                if (typeof jQuery !== 'undefined') {
-                    const $sel = $('#new-lab-patient-select');
-                    if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
-                }
-                @this.set('newRequestPatientId', null);
-            });
-
-            Livewire.on('new-lab-request-saved', () => {
-                $('#newLabRequestModal').modal('hide');
-                Swal.fire({ title: 'Success!', text: 'Lab request submitted successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
-            });
-        })();
-    </script>
-</div>

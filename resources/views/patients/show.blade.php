@@ -1492,4 +1492,65 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
+
+{{-- Persistent tab via URL hash + history.pushState --}}
+<script>
+(function () {
+    const TAB_CONTAINER = document.getElementById('profileTabs');
+    if (!TAB_CONTAINER) return;
+
+    // Map tab-pane id → Bootstrap tab button
+    function getTabButton(hash) {
+        const id = (hash || '').replace('#', '');
+        return TAB_CONTAINER.querySelector('[data-bs-target="#' + id + '"]');
+    }
+
+    // Activate a tab without adding a new history entry
+    function activateTab(btn, pushState) {
+        if (!btn) return;
+        const bsTab = bootstrap.Tab.getOrCreateInstance(btn);
+        bsTab.show();
+        if (pushState) {
+            const target = btn.getAttribute('data-bs-target'); // e.g. "#history"
+            history.pushState({ tab: target }, '', target);
+        }
+    }
+
+    // On page load: restore from URL hash if present
+    const initialBtn = getTabButton(window.location.hash);
+    if (initialBtn) {
+        // Use replaceState so the very first load doesn't add a redundant entry
+        activateTab(initialBtn, false);
+        history.replaceState({ tab: window.location.hash }, '', window.location.hash);
+    } else {
+        // No hash — default tab is active; record it so Back works properly
+        const activeBtn = TAB_CONTAINER.querySelector('.nav-link.active');
+        if (activeBtn) {
+            const target = activeBtn.getAttribute('data-bs-target');
+            history.replaceState({ tab: target }, '', target);
+        }
+    }
+
+    // When a tab is clicked: push a new history entry
+    TAB_CONTAINER.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-bs-toggle="tab"]');
+        if (!btn) return;
+        const target = btn.getAttribute('data-bs-target'); // e.g. "#history"
+        // Only push if different from current hash
+        if (window.location.hash !== target) {
+            history.pushState({ tab: target }, '', target);
+        }
+    });
+
+    // Back / Forward button: re-apply the stored tab
+    window.addEventListener('popstate', function (e) {
+        const hash = (e.state && e.state.tab) || window.location.hash;
+        const btn = getTabButton(hash);
+        if (btn) {
+            // Show without pushing another history entry
+            bootstrap.Tab.getOrCreateInstance(btn).show();
+        }
+    });
+})();
+</script>
 @endpush

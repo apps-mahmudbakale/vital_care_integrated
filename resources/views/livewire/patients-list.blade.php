@@ -111,7 +111,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td><span class="badge bg-label-secondary">{{ $settings->hospital_number_prefix }}{{ $patient->hospital_no }}</span></td>
+                            <td><span class="badge bg-label-secondary">{{ $patient->hospital_no }}</span></td>
                             <td class="text-muted">{{ $patient->phone ?? '—' }}</td>
                             <td>
                                 @if($patient->gender)
@@ -164,7 +164,7 @@
                                 </div>
                                 <div class="overflow-hidden">
                                     <div class="fw-semibold text-truncate">{{ $patient->user->firstname ?? '' }} {{ $patient->user->lastname ?? '' }}</div>
-                                    <div class="text-muted small">{{ $settings->hospital_number_prefix }}{{ $patient->hospital_no }}</div>
+                                    <div class="text-muted small">{{ $patient->hospital_no }}</div>
                                 </div>
                             </div>
 
