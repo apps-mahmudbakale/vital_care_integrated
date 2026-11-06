@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
+use App\Models\Branch;
 
 
 class User extends Authenticatable
@@ -75,6 +76,23 @@ class User extends Authenticatable
     public function branches()
     {
         return $this->belongsToMany(Branch::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::created(function (User $user) {
+            // Skip during seeding — seeders handle their own branch assignment
+            if (app()->runningInConsole()) {
+                return;
+            }
+
+            $defaultBranch = Branch::where('is_active', true)->first()
+                ?? Branch::first();
+
+            if ($defaultBranch) {
+                $user->branches()->syncWithoutDetaching([$defaultBranch->id]);
+            }
+        });
     }
     protected $appends = ['last_message', 'last_message_time'];
 

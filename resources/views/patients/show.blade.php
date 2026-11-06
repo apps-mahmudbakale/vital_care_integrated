@@ -219,15 +219,6 @@
                         <button class="nav-link" id="pharmacy-tab" data-bs-toggle="tab" data-bs-target="#pharmacy" type="button" role="tab" aria-controls="pharmacy" aria-selected="false">
                             <i class="icon-base ti tabler-pill icon-sm me-1_5"></i> Pharmacy
                         </button>
-                                    <li class="nav-item">
-                        <button class="nav-link" id="consumables-tab" data-bs-toggle="tab" data-bs-target="#consumables" type="button" role="tab" aria-controls="consumables" aria-selected="false">
-                            <i class="icon-base ti tabler-first-aid-kit icon-sm me-1_5"></i> Consumables
-                        </button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" id="antenatal-tab" data-bs-toggle="tab" data-bs-target="#antenatal" type="button" role="tab" aria-controls="antenatal" aria-selected="false">
-                            <i class="icon-base ti tabler-baby-carriage icon-sm me-1_5"></i> Antenatal
-                        </button>
                     </li>
                     <li class="nav-item">
                         <button class="nav-link" id="documents-tab" data-bs-toggle="tab" data-bs-target="#documents" type="button" role="tab" aria-controls="documents" aria-selected="false">
@@ -245,21 +236,7 @@
                         </button>
                     </li>
                     @if(app(App\Settings\SystemSettings::class)->show_opticals)
-                    <li class="nav-item">
-                        <button class="nav-link" id="va-tab" data-bs-toggle="tab" data-bs-target="#va" type="button" role="tab" aria-controls="va" aria-selected="false">
-                            <i class="icon-base ti tabler-eye icon-sm me-1_5"></i> VA
-                        </button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" id="refractions-tab" data-bs-toggle="tab" data-bs-target="#refractions" type="button" role="tab" aria-controls="refractions" aria-selected="false">
-                            <i class="icon-base ti tabler-glasses icon-sm me-1_5"></i> Refractions
-                        </button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" id="iop-tab" data-bs-toggle="tab" data-bs-target="#iop" type="button" role="tab" aria-controls="iop" aria-selected="false">
-                            <i class="icon-base ti tabler-gauge icon-sm me-1_5"></i> IOP
-                        </button>
-                    </li>
+                    {{-- VA, Refractions, IOP tabs removed --}}
                     @endif
                 </ul>
                 <!-- Tab Content -->
@@ -893,28 +870,7 @@
         </div>
         <!-- /Pharmacy Tab -->
 
-        <!-- Consumables Tab -->
-        <div class="tab-pane fade" id="consumables" role="tabpanel" aria-labelledby="consumables-tab">
-            <div class="card mb-6">
-                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="card-title mb-0">Consumable Requests</h5>
-                     <a href="{{ route('app.consumable-requests.create', $patient->id) }}" class="btn btn-sm btn-primary">
-                        <i class="icon-base ti tabler-plus icon-md"></i> New Request
-                    </a>
-                </div>
-                <div class="card-body">
-                    <livewire:consumable-requests :patientId="$patient->id" />
-                </div>
-            </div>
-        </div>
-        <!-- /Consumables Tab -->
-
-        <!-- Antenatal Tab -->
-        <div class="tab-pane fade" id="antenatal" role="tabpanel" aria-labelledby="antenatal-tab">
-            <livewire:patients.antenatal-profile :patientId="$patient->id" />
-        </div>
-        <!-- /Antenatal Tab -->
-
+        <!-- Consumables and Antenatal tabs removed -->
 
 
 
@@ -1191,38 +1147,7 @@
         <!-- /Procedures Tab -->
 
         @if(app(App\Settings\SystemSettings::class)->show_opticals)
-        <!-- Ophthalmology Tabs -->
-        <div class="tab-pane fade" id="va" role="tabpanel" aria-labelledby="va-tab">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0">Visual Acuity (VA)</h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted">Ophthalmology VA measurements history.</p>
-                </div>
-            </div>
-        </div>
-        <div class="tab-pane fade" id="refractions" role="tabpanel" aria-labelledby="refractions-tab">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0">Refractions</h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted">Ophthalmology refraction records.</p>
-                </div>
-            </div>
-        </div>
-        <div class="tab-pane fade" id="iop" role="tabpanel" aria-labelledby="iop-tab">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0">Intraocular Pressure (IOP)</h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted">Ophthalmology IOP measurement history.</p>
-                </div>
-            </div>
-        </div>
-        <!-- /Ophthalmology Tabs -->
+        {{-- VA, Refractions, IOP tab panes removed --}}
         @endif
                 </div>
                 <!-- /Tab Content -->
