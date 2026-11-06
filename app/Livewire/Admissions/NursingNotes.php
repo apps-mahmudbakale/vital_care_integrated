@@ -25,9 +25,9 @@ class NursingNotes extends Component
             'note' => $this->note,
         ]);
 
-        $this->reset('note');
+        $this->note = '';
         $this->admission->load('nursingNotes.user');
-        session()->flash('success', 'Note added successfully.');
+        $this->dispatch('notify', ['type' => 'success', 'message' => 'Note added successfully.']);
     }
 
     public function deleteNote($noteId)

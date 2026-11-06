@@ -28,7 +28,7 @@
                                         <i class="icon-base ti tabler-gender-female icon-lg"></i><span class="fw-medium">{{ $patient->gender }}</span>
                                     </li>
                                     <li class="list-inline-item d-flex gap-2 align-items-center">
-                                        <i class="icon-base ti tabler-id-badge icon-lg"></i><span class="fw-medium">{{ app(App\Settings\SystemSettings::class)->hospital_number_prefix ?: 'EMR' }}{{ $patient->hospital_no }}</span>
+                                        <i class="icon-base ti tabler-id-badge icon-lg"></i><span class="fw-medium">{{ $patient->hospital_no }}</span>
                                     </li>
                                     <li class="list-inline-item d-flex gap-2 align-items-center">
                                         <i class="icon-base ti tabler-activity icon-lg"></i><span class="fw-medium">{{ $procedureOrder->procedure->name }}</span>
@@ -157,18 +157,8 @@
                         </button>
                     </li>
                     <li class="nav-item">
-                        <button class="nav-link" id="consumables-tab" data-bs-toggle="tab" data-bs-target="#consumables" type="button" role="tab" aria-controls="consumables" aria-selected="false">
-                            <i class="icon-base ti tabler-first-aid-kit icon-sm me-1_5"></i> Consumables
-                        </button>
-                    </li>
-                    <li class="nav-item">
                         <button class="nav-link" id="consent-tab" data-bs-toggle="tab" data-bs-target="#consent" type="button" role="tab" aria-controls="consent" aria-selected="false">
                             <i class="icon-base ti tabler-file-signature icon-sm me-1_5"></i> Consent Form
-                        </button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab" aria-controls="overview" aria-selected="false">
-                            <i class="icon-base ti tabler-user-check icon-sm me-1_5"></i> Overview
                         </button>
                     </li>
                     <li class="nav-item">
@@ -228,141 +218,11 @@
                     <div class="tab-pane fade" id="nursing-notes" role="tabpanel" aria-labelledby="nursing-notes-tab">
                         <livewire:procedures.notes :procedureOrder="$procedureOrder" />
                     </div>
-                    
-                    <!-- Consumables Tab -->
-                    <div class="tab-pane fade" id="consumables" role="tabpanel" aria-labelledby="consumables-tab">
-                        <livewire:procedures.consumables :procedureOrder="$procedureOrder" />
-                    </div>
-                    
+
                     <!-- Consent Form Tab -->
                     <div class="tab-pane fade" id="consent" role="tabpanel" aria-labelledby="consent-tab">
                         <livewire:procedures.consent-form :procedureOrder="$procedureOrder" />
                     </div>
-        <!-- Overview Tab -->
-        <div class="tab-pane fade" id="overview" role="tabpanel" aria-labelledby="overview-tab">
-            <div class="row">
-                <div class="col-xl-6 col-lg-6 col-md-6">
-                    <!-- About User -->
-                    <div class="card mb-6">
-                        <div class="card-body">
-                            <p class="card-text text-uppercase text-body-secondary small mb-0">About</p>
-                            <ul class="list-unstyled my-3 py-1">
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-user icon-lg"></i><span class="fw-medium mx-2">Full Name:</span> <span>{{ $patient->user->FullName() }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-gender-male icon-lg"></i><span class="fw-medium mx-2">Gender:</span> <span>{{ $patient->gender }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-calendar icon-lg"></i><span class="fw-medium mx-2">Age:</span> <span>{{ $patient->getAge() }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-heart icon-lg"></i><span class="fw-medium mx-2">Marital Status:</span> <span>{{ $patient->marital_status }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-crown icon-lg"></i><span class="fw-medium mx-2">Religion:</span> <span>{{ $patient->religion?->name ?? 'N/A' }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-2">
-                                    <i class="icon-base ti tabler-briefcase icon-lg"></i><span class="fw-medium mx-2">Occupation:</span> <span>{{ $patient->occupation ?? 'N/A' }}</span>
-                                </li>
-                            </ul>
-                            <p class="card-text text-uppercase text-body-secondary small mb-0">Contacts</p>
-                            <ul class="list-unstyled my-3 py-1">
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-phone-call icon-lg"></i><span class="fw-medium mx-2">Contact:</span> <span>{{ $patient->phone }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-mail icon-lg"></i><span class="fw-medium mx-2">Email:</span> <span>{{ $patient->user->email }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-home icon-lg"></i><span class="fw-medium mx-2">Address:</span> <span>{{ $patient->residential_address }}</span>
-                                </li>
-                            </ul>
-                            <p class="card-text text-uppercase text-body-secondary small mb-0">Insurance (HMO)</p>
-                            <ul class="list-unstyled mb-0 mt-3 pt-1">
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-shield-check icon-lg"></i><span class="fw-medium mx-2">Provider:</span> <span>{{ $patient->hmo?->name ?? 'None' }}</span>
-                                </li>
-                                @if($patient->hmo_id)
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-id icon-lg"></i><span class="fw-medium mx-2">Principal ID:</span> <span>{{ $patient->principal_id }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-2">
-                                    <i class="icon-base ti tabler-users icon-lg"></i><span class="fw-medium mx-2">Relation:</span> <span>{{ $patient->dependent }}</span>
-                                </li>
-                                @endif
-                            </ul>
-                        </div>
-                    </div>
-                    <!--/ About User -->
-                </div>
-                <div class="col-xl-6 col-lg-6 col-md-6">
-                    <!-- Next of Kin -->
-                    <div class="card mb-6">
-                        <div class="card-header align-items-center">
-                            <h5 class="card-action-title mb-0">
-                                <i class="icon-base ti tabler-users icon-lg me-4"></i>Next of Kin Information
-                            </h5>
-                        </div>
-                        <div class="card-body pt-3">
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label text-muted small text-uppercase">Name</label>
-                                    <p class="fw-bold mb-0">{{ $patient->next_of_kin_name }}</p>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label text-muted small text-uppercase">Relationship</label>
-                                    <p class="fw-bold mb-0">{{ $patient->next_of_kin_relationship }}</p>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label text-muted small text-uppercase">Phone</label>
-                                    <p class="fw-bold mb-0">{{ $patient->next_of_kin_phone }}</p>
-                                </div>
-                                <div class="col-md-12 mb-3">
-                                    <label class="form-label text-muted small text-uppercase">Address</label>
-                                    <p class="fw-bold mb-0">{{ $patient->next_of_kin_address }}</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- /Next of Kin -->
-
-                    <!-- Activity Timeline -->
-                    <div class="card card-action mb-6">
-                        <div class="card-header align-items-center">
-                            <h5 class="card-action-title mb-0">
-                                <i class="icon-base ti tabler-chart-bar-popular icon-lg me-4"></i>Activity Timeline
-                            </h5>
-                        </div>
-                        <div class="card-body pt-3">
-                            <ul class="timeline mb-0">
-                                @forelse($patient->checkIns()->latest()->take(5)->get() as $checkIn)
-                                <li class="timeline-item timeline-item-transparent {{ $loop->last ? 'border-transparent' : '' }}">
-                                    <span class="timeline-point timeline-point-primary"></span>
-                                    <div class="timeline-event">
-                                        <div class="timeline-header mb-1">
-                                            <h6 class="mb-0">Visit / Attendance</h6>
-                                            <small class="text-body-secondary">{{ $checkIn->created_at->diffForHumans() }}</small>
-                                        </div>
-                                        <p class="mb-2">Patient checked in for consultation/procedure.</p>
-                                    </div>
-                                </li>
-                                @empty
-                                <li class="timeline-item timeline-item-transparent border-transparent">
-                                    <span class="timeline-point timeline-point-secondary"></span>
-                                    <div class="timeline-event">
-                                        <p class="mb-0 text-muted">No recent activities found.</p>
-                                    </div>
-                                </li>
-                                @endforelse
-                            </ul>
-                        </div>
-                    </div>
-                    <!--/ Activity Timeline -->
-                </div>
-            </div>
-        </div>
-        <!-- /Overview Tab -->
 
         <!-- History Tab -->
         <div class="tab-pane fade" id="history" role="tabpanel" aria-labelledby="history-tab">
@@ -780,22 +640,6 @@
             </div>
         </div>
         <!-- /Pharmacy Tab -->
-
-        <!-- Consumables Tab -->
-        <div class="tab-pane fade" id="consumables" role="tabpanel" aria-labelledby="consumables-tab">
-            <div class="card mb-6">
-                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="card-title mb-0">Consumable Requests</h5>
-                     <a href="{{ route('app.consumable-requests.create', $patient->id) }}" class="btn btn-sm btn-primary">
-                        <i class="icon-base ti tabler-plus icon-md"></i> New Request
-                    </a>
-                </div>
-                <div class="card-body">
-                    <livewire:consumable-requests :patientId="$patient->id" />
-                </div>
-            </div>
-        </div>
-        <!-- /Consumables Tab -->
 
                 </div>
                 <!-- /Tab Content -->

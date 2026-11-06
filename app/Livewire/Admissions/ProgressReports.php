@@ -25,9 +25,9 @@ class ProgressReports extends Component
             'report' => $this->report,
         ]);
 
-        $this->reset('report');
+        $this->report = '';
         $this->admission->load('progressReports.user');
-        session()->flash('success', 'Progress report saved.');
+        $this->dispatch('notify', ['type' => 'success', 'message' => 'Progress report saved.']);
     }
 
     public function deleteReport($reportId)

@@ -4,13 +4,6 @@
             <h5 class="card-title mb-0">Progress Reports</h5>
         </div>
         <div class="card-body">
-            @if (session()->has('success'))
-                <div class="alert alert-success alert-dismissible" role="alert">
-                    {{ session('success') }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            @endif
-
             <form wire:submit.prevent="addReport" class="mb-5">
                 <div class="mb-3">
                     <label class="form-label">Update Progress</label>

@@ -1,6 +1,14 @@
 @php $patient = $checkIn->patient; @endphp
 
-<div class="p-1">
+<div class="modal-header">
+    <h5 class="modal-title">
+        <i class="ti tabler-file-description me-2"></i>
+        Visit Chart — {{ $patient->user->FullName() }}
+        <small class="text-muted fw-normal ms-2">{{ $checkIn->created_at->format('d M Y') }}</small>
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+</div>
+<div class="modal-body p-3">
     {{-- Patient Header --}}
     <div class="card mb-4 border-0 shadow-none bg-label-primary">
         <div class="card-body py-3">
@@ -88,7 +96,7 @@
             <h6 class="fw-bold mb-2">Presenting Complaint</h6>
             @if($checkIn->presenting_complaint)
                 <div class="border rounded p-3 bg-light">
-                    {!! $checkIn->presenting_complaint !!}
+                    {!! $checkIn->presenting_complaint->toHtml() !!}
                 </div>
             @else
                 <p class="text-muted">No complaint recorded.</p>
@@ -127,7 +135,7 @@
             <h6 class="fw-bold mb-2">Treatment Plan</h6>
             @if($checkIn->treatment_plan)
                 <div class="border rounded p-3 bg-light mb-4">
-                    {!! $checkIn->treatment_plan !!}
+                    {!! $checkIn->treatment_plan->toHtml() !!}
                 </div>
             @else
                 <p class="text-muted mb-4">No treatment plan recorded.</p>
@@ -227,4 +235,5 @@
         </div>
 
     </div>
+</div>
 </div>

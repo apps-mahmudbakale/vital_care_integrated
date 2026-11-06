@@ -17,6 +17,7 @@ class PatientController extends Controller
     {
         $settings = app(\App\Settings\SystemSettings::class);
         $religions = \App\Models\Religion::all();
+        $hmoGroups = \App\Models\HmoGroup::with('plans')->orderBy('name')->get();
         $hmoPlans = \App\Models\HmoPlan::with('hmoGroup')->get();
         $states = [
             'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno',
@@ -44,7 +45,7 @@ class PatientController extends Controller
             'residential_address' => '',
         ];
 
-        return view('patients.create', compact('settings', 'religions', 'hmoPlans', 'states', 'data'));
+        return view('patients.create', compact('settings', 'religions', 'hmoGroups', 'hmoPlans', 'states', 'data'));
     }
 
     public function store(Request $request)
@@ -132,7 +133,7 @@ class PatientController extends Controller
             'next_of_kin_relationship' => $validated['next_of_kin_relationship'],
             'next_of_kin_phone' => $validated['next_of_kin_phone'],
             'next_of_kin_address' => $validated['next_of_kin_address'],
-            'hmo_id' => $validated['hmo_id'] ?? (\App\Models\HmoPlan::find($validated['hmo_plan_id'] ?? null)?->hmo_id ?? null),
+            'hmo_id' => $validated['hmo_id'] ?? null,
             'hmo_plan_id' => $validated['hmo_plan_id'] ?? null,
             'dependent' => $validated['dependent'] ?? null,
             'principal_id' => $validated['principal_id'] ?? null,
@@ -151,6 +152,7 @@ class PatientController extends Controller
         
         $settings = app(\App\Settings\SystemSettings::class);
         $religions = \App\Models\Religion::all();
+        $hmoGroups = \App\Models\HmoGroup::with('plans')->orderBy('name')->get();
         $hmoPlans = \App\Models\HmoPlan::with('hmoGroup')->get();
         $states = [
             'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno',
@@ -165,7 +167,7 @@ class PatientController extends Controller
         $data->lastname = $patient->user->lastname;
         $data->email = $patient->user->email;
 
-        return view('patients.edit', compact('settings', 'religions', 'hmoPlans', 'states', 'data', 'patient'));
+        return view('patients.edit', compact('settings', 'religions', 'hmoGroups', 'hmoPlans', 'states', 'data', 'patient'));
     }
 
     public function update(Request $request, \App\Models\Patient $patient)
@@ -217,7 +219,7 @@ class PatientController extends Controller
             'next_of_kin_phone' => $validated['next_of_kin_phone'],
             'next_of_kin_address' => $validated['next_of_kin_address'],
             'hmo_plan_id' => $validated['hmo_plan_id'] ?? null,
-            'hmo_id' => \App\Models\HmoPlan::find($validated['hmo_plan_id'] ?? null)?->hmo_id ?? null,
+            'hmo_id' => $validated['hmo_id'] ?? null,
             'dependent' => $validated['dependent'] ?? null,
             'principal_id' => $validated['principal_id'] ?? null,
         ]);

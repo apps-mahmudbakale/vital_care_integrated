@@ -28,11 +28,17 @@ class CheckInController extends Controller
             ->get();
         $diagnoses = $checkIn->diagnoses()->with('icd10')->get();
         $labRequests = \App\Models\LabRequest::where('patient_id', $patient->id)
-            ->whereDate('created_at', $checkIn->created_at->toDateString())
+            ->where(function($q) use ($checkIn) {
+                $q->where('check_in_id', $checkIn->id)
+                  ->orWhereNull('check_in_id')->whereDate('created_at', $checkIn->created_at->toDateString());
+            })
             ->with('test')
             ->get();
         $radiologyRequests = \App\Models\RadiologyRequest::where('patient_id', $patient->id)
-            ->whereDate('created_at', $checkIn->created_at->toDateString())
+            ->where(function($q) use ($checkIn) {
+                $q->where('check_in_id', $checkIn->id)
+                  ->orWhereNull('check_in_id')->whereDate('created_at', $checkIn->created_at->toDateString());
+            })
             ->with('test')
             ->get();
         $drugRequests = $checkIn->drugRequests()->with(['drug', 'generic'])->get();
@@ -72,7 +78,38 @@ class CheckInController extends Controller
         $icds = ICD10::all();
         $readOnly = request()->boolean('view') || ($checkIn->status === 'completed' && !$this->withinEditWindow($checkIn));
 
-        return view('checkins.complaint', compact('checkIn', 'currentStep', 'totalSteps', 'icds', 'vitalReferences', 'readOnly'));
+        // Existing chart data for pre-population on edit
+        $existingDiagnoses   = $checkIn->diagnoses()->with('icd10')->get();
+        $existingLabRequests = \App\Models\LabRequest::where('patient_id', $patient->id)
+            ->where(function($q) use ($checkIn) {
+                $q->where('check_in_id', $checkIn->id)
+                  ->orWhere(function($q2) use ($checkIn) {
+                      $q2->whereNull('check_in_id')
+                         ->whereDate('created_at', $checkIn->created_at->toDateString());
+                  });
+            })->with('test')->get();
+        $existingRadRequests = \App\Models\RadiologyRequest::where('patient_id', $patient->id)
+            ->where(function($q) use ($checkIn) {
+                $q->where('check_in_id', $checkIn->id)
+                  ->orWhere(function($q2) use ($checkIn) {
+                      $q2->whereNull('check_in_id')
+                         ->whereDate('created_at', $checkIn->created_at->toDateString());
+                  });
+            })->with('test')->get();
+        $existingDrugRequests = $checkIn->drugRequests()->with(['drug', 'generic'])->get();
+        $existingProcedures  = \App\Models\ProcedureOrder::where('check_in_id', $checkIn->id)
+            ->with(['procedure', 'icd10'])->get();
+
+        // Plain-text versions for Trix pre-population (rich text stored as HTML via HasRichText)
+        $existingComplaint     = $checkIn->presenting_complaint ? $checkIn->presenting_complaint->toHtml() : '';
+        $existingTreatmentPlan = $checkIn->treatment_plan ? $checkIn->treatment_plan->toHtml() : '';
+
+        return view('checkins.complaint', compact(
+            'checkIn', 'currentStep', 'totalSteps', 'icds', 'vitalReferences', 'readOnly',
+            'existingDiagnoses', 'existingLabRequests', 'existingRadRequests',
+            'existingDrugRequests', 'existingProcedures',
+            'existingComplaint', 'existingTreatmentPlan'
+        ));
     }
 
     private function withinEditWindow(CheckIn $checkIn): bool
@@ -137,6 +174,7 @@ class CheckInController extends Controller
                     if($inv['type'] == 'lab') {
                         LabRequest::create([
                             'patient_id' => $patient->id,
+                            'check_in_id' => $checkIn->id,
                             'test_id' => $inv['id'],
                             'user_id' => $userId,
                             'request_note' => $inv['notes'] ?? '',
@@ -156,6 +194,7 @@ class CheckInController extends Controller
                     if($inv['type'] == 'radiology') {
                         RadiologyRequest::create([
                             'patient_id' => $patient->id,
+                            'check_in_id' => $checkIn->id,
                             'radiology_test_id' => $inv['id'],
                             'user_id' => $userId,
                             'request_note' => $inv['notes'] ?? '',

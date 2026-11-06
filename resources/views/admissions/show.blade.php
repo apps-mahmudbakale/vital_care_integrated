@@ -24,7 +24,7 @@
                                         <i class="icon-base ti tabler-gender-female icon-lg"></i><span class="fw-medium">{{ $patient->gender }}</span>
                                     </li>
                                     <li class="list-inline-item d-flex gap-2 align-items-center">
-                                        <i class="icon-base ti tabler-id-badge icon-lg"></i><span class="fw-medium">{{ app(App\Settings\SystemSettings::class)->hospital_number_prefix ?: 'EMR' }}{{ $patient->hospital_no }}</span>
+                                        <i class="icon-base ti tabler-id-badge icon-lg"></i><span class="fw-medium">{{ $patient->hospital_no }}</span>
                                     </li>
                                     <li class="list-inline-item d-flex gap-2 align-items-center">
                                         <i class="icon-base ti tabler-home icon-lg"></i><span class="fw-medium">{{ $admission->ward->name }} - Bed {{ $admission->bed->name }}</span>
@@ -142,11 +142,6 @@
                         </button>
                     </li>
                     <li class="nav-item">
-                        <button class="nav-link" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab" aria-controls="overview" aria-selected="false">
-                            <i class="icon-base ti tabler-user-check icon-sm me-1_5"></i> Overview
-                        </button>
-                    </li>
-                    <li class="nav-item">
                         <button class="nav-link" id="history-tab" data-bs-toggle="tab" data-bs-target="#history" type="button" role="tab" aria-controls="history" aria-selected="false">
                             <i class="icon-base ti tabler-history icon-sm me-1_5"></i> Visit History
                         </button>
@@ -191,23 +186,6 @@
                             <i class="icon-base ti tabler-receipt icon-sm me-1_5"></i> Bills
                         </button>
                     </li>
-                    @if(app(App\Settings\SystemSettings::class)->show_opticals)
-                    <li class="nav-item">
-                        <button class="nav-link" id="va-tab" data-bs-toggle="tab" data-bs-target="#va" type="button" role="tab" aria-controls="va" aria-selected="false">
-                            <i class="icon-base ti tabler-eye icon-sm me-1_5"></i> VA
-                        </button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" id="refractions-tab" data-bs-toggle="tab" data-bs-target="#refractions" type="button" role="tab" aria-controls="refractions" aria-selected="false">
-                            <i class="icon-base ti tabler-glasses icon-sm me-1_5"></i> Refractions
-                        </button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" id="iop-tab" data-bs-toggle="tab" data-bs-target="#iop" type="button" role="tab" aria-controls="iop" aria-selected="false">
-                            <i class="icon-base ti tabler-gauge icon-sm me-1_5"></i> IOP
-                        </button>
-                    </li>
-                    @endif
                 </ul>
                 <!-- Tab Content -->
                 <div class="tab-content">
@@ -225,131 +203,6 @@
                     <div class="tab-pane fade" id="progress-reports" role="tabpanel" aria-labelledby="progress-reports-tab">
                         <livewire:admissions.progress-reports :admission="$admission" />
                     </div>
-        <!-- Overview Tab -->
-        <div class="tab-pane fade" id="overview" role="tabpanel" aria-labelledby="overview-tab">
-            <div class="row">
-                <div class="col-xl-6 col-lg-6 col-md-6">
-                    <!-- About User -->
-                    <div class="card mb-6">
-                        <div class="card-body">
-                            <p class="card-text text-uppercase text-body-secondary small mb-0">About</p>
-                            <ul class="list-unstyled my-3 py-1">
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-user icon-lg"></i><span class="fw-medium mx-2">Full Name:</span> <span>{{ $patient->user->FullName() }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-gender-male icon-lg"></i><span class="fw-medium mx-2">Gender:</span> <span>{{ $patient->gender }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-calendar icon-lg"></i><span class="fw-medium mx-2">Age:</span> <span>{{ $patient->getAge() }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-heart icon-lg"></i><span class="fw-medium mx-2">Marital Status:</span> <span>{{ $patient->marital_status }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-crown icon-lg"></i><span class="fw-medium mx-2">Religion:</span> <span>{{ $patient->religion?->name ?? 'N/A' }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-2">
-                                    <i class="icon-base ti tabler-briefcase icon-lg"></i><span class="fw-medium mx-2">Occupation:</span> <span>{{ $patient->occupation ?? 'N/A' }}</span>
-                                </li>
-                            </ul>
-                            <p class="card-text text-uppercase text-body-secondary small mb-0">Contacts</p>
-                            <ul class="list-unstyled my-3 py-1">
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-phone-call icon-lg"></i><span class="fw-medium mx-2">Contact:</span> <span>{{ $patient->phone }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-mail icon-lg"></i><span class="fw-medium mx-2">Email:</span> <span>{{ $patient->user->email }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-home icon-lg"></i><span class="fw-medium mx-2">Address:</span> <span>{{ $patient->residential_address }}</span>
-                                </li>
-                            </ul>
-                            <p class="card-text text-uppercase text-body-secondary small mb-0">Insurance (HMO)</p>
-                            <ul class="list-unstyled mb-0 mt-3 pt-1">
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-shield-check icon-lg"></i><span class="fw-medium mx-2">Provider:</span> <span>{{ $patient->hmo?->name ?? 'None' }}</span>
-                                </li>
-                                @if($patient->hmo_id)
-                                <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-id icon-lg"></i><span class="fw-medium mx-2">Principal ID:</span> <span>{{ $patient->principal_id }}</span>
-                                </li>
-                                <li class="d-flex align-items-center mb-2">
-                                    <i class="icon-base ti tabler-users icon-lg"></i><span class="fw-medium mx-2">Relation:</span> <span>{{ $patient->dependent }}</span>
-                                </li>
-                                @endif
-                            </ul>
-                        </div>
-                    </div>
-                    <!--/ About User -->
-                </div>
-                <div class="col-xl-6 col-lg-6 col-md-6">
-                    <!-- Next of Kin -->
-                    <div class="card mb-6">
-                        <div class="card-header align-items-center">
-                            <h5 class="card-action-title mb-0">
-                                <i class="icon-base ti tabler-users icon-lg me-4"></i>Next of Kin Information
-                            </h5>
-                        </div>
-                        <div class="card-body pt-3">
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label text-muted small text-uppercase">Name</label>
-                                    <p class="fw-bold mb-0">{{ $patient->next_of_kin_name }}</p>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label text-muted small text-uppercase">Relationship</label>
-                                    <p class="fw-bold mb-0">{{ $patient->next_of_kin_relationship }}</p>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label class="form-label text-muted small text-uppercase">Phone</label>
-                                    <p class="fw-bold mb-0">{{ $patient->next_of_kin_phone }}</p>
-                                </div>
-                                <div class="col-md-12 mb-3">
-                                    <label class="form-label text-muted small text-uppercase">Address</label>
-                                    <p class="fw-bold mb-0">{{ $patient->next_of_kin_address }}</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- /Next of Kin -->
-
-                    <!-- Activity Timeline -->
-                    <div class="card card-action mb-6">
-                        <div class="card-header align-items-center">
-                            <h5 class="card-action-title mb-0">
-                                <i class="icon-base ti tabler-chart-bar-popular icon-lg me-4"></i>Activity Timeline
-                            </h5>
-                        </div>
-                        <div class="card-body pt-3">
-                            <ul class="timeline mb-0">
-                                @forelse($patient->checkIns()->latest()->take(5)->get() as $checkIn)
-                                <li class="timeline-item timeline-item-transparent {{ $loop->last ? 'border-transparent' : '' }}">
-                                    <span class="timeline-point timeline-point-primary"></span>
-                                    <div class="timeline-event">
-                                        <div class="timeline-header mb-1">
-                                            <h6 class="mb-0">Visit / Attendance</h6>
-                                            <small class="text-body-secondary">{{ $checkIn->created_at->diffForHumans() }}</small>
-                                        </div>
-                                        <p class="mb-2">Patient checked in for consultation/procedure.</p>
-                                    </div>
-                                </li>
-                                @empty
-                                <li class="timeline-item timeline-item-transparent border-transparent">
-                                    <span class="timeline-point timeline-point-secondary"></span>
-                                    <div class="timeline-event">
-                                        <p class="mb-0 text-muted">No recent activities found.</p>
-                                    </div>
-                                </li>
-                                @endforelse
-                            </ul>
-                        </div>
-                    </div>
-                    <!--/ Activity Timeline -->
-                </div>
-            </div>
-        </div>
-        <!-- /Overview Tab -->
 
         <!-- History Tab -->
         <div class="tab-pane fade" id="history" role="tabpanel" aria-labelledby="history-tab">
@@ -767,43 +620,6 @@
             </div>
         </div>
         <!-- /Pharmacy Tab -->
-
-<!-- Consumables Tab -->
-        <div class="tab-pane fade" id="consumables" role="tabpanel" aria-labelledby="consumables-tab">
-            <div class="card mb-6">
-                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="card-title mb-0">Consumable Requests</h5>
-                     <a href="{{ route('app.consumable-requests.create', $patient->id) }}" class="btn btn-sm btn-primary">
-                        <i class="icon-base ti tabler-plus icon-md"></i> New Request
-                    </a>
-                </div>
-                <div class="card-body">
-                    <livewire:consumable-requests :patientId="$patient->id" />
-                </div>
-            </div>
-        </div>
-        <!-- /Consumables Tab -->
-
-<!-- Antenatal Tab -->
-        <div class="tab-pane fade" id="antenatal" role="tabpanel" aria-labelledby="antenatal-tab">
-            <livewire:patients.antenatal-profile :patientId="$patient->id" />
-        </div>
-        <!-- /Antenatal Tab -->
-                <li class="nav-item">
-                        <button class="nav-link" id="consumables-tab" data-bs-toggle="tab" data-bs-target="#consumables" type="button" role="tab" aria-controls="consumables" aria-selected="false">
-                            <i class="icon-base ti tabler-first-aid-kit icon-sm me-1_5"></i> Consumables
-                        </button>
-                    </li>
-                    <li class="nav-item">
-                        <button class="nav-link" id="antenatal-tab" data-bs-toggle="tab" data-bs-target="#antenatal" type="button" role="tab" aria-controls="antenatal" aria-selected="false">
-                            <i class="icon-base ti tabler-baby-carriage icon-sm me-1_5"></i> Antenatal
-                        </button>
-                    </li>
-
-
-
-
-
         <!-- Documents Tab -->
         <div class="tab-pane fade" id="documents" role="tabpanel" aria-labelledby="documents-tab">
             <livewire:patient-documents :patient="$patient" />
@@ -1006,38 +822,7 @@
         <!-- /Bills Tab -->
 
         @if(app(App\Settings\SystemSettings::class)->show_opticals)
-        <!-- Ophthalmology Tabs -->
-        <div class="tab-pane fade" id="va" role="tabpanel" aria-labelledby="va-tab">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0">Visual Acuity (VA)</h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted">Ophthalmology VA measurements history.</p>
-                </div>
-            </div>
-        </div>
-        <div class="tab-pane fade" id="refractions" role="tabpanel" aria-labelledby="refractions-tab">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0">Refractions</h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted">Ophthalmology refraction records.</p>
-                </div>
-            </div>
-        </div>
-        <div class="tab-pane fade" id="iop" role="tabpanel" aria-labelledby="iop-tab">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0">Intraocular Pressure (IOP)</h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted">Ophthalmology IOP measurement history.</p>
-                </div>
-            </div>
-        </div>
-        <!-- /Ophthalmology Tabs -->
+        <!-- Ophthalmology Tabs removed -->
         @endif
                 </div>
                 <!-- /Tab Content -->
@@ -1049,6 +834,42 @@
 @push('scripts')
 <script>
     $(document).ready(function() {
+        // ── Persistent URL tabs via history.pushState ─────────────────────────
+        const tabParam = 'tab';
+
+        function getTabFromUrl() {
+            return new URLSearchParams(window.location.search).get(tabParam);
+        }
+
+        function activateTab(tabId) {
+            const trigger = document.querySelector('#profileTabs button[data-bs-target="#' + tabId + '"]');
+            if (trigger) bootstrap.Tab.getOrCreateInstance(trigger).show();
+        }
+
+        // On tab shown: push URL
+        document.querySelectorAll('#profileTabs button[data-bs-toggle="tab"]').forEach(function(btn) {
+            btn.addEventListener('shown.bs.tab', function(e) {
+                const target = e.target.getAttribute('data-bs-target').replace('#', '');
+                const url = new URL(window.location);
+                url.searchParams.set(tabParam, target);
+                history.pushState({ tab: target }, '', url);
+            });
+        });
+
+        // On page load: restore tab from URL
+        const initialTab = getTabFromUrl();
+        if (initialTab) {
+            activateTab(initialTab);
+        }
+
+        // Back/forward button support
+        window.addEventListener('popstate', function(e) {
+            const tab = (e.state && e.state.tab) ? e.state.tab : getTabFromUrl();
+            if (tab) activateTab(tab);
+            else activateTab('nursing-tasks'); // default
+        });
+
+        // ── Other page JS ─────────────────────────────────────────────────────
         $('#record-vitals').click(function() {
             $('#global-modal').modal('show');
         });

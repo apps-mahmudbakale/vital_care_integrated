@@ -28,9 +28,11 @@ class NursingTasks extends Component
             'status' => 'pending',
         ]);
 
-        $this->reset(['task_description', 'due_at']);
+        $this->task_description = '';
+        $this->due_at = '';
         $this->admission->load('nursingTasks');
-        session()->flash('success', 'Task added successfully.');
+        $this->dispatch('task-added');
+        $this->dispatch('notify', ['type' => 'success', 'message' => 'Task added successfully.']);
     }
 
     public function toggleTask($taskId)

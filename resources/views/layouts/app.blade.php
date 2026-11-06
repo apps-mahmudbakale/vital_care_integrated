@@ -205,7 +205,7 @@
             if (!url) return;
 
             // Check if this is a findings URL and set XL size
-            if (url.includes('findings')) {
+            if (url.includes('findings') || url.includes('checkins/view') || url.includes('checkins/complaint')) {
                 modalDialog.removeClass('modal-lg').addClass('modal-xl');
             } else {
                 modalDialog.removeClass('modal-xl').addClass('modal-lg');
