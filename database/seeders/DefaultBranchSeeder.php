@@ -44,8 +44,16 @@ class DefaultBranchSeeder extends Seeder
                 ->update(['branch_id' => $branchId]);
         }
 
-        // Assign all existing users to the Main branch
-        $userIds = DB::table('users')->pluck('id');
+        // Assign all existing non-patient users to the Main branch
+        $userIds = \DB::table('users')
+            ->whereNotIn('id', function ($q) {
+                $q->select('model_id')
+                  ->from('model_has_roles')
+                  ->join('roles', 'model_has_roles.role_id', '=', 'roles.id')
+                  ->where('roles.name', 'patient')
+                  ->where('model_has_roles.model_type', 'App\\Models\\User');
+            })
+            ->pluck('id');
         foreach ($userIds as $userId) {
             DB::table('branch_user')->insertOrIgnore([
                 'branch_id' => $branchId,
