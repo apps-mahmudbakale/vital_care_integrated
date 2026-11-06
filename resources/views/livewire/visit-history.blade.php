@@ -63,7 +63,9 @@
                                         <i class="ti tabler-lock me-1"></i> Chart Locked
                                     </span>
                                 @endif
-                                <a href="{{ route('app.checkins.view', $item->id) }}"
+                                <a data-bs-toggle="modal"
+                                   data-bs-target="#global-modal"
+                                   data-url="{{ route('app.checkins.view', $item->id) }}"
                                     class="dropdown-item">
                                     <i class="ti tabler-eye me-1"></i> View
                                 </a>

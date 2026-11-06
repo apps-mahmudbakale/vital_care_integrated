@@ -11,6 +11,7 @@ class RadiologyRequest extends Model
 
     protected $fillable = [
         'patient_id',
+        'check_in_id',
         'radiology_test_id',
         'user_id',
         'request_note',

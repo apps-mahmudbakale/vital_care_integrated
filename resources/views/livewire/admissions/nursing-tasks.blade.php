@@ -2,20 +2,19 @@
     <div class="card">
         <div class="card-header flex-column flex-md-row d-flex justify-content-between align-items-center">
             <h5 class="card-title mb-0">Nursing Tasks</h5>
-            <button class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#addTaskForm">
+            <button class="btn btn-primary" x-data @click="$dispatch('toggle-task-form')">
                 <i class="ti tabler-plus me-1"></i> Add Task
             </button>
         </div>
         
         <div class="card-body">
-            @if (session()->has('success'))
-                <div class="alert alert-success alert-dismissible" role="alert">
-                    {{ session('success') }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            @endif
-
-            <div class="collapse mb-4" id="addTaskForm" wire:ignore.self>
+            <div class="mb-4"
+                 x-data="{ open: false }"
+                 x-on:toggle-task-form.window="open = !open"
+                 x-on:task-added.window="open = false"
+                 x-show="open"
+                 x-transition
+                 style="display:none;">
                 <div class="p-4 border rounded">
                     <form wire:submit.prevent="addTask">
                         <div class="row g-3">

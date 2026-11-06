@@ -319,32 +319,72 @@
                                 @endif
                             </div>
                             @if (app(App\Settings\SystemSettings::class)->insurance_billers)
-                                <div class="col-md-4">
-
-                                    <label class="form-label" for="hmo_plan_id">HMO Plan </label>
-                                    <select name="hmo_plan_id" id="hmo_plan_id" class="form-control">
-                                        <option value="" selected>Select HMO Plan...</option>
-                                        @foreach ($hmoPlans as $plan)
-                                            <option value="{{ $plan->id }}" {{ (old('hmo_plan_id') ?? $patient->hmo_plan_id) == $plan->id ? 'selected' : '' }}>
-                                                {{ $plan->name }} {{ $plan->hmoGroup ? '(' . $plan->hmoGroup->name . ')' : '' }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    <input type="hidden" name="hmo_id" id="hmo_id_hidden">
+                                {{-- ── Insurance / HMO Section ──────────────────────────────────────── --}}
+                                <div class="col-12 mt-2 mb-1">
+                                    <h6 class="text-muted fw-semibold border-bottom pb-2">
+                                        <i class="ti tabler-shield-check me-1"></i> Insurance / HMO
+                                    </h6>
                                 </div>
-                                <div class="col-md-4">
 
-                                    <label class="form-label" for="dependent">Dependent? </label>
+                                {{-- Step 1: Insurance Provider (HMO Group) --}}
+                                <div class="col-md-4"
+                                     x-data="{
+                                        groupId: '{{ old('hmo_id') ?? ($patient->hmo_id ?? '') }}',
+                                        planId:  '{{ old('hmo_plan_id') ?? ($patient->hmo_plan_id ?? '') }}',
+                                        groups: {{ $hmoGroups->map(fn($g) => [
+                                            'id'    => $g->id,
+                                            'name'  => $g->name,
+                                            'plans' => $g->plans->map(fn($p) => ['id' => $p->id, 'name' => $p->name])->values(),
+                                        ])->values()->toJson() }},
+                                        get filteredPlans() {
+                                            if (!this.groupId) return [];
+                                            const g = this.groups.find(g => g.id == this.groupId);
+                                            return g ? g.plans : [];
+                                        },
+                                        changeGroup() {
+                                            this.planId = '';
+                                        }
+                                     }">
+                                    <label class="form-label" for="hmo_group_select">Insurance Provider</label>
+                                    <select id="hmo_group_select"
+                                            name="hmo_id"
+                                            class="form-control"
+                                            x-model="groupId"
+                                            x-on:change="changeGroup()">
+                                        <option value="">-- Select Provider --</option>
+                                        <template x-for="group in groups" :key="group.id">
+                                            <option :value="group.id" x-text="group.name"></option>
+                                        </template>
+                                    </select>
+
+                                    {{-- Step 2: Plan (filtered by group) --}}
+                                    <label class="form-label mt-3" for="hmo_plan_id">Insurance Plan</label>
+                                    <select id="hmo_plan_id"
+                                            name="hmo_plan_id"
+                                            class="form-control"
+                                            x-model="planId"
+                                            :disabled="!groupId">
+                                        <option value="">-- Select Plan --</option>
+                                        <template x-for="plan in filteredPlans" :key="plan.id">
+                                            <option :value="plan.id" x-text="plan.name"></option>
+                                        </template>
+                                    </select>
+                                    <small class="text-muted" x-show="!groupId">Select a provider first to see available plans.</small>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label" for="dependent">Dependent?</label>
                                     <select name="dependent" id="dependent" class="form-control">
-                                        <option value="Yes">Yes</option>
-                                        <option value="No" selected>No</option>
+                                        <option value="No" {{ (old('dependent') ?? $patient->dependent) == 'No' ? 'selected' : '' }}>No</option>
+                                        <option value="Yes" {{ (old('dependent') ?? $patient->dependent) == 'Yes' ? 'selected' : '' }}>Yes</option>
                                     </select>
                                 </div>
-                                <div class="col-md-4">
 
+                                <div class="col-md-4">
                                     <label class="form-label" for="principal_id">Principal ID</label>
-                                    <input type="text" name="principal_id" id="principal_id" class="form-control"
-                                        placeholder="HMO Principal ID">
+                                    <input type="text" name="principal_id" id="principal_id"
+                                           value="{{ old('principal_id') ?? $patient->principal_id }}"
+                                           class="form-control" placeholder="HMO Principal ID">
                                 </div>
                             @endif
                         </div>

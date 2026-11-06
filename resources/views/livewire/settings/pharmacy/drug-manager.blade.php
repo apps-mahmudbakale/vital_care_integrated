@@ -47,7 +47,7 @@
                                     </div>
                                 </td>
                                 <td>{{ $drug->generic->name ?? 'N/A' }}</td>
-                                <td><span class="badge bg-label-info">{{ $drug->category->name }}</span></td>
+                                <td><span class="badge bg-label-info">{{ $drug->category?->name ?? 'N/A' }}</span></td>
                                 <td>
                                     <span class="badge {{ $drug->stock_quantity <= $drug->threshold ? 'bg-label-danger' : 'bg-label-success' }}">
                                         {{ $drug->stock_quantity ?? 0 }}

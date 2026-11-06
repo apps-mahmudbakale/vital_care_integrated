@@ -143,7 +143,7 @@ $patient = $checkIn->patient;
                                 <p class="text-muted small">Detail the reason for the patient's visit</p>
                             </div>
                             <div class="col-12" wire:ignore>
-                                <x-trix-input id="presenting_complaint_field" name="presenting_complaint" wire:model="presenting_complaint" />
+                                <x-trix-input id="presenting_complaint_field" name="presenting_complaint" value="{{ $existingComplaint ?? '' }}" />
                             </div>
                         </div>
                         <div class="d-flex justify-content-between mt-4">
@@ -155,6 +155,42 @@ $patient = $checkIn->patient;
                     <!-- TAB 3: Diagnosis -->
                     <div class="tab-pane fade" id="tab-diagnosis">
                         <div id="diagnoses-container">
+                            @if(isset($existingDiagnoses) && $existingDiagnoses->isNotEmpty())
+                                @foreach($existingDiagnoses as $di => $diag)
+                                <div class="diagnosis-entry mb-4">
+                                    <fieldset class="border p-3 rounded position-relative">
+                                        <legend class="float-none w-auto px-2 fs-6 fw-bold text-primary">Diagnosis</legend>
+                                        <button type="button" class="btn btn-sm btn-icon btn-label-danger position-absolute top-0 end-0 mt-n2 me-2 remove-diagnosis" {{ $di === 0 ? 'style=display:none;' : '' }}>
+                                            <i class="ti tabler-trash"></i>
+                                        </button>
+                                        <div class="row">
+                                            <div class="col-md-4 mb-3">
+                                                <label class="form-label">ICD-10 Code</label>
+                                                <select name="diagnoses[{{ $di }}][icd_10_id]" class="form-select select2">
+                                                    <option value="">Select Diagnosis Code</option>
+                                                    @foreach($icds as $icd)
+                                                    <option value="{{ $icd->id }}" {{ $diag->icd_10_id == $icd->id ? 'selected' : '' }}>{{ $icd->number }} - {{ $icd->name }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="col-md-4 mb-3">
+                                                <label class="form-label">Status</label>
+                                                <select name="diagnoses[{{ $di }}][status]" class="form-select select2">
+                                                    <option value="">Select Status</option>
+                                                    <option value="confirmed" {{ $diag->status == 'confirmed' ? 'selected' : '' }}>Confirmed</option>
+                                                    <option value="suspected" {{ $diag->status == 'suspected' ? 'selected' : '' }}>Suspected</option>
+                                                    <option value="rule_out" {{ $diag->status == 'rule_out' ? 'selected' : '' }}>Rule Out</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-4 mb-3">
+                                                <label class="form-label">Comments</label>
+                                                <textarea name="diagnoses[{{ $di }}][notes]" class="form-control" rows="1" placeholder="Comments">{{ $diag->notes }}</textarea>
+                                            </div>
+                                        </div>
+                                    </fieldset>
+                                </div>
+                                @endforeach
+                            @else
                             <div class="diagnosis-entry mb-4">
                                 <fieldset class="border p-3 rounded position-relative">
                                     <legend class="float-none w-auto px-2 fs-6 fw-bold text-primary">Diagnosis</legend>
@@ -187,6 +223,7 @@ $patient = $checkIn->patient;
                                     </div>
                                 </fieldset>
                             </div>
+                            @endif
                         </div>
 
                         <div class="mb-4">
@@ -208,7 +245,7 @@ $patient = $checkIn->patient;
                                 <h5 class="mb-0">Treatment Plan</h5>
                             </div>
                             <div class="col-12" wire:ignore>
-                                <x-trix-input id="treatment_plan_field" name="treatment_plan" wire:model="treatment_plan" />
+                                <x-trix-input id="treatment_plan_field" name="treatment_plan" value="{{ $existingTreatmentPlan ?? '' }}" />
                             </div>
                             <div class="col-12 mb-3">
                                 <h5 class="mb-0">Procedures</h5>

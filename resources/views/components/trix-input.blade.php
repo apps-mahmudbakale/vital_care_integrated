@@ -1,13 +1,19 @@
 @props(['id', 'name', 'value' => ''])
 
+@php
+    // Detect if we're inside a Livewire component context
+    $wireModel = $attributes->wire('model')->value();
+@endphp
+
 <div
-    x-data="{ 
-        value: $wire.entangle('{{ $attributes->wire('model')->value() }}'),
+    @if($wireModel)
+    x-data="{
+        value: $wire.entangle('{{ $wireModel }}'),
         init() {
-            this.$refs.editor.editor.loadHTML(this.value);
+            this.$refs.editor.editor.loadHTML(this.value ?? '');
             this.$watch('value', (newValue) => {
-                if (newValue !== this.$refs.editor.editor.getHTML()) {
-                    this.$refs.editor.editor.loadHTML(newValue);
+                if ((newValue ?? '') !== this.$refs.editor.editor.getHTML()) {
+                    this.$refs.editor.editor.loadHTML(newValue ?? '');
                 }
             });
         },
@@ -15,31 +21,55 @@
             const file = attachment.file;
             const form = new FormData();
             form.append('file', file);
-
             const xhr = new XMLHttpRequest();
             xhr.open('POST', '{{ route('app.trix.attachments') }}', true);
             xhr.setRequestHeader('X-CSRF-TOKEN', '{{ csrf_token() }}');
-
             xhr.upload.onprogress = (event) => {
                 const progress = (event.loaded / event.total) * 100;
                 attachment.setUploadProgress(progress);
             };
-
             xhr.onload = () => {
                 if (xhr.status >= 200 && xhr.status < 300) {
                     const data = JSON.parse(xhr.responseText);
-                    attachment.setAttributes({
-                        url: data.url,
-                        href: data.url
-                    });
+                    attachment.setAttributes({ url: data.url, href: data.url });
                 }
             };
-
             xhr.send(form);
         }
     }"
     x-on:trix-change="value = $event.target.value"
     x-on:trix-attachment-add="uploadAttachment($event.attachment)"
+    @else
+    x-data="{
+        init() {
+            const initial = this.$el.dataset.initialValue ?? '';
+            if (initial) {
+                this.$nextTick(() => this.$refs.editor.editor.loadHTML(initial));
+            }
+        },
+        uploadAttachment(attachment) {
+            const file = attachment.file;
+            const form = new FormData();
+            form.append('file', file);
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '{{ route('app.trix.attachments') }}', true);
+            xhr.setRequestHeader('X-CSRF-TOKEN', '{{ csrf_token() }}');
+            xhr.upload.onprogress = (event) => {
+                const progress = (event.loaded / event.total) * 100;
+                attachment.setUploadProgress(progress);
+            };
+            xhr.onload = () => {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    const data = JSON.parse(xhr.responseText);
+                    attachment.setAttributes({ url: data.url, href: data.url });
+                }
+            };
+            xhr.send(form);
+        }
+    }"
+    data-initial-value="{{ $value }}"
+    x-on:trix-attachment-add="uploadAttachment($event.attachment)"
+    @endif
     wire:ignore
     class="trix-container"
 >
@@ -47,7 +77,11 @@
         type="hidden"
         name="{{ $name }}"
         id="{{ $id }}_input"
+        @if($wireModel)
         :value="value"
+        @else
+        value="{{ $value }}"
+        @endif
     />
 
     <trix-toolbar
