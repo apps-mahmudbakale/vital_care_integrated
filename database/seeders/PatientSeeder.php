@@ -30,7 +30,7 @@ class PatientSeeder extends Seeder
       $status = $faker->randomElement(['single', 'married', 'divorced']);
       $tribes = ['Hausa', 'Yoruba', 'Igbo', 'Fulani', 'Ijaw', 'Kanuri', 'Ibibio', 'Tiv']; // Add more tribes as needed
 
-      $patient = Patient::create([
+      Patient::create([
         'hospital_no' => $hospital_no,
         'user_id' => $userData->id,
         'branch_id' => \App\Models\Branch::first()?->id ?? 1,
@@ -38,7 +38,7 @@ class PatientSeeder extends Seeder
         'phone' => $faker->phoneNumber(),
         'date_of_birth' => $faker->dateTimeBetween('1990-01-01', '2024-04-31')->format('Y-m-d'),
         'gender' => $gender,
-        'religion_id' => $faker->numberBetween(0, 1),
+        'religion_id' => \App\Models\Religion::inRandomOrder()->first()?->id ?? 1,
         'occupation' => $faker->jobTitle(),
         'marital_status' => $status,
         'state_of_residence' => $faker->county(),
@@ -46,7 +46,7 @@ class PatientSeeder extends Seeder
         'state_of_origin' => $faker->county(),
         'lga_of_origin' => $faker->region(),
         'residential_address' => $faker->streetAddress(),
-        'tribe' => $faker->randomElement($tribes), // Add tribe here
+        'tribe' => $faker->randomElement($tribes),
       ]);
 
 
