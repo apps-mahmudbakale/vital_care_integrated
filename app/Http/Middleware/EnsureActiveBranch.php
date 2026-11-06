@@ -21,6 +21,18 @@ class EnsureActiveBranch
             return $next($request);
         }
 
+        // Super-admins have cross-branch access — auto-set to first active branch if no session
+        if ($user->hasRole('super-admin')) {
+            if (!session('active_branch_id')) {
+                $firstBranch = \App\Models\Branch::active()->first()
+                    ?? \App\Models\Branch::first();
+                if ($firstBranch) {
+                    session(['active_branch_id' => $firstBranch->id]);
+                }
+            }
+            return $next($request);
+        }
+
         $branches = $user->branches()->active()->get();
 
         // 0 branches — deny access

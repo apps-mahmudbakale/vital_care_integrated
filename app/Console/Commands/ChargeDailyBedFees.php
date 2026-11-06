@@ -47,14 +47,15 @@ class ChargeDailyBedFees extends Command
 
             if (!$alreadyBilled) {
                 Billing::create([
-                    'service'    => 'Bed Fee: ' . $bed->name,
+                    'service'    => 'bed:' . $bed->name,
                     'service_id' => $bed->id,
                     'user_id'    => $admission->patient_id,
                     'quantity'   => 1,
                     'amount'     => $bed->price,
                     'bill_ref'   => $billRef,
-                    'payer_id'   => $admission->patient_id, // Default to patient as payer
-                    'status'     => 0, // Unpaid
+                    'payer_id'   => $admission->patient_id,
+                    'branch_id'  => $admission->branch_id,
+                    'status'     => 0,
                 ]);
 
                 $this->info("Charged daily bed fee for Admission #{$admission->id} (Patient ID: {$admission->patient_id})");

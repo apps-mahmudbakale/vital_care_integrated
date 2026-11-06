@@ -37,10 +37,15 @@ class UsersList extends Component
     {
         $users = User::query()
             ->with('roles')
+            ->whereDoesntHave('roles', function ($query) {
+                $query->where('name', 'patient');
+            })
             ->when($this->search, function ($query) {
-                $query->where('firstname', 'like', '%' . $this->search . '%')
-                    ->orWhere('lastname', 'like', '%' . $this->search . '%')
-                    ->orWhere('email', 'like', '%' . $this->search . '%');
+                $query->where(function ($q) {
+                    $q->where('firstname', 'like', '%' . $this->search . '%')
+                      ->orWhere('lastname', 'like', '%' . $this->search . '%')
+                      ->orWhere('email', 'like', '%' . $this->search . '%');
+                });
             })
             ->latest()
             ->paginate(10);

@@ -28,16 +28,27 @@
         </div>
 
         <div class="card-body">
-            <!-- Filters -->
-            <form method="GET" action="{{ route('app.admissions.index') }}" class="mb-4">
+            <!-- Filters — auto-submit on change/input -->
+            <form method="GET" action="{{ route('app.admissions.index') }}" class="mb-4" id="admissions-filter-form">
+                <input type="hidden" name="status" value="{{ $status }}">
                 <div class="row g-3">
-                    <div class="col-md-4">
-                        <input type="text" name="search" class="form-control" 
-                               placeholder="Search by patient name or hospital no..." 
+                    <div class="col-md-4"
+                         x-data="{}"
+                         x-init="
+                             const input = $el.querySelector('input');
+                             let timer;
+                             input.addEventListener('input', () => {
+                                 clearTimeout(timer);
+                                 timer = setTimeout(() => document.getElementById('admissions-filter-form').submit(), 400);
+                             });
+                         ">
+                        <input type="text" name="search" class="form-control"
+                               placeholder="Search by patient name or hospital no..."
                                value="{{ $search }}">
                     </div>
                     <div class="col-md-3">
-                        <select name="ward_id" class="form-select">
+                        <select name="ward_id" class="form-select"
+                                onchange="document.getElementById('admissions-filter-form').submit()">
                             <option value="">All Wards</option>
                             @foreach($wards as $ward)
                                 <option value="{{ $ward->id }}" {{ $ward_id == $ward->id ? 'selected' : '' }}>
@@ -46,13 +57,9 @@
                             @endforeach
                         </select>
                     </div>
-                    <input type="hidden" name="status" value="{{ $status }}">
-                    <div class="col-md-5">
-                        <button type="submit" class="btn btn-primary me-2">
-                            <i class="ti tabler-search me-1"></i> Filter
-                        </button>
-                        <a href="{{ route('app.admissions.index') }}" class="btn btn-label-secondary">
-                            <i class="ti tabler-x me-1"></i> Clear
+                    <div class="col-md-5 d-flex align-items-end">
+                        <a href="{{ route('app.admissions.index', ['status' => $status]) }}" class="btn btn-label-secondary">
+                            <i class="ti tabler-x me-1"></i> Clear Filters
                         </a>
                     </div>
                 </div>

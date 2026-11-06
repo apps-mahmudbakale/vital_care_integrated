@@ -6,6 +6,7 @@ use App\Models\Admission;
 use App\Models\Patient;
 use App\Models\Ward;
 use App\Models\Bed;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class AdmissionController extends Controller
@@ -76,6 +77,9 @@ class AdmissionController extends Controller
         $bed = Bed::find($validated['bed_id']);
         $bed->update(['status' => 'occupied']);
 
+        // Charge the first day's bed fee immediately on admission
+        $this->chargeBedFeeForDate($admission, now());
+
         return redirect()->route('app.admissions.show', $admission->id)->with('success', 'Patient admitted successfully.');
     }
 
@@ -89,5 +93,62 @@ class AdmissionController extends Controller
         $wallet_balance = $patient->wallet ? $patient->wallet->balance : 0;
         
         return view('admissions.show', compact('admission', 'patient', 'outstanding_balance', 'wallet_balance'));
+    }
+
+    public function destroy(Admission $admission)
+    {
+        $admission->load('bed');
+
+        // Charge any unbilled days between last billed date and today (inclusive)
+        $admittedAt  = $admission->admitted_at->startOfDay();
+        $dischargeAt = now()->startOfDay();
+
+        $current = $admittedAt->copy();
+        while ($current->lte($dischargeAt)) {
+            $this->chargeBedFeeForDate($admission, $current->copy());
+            $current->addDay();
+        }
+
+        // Mark discharged and free the bed
+        $admission->update([
+            'status'        => 'discharged',
+            'discharged_at' => now(),
+        ]);
+
+        if ($admission->bed) {
+            $admission->bed->update(['status' => 'available']);
+        }
+
+        return redirect()->route('app.admissions.index')
+            ->with('success', 'Patient discharged successfully. All bed fees have been billed.');
+    }
+
+    /**
+     * Charge a single day's bed fee for an admission, skipping if already billed.
+     */
+    private function chargeBedFeeForDate(Admission $admission, \Carbon\Carbon $date): void
+    {
+        $bed = $admission->bed;
+        if (!$bed || !$bed->price) {
+            return;
+        }
+
+        $billRef = 'BED-CHARGE-' . $admission->id . '-' . $date->format('Ymd');
+
+        if (\App\Models\Billing::where('bill_ref', $billRef)->exists()) {
+            return; // Already billed for this day
+        }
+
+        \App\Models\Billing::create([
+            'service'    => 'bed:' . $bed->name,
+            'service_id' => $bed->id,
+            'user_id'    => $admission->patient_id,
+            'quantity'   => 1,
+            'amount'     => $bed->price,
+            'bill_ref'   => $billRef,
+            'payer_id'   => $admission->patient_id,
+            'branch_id'  => $admission->branch_id,
+            'status'     => 0,
+        ]);
     }
 }
