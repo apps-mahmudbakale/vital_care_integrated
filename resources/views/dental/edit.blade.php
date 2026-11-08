@@ -31,8 +31,7 @@
 
                             <div class="mb-3">
                                 <label for="chief_complaint" class="form-label">Chief Complaint</label>
-                                <textarea class="form-control @error('chief_complaint') is-invalid @enderror" 
-                                    id="chief_complaint" name="chief_complaint" rows="2">{{ old('chief_complaint', $record->chief_complaint) }}</textarea>
+                                <x-summernote-input id="chief_complaint" name="chief_complaint" value="{{ old('chief_complaint', $record->chief_complaint ?? '') }}" height="150" placeholder="Chief complaint..." />
                                 @error('chief_complaint')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -41,8 +40,7 @@
                             <!-- Examination -->
                             <div class="mb-3">
                                 <label for="extraoral_examination" class="form-label">Extraoral Examination</label>
-                                <textarea class="form-control @error('extraoral_examination') is-invalid @enderror" 
-                                    id="extraoral_examination" name="extraoral_examination" rows="2">{{ old('extraoral_examination', $record->extraoral_examination) }}</textarea>
+                                <x-summernote-input id="extraoral_examination" name="extraoral_examination" value="{{ old('extraoral_examination', $record->extraoral_examination ?? '') }}" height="150" placeholder="Extraoral examination findings..." />
                                 @error('extraoral_examination')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -50,8 +48,7 @@
 
                             <div class="mb-3">
                                 <label for="intraoral_examination" class="form-label">Intraoral Examination</label>
-                                <textarea class="form-control @error('intraoral_examination') is-invalid @enderror" 
-                                    id="intraoral_examination" name="intraoral_examination" rows="3">{{ old('intraoral_examination', $record->intraoral_examination) }}</textarea>
+                                <x-summernote-input id="intraoral_examination" name="intraoral_examination" value="{{ old('intraoral_examination', $record->intraoral_examination ?? '') }}" height="200" placeholder="Intraoral examination findings..." />
                                 @error('intraoral_examination')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -60,8 +57,7 @@
                             <!-- Periodontal & Occlusion -->
                             <div class="mb-3">
                                 <label for="periodontal_status" class="form-label">Periodontal Status</label>
-                                <textarea class="form-control @error('periodontal_status') is-invalid @enderror" 
-                                    id="periodontal_status" name="periodontal_status" rows="2">{{ old('periodontal_status', $record->periodontal_status) }}</textarea>
+                                <x-summernote-input id="periodontal_status" name="periodontal_status" value="{{ old('periodontal_status', $record->periodontal_status ?? '') }}" height="150" placeholder="Periodontal status findings..." />
                                 @error('periodontal_status')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -69,8 +65,7 @@
 
                             <div class="mb-3">
                                 <label for="occlusion" class="form-label">Occlusion</label>
-                                <textarea class="form-control @error('occlusion') is-invalid @enderror" 
-                                    id="occlusion" name="occlusion" rows="2">{{ old('occlusion', $record->occlusion) }}</textarea>
+                                <x-summernote-input id="occlusion" name="occlusion" value="{{ old('occlusion', $record->occlusion ?? '') }}" height="150" placeholder="Occlusion notes..." />
                                 @error('occlusion')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -98,8 +93,7 @@
 
                             <div class="mb-3">
                                 <label for="treatment_plan" class="form-label">Treatment Plan</label>
-                                <textarea class="form-control @error('treatment_plan') is-invalid @enderror" 
-                                    id="treatment_plan" name="treatment_plan" rows="2">{{ old('treatment_plan', $record->treatment_plan) }}</textarea>
+                                <x-summernote-input id="treatment_plan" name="treatment_plan" value="{{ old('treatment_plan', $record->treatment_plan ?? '') }}" height="150" placeholder="Treatment plan details..." />
                                 @error('treatment_plan')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror

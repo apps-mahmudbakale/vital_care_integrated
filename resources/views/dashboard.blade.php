@@ -193,6 +193,13 @@
     @endcan
     @endif
 
+    {{-- Queue Waiting --}}
+    @can('view-queue')
+    <div class="col-6 col-md-3">
+        <livewire:dashboard.queue-summary />
+    </div>
+    @endcan
+
 </div>
 
 {{-- Chart + Quick Actions --}}

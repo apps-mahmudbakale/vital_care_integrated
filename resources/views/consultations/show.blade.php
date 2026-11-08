@@ -136,8 +136,7 @@
 
                     <div class="mb-3">
                         <label class="form-label">Doctor Notes</label>
-                        <textarea name="doctor_notes" rows="4" class="form-control"
-                                  placeholder="Add notes visible to the patient...">{{ $consultation->doctor_notes }}</textarea>
+                        <x-summernote-input id="doctor_notes" name="doctor_notes" value="{{ $consultation->doctor_notes }}" height="200" placeholder="Add notes visible to the patient..." />
                     </div>
                     <button type="submit" class="btn btn-primary w-100">Save Notes</button>
                 </form>

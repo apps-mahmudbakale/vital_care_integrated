@@ -70,6 +70,9 @@ class RolesAndPermissionsSeeder extends Seeder
     // Create special single permission: check-in
     Permission::firstOrCreate(['name' => 'check-in']);
 
+    // Queue permissions
+    Permission::firstOrCreate(['name' => 'view-queue']);
+
     // Create roles
     foreach ($roles as $roleName) {
       Role::firstOrCreate(['name' => $roleName]);

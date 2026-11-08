@@ -131,6 +131,16 @@
                 @endcan
             @endif
 
+            {{-- Waiting List --}}
+            @can('view-queue')
+            <li class="menu-item {{ request()->is('app/queue/waiting-list*') ? 'active' : '' }}">
+                <a href="{{ route('app.waiting-list') }}" class="menu-link">
+                    <i class="icon-base ti tabler-clock icon-22px me-3"></i>
+                    <div>Waiting List</div>
+                </a>
+            </li>
+            @endcan
+
             {{-- Admissions --}}
             @if($settings->show_admission)
                 @can('read-admission')

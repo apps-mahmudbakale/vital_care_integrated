@@ -109,8 +109,7 @@
             <!-- Notes -->
             <div class="form-group col-md-12 mb-3">
                 <label class="form-label">Notes (Optional)</label>
-                <textarea class="form-control" name="notes" rows="2"
-                    placeholder="Any additional information...">{{ $appointment->notes }}</textarea>
+                <x-summernote-input id="appointment_notes" name="notes" value="{{ $appointment->notes }}" height="150" placeholder="Any additional information..." />
             </div>
         </div>
     </div>

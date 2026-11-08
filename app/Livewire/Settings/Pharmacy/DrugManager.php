@@ -13,7 +13,7 @@ class DrugManager extends Component
 
     protected $paginationTheme = 'bootstrap';
 
-    public $category_id;
+    public $drug_category_id;
     public $generic_id;
     public $name;
     public $weight;
@@ -26,13 +26,13 @@ class DrugManager extends Component
     public $deletingId = null;
 
     protected $rules = [
-        'category_id' => 'required|exists:drug_categories,id',
-        'generic_id' => 'nullable|exists:drug_generics,id',
-        'name' => 'required|min:2|max:255',
-        'weight' => 'nullable|string|max:255',
-        'price' => 'required|string',
-        'threshold' => 'required|string',
-        'is_active' => 'boolean',
+        'drug_category_id' => 'required|exists:drug_categories,id',
+        'generic_id'       => 'nullable|exists:drug_generics,id',
+        'name'             => 'required|min:2|max:255',
+        'weight'           => 'nullable|string|max:255',
+        'price'            => 'required|string',
+        'threshold'        => 'required|string',
+        'is_active'        => 'boolean',
     ];
 
     public function updatedSearch()
@@ -44,28 +44,21 @@ class DrugManager extends Component
     {
         $this->validate();
 
+        $data = [
+            'drug_category_id' => $this->drug_category_id,
+            'generic_id'       => $this->generic_id,
+            'name'             => $this->name,
+            'weight'           => $this->weight,
+            'price'            => $this->price,
+            'threshold'        => $this->threshold,
+            'is_active'        => $this->is_active,
+        ];
+
         if ($this->editingId) {
-            $drug = Drug::find($this->editingId);
-            $drug->update([
-                'category_id' => $this->category_id,
-                'generic_id' => $this->generic_id,
-                'name' => $this->name,
-                'weight' => $this->weight,
-                'price' => $this->price,
-                'threshold' => $this->threshold,
-                'is_active' => $this->is_active,
-            ]);
+            Drug::find($this->editingId)->update($data);
             $this->dispatch('notify', ['type' => 'success', 'message' => 'Drug updated successfully.']);
         } else {
-            Drug::create([
-                'category_id' => $this->category_id,
-                'generic_id' => $this->generic_id,
-                'name' => $this->name,
-                'weight' => $this->weight,
-                'price' => $this->price,
-                'threshold' => $this->threshold,
-                'is_active' => $this->is_active,
-            ]);
+            Drug::create($data);
             $this->dispatch('notify', ['type' => 'success', 'message' => 'Drug created successfully.']);
         }
 
@@ -82,14 +75,14 @@ class DrugManager extends Component
     public function edit($id)
     {
         $drug = Drug::findOrFail($id);
-        $this->editingId = $id;
-        $this->category_id = $drug->category_id;
-        $this->generic_id = $drug->generic_id;
-        $this->name = $drug->name;
-        $this->weight = $drug->weight;
-        $this->price = $drug->price;
-        $this->threshold = $drug->threshold;
-        $this->is_active = $drug->is_active;
+        $this->editingId          = $id;
+        $this->drug_category_id   = $drug->drug_category_id;
+        $this->generic_id         = $drug->generic_id;
+        $this->name               = $drug->name;
+        $this->weight             = $drug->weight;
+        $this->price              = $drug->price;
+        $this->threshold          = $drug->threshold;
+        $this->is_active          = $drug->is_active;
         $this->dispatch('show-drug-modal');
     }
 
@@ -114,34 +107,36 @@ class DrugManager extends Component
 
     protected function resetForm()
     {
-        $this->category_id = null;
-        $this->generic_id = null;
-        $this->name = '';
-        $this->weight = '';
-        $this->price = '';
-        $this->threshold = '10';
-        $this->is_active = true;
-        $this->editingId = null;
+        $this->drug_category_id = null;
+        $this->generic_id       = null;
+        $this->name             = '';
+        $this->weight           = '';
+        $this->price            = '';
+        $this->threshold        = '10';
+        $this->is_active        = true;
+        $this->editingId        = null;
         $this->resetErrorBag();
     }
 
     public function render()
     {
         $drugs = Drug::with(['category', 'generic'])
-            ->where('name', 'like', '%' . $this->search . '%')
-            ->orWhereHas('generic', function ($q) {
-                $q->where('name', 'like', '%' . $this->search . '%');
+            ->where(function ($q) {
+                $q->where('name', 'like', '%' . $this->search . '%')
+                  ->orWhereHas('generic', function ($q2) {
+                      $q2->where('name', 'like', '%' . $this->search . '%');
+                  });
             })
             ->latest()
             ->paginate(5);
 
-        $categories = DrugCategory::all();
-        $generics = \App\Models\DrugGeneric::orderBy('name')->get();
+        $categories = DrugCategory::orderBy('name')->get();
+        $generics   = \App\Models\DrugGeneric::orderBy('name')->get();
 
         return view('livewire.settings.pharmacy.drug-manager', [
-            'drugs' => $drugs,
+            'drugs'      => $drugs,
             'categories' => $categories,
-            'generics' => $generics,
+            'generics'   => $generics,
         ]);
     }
 }

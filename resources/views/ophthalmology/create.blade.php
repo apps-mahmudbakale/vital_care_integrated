@@ -47,8 +47,7 @@
 
                             <div class="mb-3">
                                 <label for="chief_complaint" class="form-label">Chief Complaint</label>
-                                <textarea class="form-control @error('chief_complaint') is-invalid @enderror" 
-                                    id="chief_complaint" name="chief_complaint" rows="2">{{ old('chief_complaint') }}</textarea>
+                                <x-summernote-input id="chief_complaint" name="chief_complaint" value="{{ old('chief_complaint') }}" height="150" placeholder="Chief complaint..." />
                                 @error('chief_complaint')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -125,8 +124,7 @@
                             <!-- Clinical Findings -->
                             <div class="mb-3">
                                 <label for="slit_lamp_findings" class="form-label">Slit Lamp Findings</label>
-                                <textarea class="form-control @error('slit_lamp_findings') is-invalid @enderror" 
-                                    id="slit_lamp_findings" name="slit_lamp_findings" rows="3">{{ old('slit_lamp_findings') }}</textarea>
+                                <x-summernote-input id="slit_lamp_findings" name="slit_lamp_findings" value="{{ old('slit_lamp_findings') }}" height="200" placeholder="Slit lamp findings..." />
                                 @error('slit_lamp_findings')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -134,8 +132,7 @@
 
                             <div class="mb-3">
                                 <label for="fundus_examination" class="form-label">Fundus Examination</label>
-                                <textarea class="form-control @error('fundus_examination') is-invalid @enderror" 
-                                    id="fundus_examination" name="fundus_examination" rows="3">{{ old('fundus_examination') }}</textarea>
+                                <x-summernote-input id="fundus_examination" name="fundus_examination" value="{{ old('fundus_examination') }}" height="200" placeholder="Fundus examination findings..." />
                                 @error('fundus_examination')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -144,8 +141,7 @@
                             <!-- Diagnosis & Treatment -->
                             <div class="mb-3">
                                 <label for="diagnosis" class="form-label">Diagnosis</label>
-                                <textarea class="form-control @error('diagnosis') is-invalid @enderror" 
-                                    id="diagnosis" name="diagnosis" rows="2">{{ old('diagnosis') }}</textarea>
+                                <x-summernote-input id="diagnosis" name="diagnosis" value="{{ old('diagnosis') }}" height="150" placeholder="Diagnosis..." />
                                 @error('diagnosis')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -153,8 +149,7 @@
 
                             <div class="mb-3">
                                 <label for="treatment_plan" class="form-label">Treatment Plan</label>
-                                <textarea class="form-control @error('treatment_plan') is-invalid @enderror" 
-                                    id="treatment_plan" name="treatment_plan" rows="2">{{ old('treatment_plan') }}</textarea>
+                                <x-summernote-input id="treatment_plan" name="treatment_plan" value="{{ old('treatment_plan') }}" height="150" placeholder="Treatment plan details..." />
                                 @error('treatment_plan')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror

@@ -12,7 +12,7 @@ class Drug extends Model
     use HasFactory, HasHmoPricing;
 
     protected $fillable = [
-        'category_id',
+        'drug_category_id',
         'generic_id',
         'name',
         'price',
@@ -28,7 +28,7 @@ class Drug extends Model
 
     public function category()
     {
-        return $this->belongsTo(DrugCategory::class, 'category_id');
+        return $this->belongsTo(DrugCategory::class, 'drug_category_id');
     }
 
     public function generic()

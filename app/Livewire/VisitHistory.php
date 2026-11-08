@@ -18,22 +18,13 @@ class VisitHistory extends Component
 
     public function render()
     {
-        $checkIns = $this->patient->checkIns()->with(['clinic', 'appointmentType', 'specialty', 'appointment'])->latest('check_in_date')->get()->map(function($item) {
-            $item->type = 'Visit';
-            $item->date = $item->check_in_date;
-            return $item;
-        });
-
-        $appointments = $this->patient->appointments()->with(['clinic', 'appointmentType', 'specialty'])->whereNotIn('status', ['Checked-in'])->get()->map(function($item) {
-            $item->type = 'Appointment';
-            $item->date = $item->start_at;
-            return $item;
-        });
-
-        $history = $checkIns->concat($appointments)->sortByDesc('date');
+        $history = $this->patient->checkIns()
+            ->with(['clinic', 'appointmentType', 'specialty', 'appointment'])
+            ->latest('check_in_date')
+            ->get();
 
         // Build set of appointment IDs whose consultation bill is paid
-        $appointmentIds = $checkIns->pluck('appointment_id')->filter()->toArray();
+        $appointmentIds = $history->pluck('appointment_id')->filter()->toArray();
         $consultPaidIds = [];
 
         if (!empty($appointmentIds)) {

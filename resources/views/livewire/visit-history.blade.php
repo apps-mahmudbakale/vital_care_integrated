@@ -4,9 +4,8 @@
             <thead>
                 <tr>
                     <th>Date</th>
-                    <th>Type</th>
                     <th>Clinic</th>
-                    <th>Appt. Type</th>
+                    <th>Type</th>
                     <th>Specialty</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -15,34 +14,32 @@
             <tbody>
                 @forelse($history as $item)
                 <tr>
-                    <td>{{ \Carbon\Carbon::parse($item->date)->format('d M Y') }}</td>
-                    <td><span class="badge bg-{{ $item->type == 'Visit' ? 'primary' : 'secondary' }}">{{ $item->type }}</span></td>
+                    <td>{{ \Carbon\Carbon::parse($item->check_in_date)->format('d M Y') }}</td>
                     <td>{{ $item->clinic->name ?? '-' }}</td>
                     <td>{{ $item->appointmentType->name ?? '-' }}</td>
                     <td>{{ $item->specialty->name ?? '-' }}</td>
-                
                     <td>
-                        @if($item->type == 'Visit')
-                            <span class="badge bg-label-success">Visit ({{ $item->appointment->status ?? 'Completed' }})</span>
+                        @if($item->status === 'completed')
+                            <span class="badge bg-label-success"><i class="ti tabler-circle-check me-1"></i>Concluded</span>
                         @else
-                            <span class="badge bg-label-info">Appt: {{ $item->status }}</span>
+                            <span class="badge bg-label-warning"><i class="ti tabler-clock me-1"></i>In Progress</span>
                         @endif
                     </td>
                     <td>
-                        @if($item->type == 'Visit')
                         @php
-                            $isCharted   = $item->status === 'completed' && $item->charted_at;
+                            $isCharted    = $item->status === 'completed' && $item->charted_at;
                             $withinWindow = $isCharted && now()->diffInHours($item->charted_at, false) <= 3;
-                            $consultPaid = isset($consultPaidIds[$item->appointment_id]);
+                            $consultPaid  = isset($consultPaidIds[$item->appointment_id]);
                         @endphp
                         <div class="d-inline-block">
                             <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                              <i class="icon-base ti tabler-dots-vertical icon-md"></i>
+                                <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                             </a>
                             <div class="dropdown-menu dropdown-menu-end m-0">
                                 @if(!$isCharted)
                                     @if($consultPaid)
-                                        <a data-bs-toggle="modal" data-bs-target="#global-modal" data-url="{{ route('app.checkins.complaint', $item->id) }}"
+                                        <a data-bs-toggle="modal" data-bs-target="#global-modal"
+                                            data-url="{{ route('app.checkins.complaint', $item->id) }}"
                                             class="dropdown-item">
                                             <i class="ti tabler-clipboard-text me-1"></i> Chart
                                         </a>
@@ -54,7 +51,8 @@
                                         </span>
                                     @endif
                                 @elseif($withinWindow)
-                                    <a data-bs-toggle="modal" data-bs-target="#global-modal" data-url="{{ route('app.checkins.complaint', $item->id) }}"
+                                    <a data-bs-toggle="modal" data-bs-target="#global-modal"
+                                        data-url="{{ route('app.checkins.complaint', $item->id) }}"
                                         class="dropdown-item">
                                         <i class="ti tabler-edit me-1"></i> Edit Chart
                                     </a>
@@ -63,22 +61,28 @@
                                         <i class="ti tabler-lock me-1"></i> Chart Locked
                                     </span>
                                 @endif
+
                                 <a data-bs-toggle="modal"
                                    data-bs-target="#global-modal"
                                    data-url="{{ route('app.checkins.view', $item->id) }}"
-                                    class="dropdown-item">
+                                   class="dropdown-item">
                                     <i class="ti tabler-eye me-1"></i> View
                                 </a>
+
+                                @if($isCharted)
+                                <a href="{{ route('app.checkins.print', $item->id) }}"
+                                   target="_blank"
+                                   class="dropdown-item">
+                                    <i class="ti tabler-printer me-1"></i> Print
+                                </a>
+                                @endif
                             </div>
                         </div>
-                        @else
-                           <span class="text-muted small">N/A</span>
-                        @endif
                     </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="text-center text-muted py-5">No history found.</td>
+                    <td colspan="6" class="text-center text-muted py-5">No visits found.</td>
                 </tr>
                 @endforelse
             </tbody>
