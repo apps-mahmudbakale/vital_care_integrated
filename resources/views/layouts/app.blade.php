@@ -56,10 +56,6 @@
     <script src="{{ asset('assets/vendor/js/template-customizer.js') }}"></script>
     <script src="{{ asset('assets/js/config.js') }}"></script>
 
-    <link rel="stylesheet" href="https://unpkg.com/trix@2.0.10/dist/trix.css"> 
-    <style>
-        .trix-button-group--file-tools { display: none !important; }
-    </style>
 </head>
 
 <body>
@@ -129,12 +125,14 @@
 
 <script>
     document.addEventListener("DOMContentLoaded", function () {
-
-        $('#presenting_complaint').summernote({
-            placeholder: 'Type here...',
-            tabsize: 2,
-            height: 200,
-        });
+        // Global summernote for standalone #presenting_complaint fields (non-component usage)
+        if ($('#presenting_complaint').length && !$('#presenting_complaint').hasClass('note-editable')) {
+            $('#presenting_complaint').summernote({
+                placeholder: 'Type here...',
+                tabsize: 2,
+                height: 200,
+            });
+        }
         @if(session('success'))
             Swal.fire({
                 icon: 'success',
@@ -239,7 +237,6 @@
 
 
 
-<script src="https://unpkg.com/trix@2.0.10/dist/trix.umd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 <!-- Page JS -->
 @stack('scripts')

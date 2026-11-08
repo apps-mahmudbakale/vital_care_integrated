@@ -93,13 +93,13 @@
                             <!-- Category and Generic -->
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Drug Category <span class="text-danger">*</span></label>
-                                <select class="form-select @error('category_id') is-invalid @enderror" wire:model="category_id">
+                                <select class="form-select @error('drug_category_id') is-invalid @enderror" wire:model="drug_category_id">
                                     <option value="">Select Category</option>
                                     @foreach($categories as $category)
                                         <option value="{{ $category->id }}">{{ $category->name }}</option>
                                     @endforeach
                                 </select>
-                                @error('category_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                @error('drug_category_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Generic Name</label>

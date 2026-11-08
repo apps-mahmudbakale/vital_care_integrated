@@ -63,7 +63,7 @@ class PatientController extends Controller
             // Patient specific
             'marital_status' => 'required|string',
             'religion_id' => 'required|exists:religions,id',
-            'tribe' => 'required|string',
+            'tribe' => 'nullable|string',
             'disability' => 'nullable|string',
             'occupation' => 'required|string|max:255',
             'residential_address' => 'required|string',
@@ -181,7 +181,7 @@ class PatientController extends Controller
             'gender' => 'required|string',
             'marital_status' => 'required|string',
             'religion_id' => 'required|exists:religions,id',
-            'tribe' => 'required|string',
+            'tribe' => 'nullable|string',
             'occupation' => 'required|string|max:255',
             'residential_address' => 'required|string',
             'state_of_residence' => 'required|string|max:255',

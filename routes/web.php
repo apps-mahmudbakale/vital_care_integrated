@@ -82,9 +82,20 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('checkins/view/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'viewChart'])->name('checkins.view');
     Route::post('checkins/charting/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'storeCharting'])->name('checkins.charting.store');
     Route::get('checkins/charting/drugs/{store}', [\App\Http\Controllers\CheckInController::class, 'getDrugsByStore'])->name('checkins.charting.drugs');
+    Route::get('checkins/{checkIn}/print', [\App\Http\Controllers\CheckInController::class, 'printChart'])->name('checkins.print');
     Route::get('allergies/create/{patient}', [\App\Http\Controllers\AllergyController::class, 'create'])->name('allergies.create');
     Route::get('allergies/edit/{allergy}', [\App\Http\Controllers\AllergyController::class, 'edit'])->name('allergies.edit');
     Route::delete('allergies/{allergy}', [\App\Http\Controllers\AllergyController::class, 'destroy'])->name('allergies.destroy');
+    
+    Route::get('queue/waiting-list', [\App\Http\Controllers\Queue\QueueController::class, 'index'])->name('waiting-list');
+    Route::get('queue/entries', [\App\Http\Controllers\Queue\QueueController::class, 'entries'])->name('app.queue.entries');
+    Route::post('queue/entries', [\App\Http\Controllers\Queue\QueueController::class, 'store'])->name('app.queue.store');
+    Route::post('queue/entries/{entry}/call', [\App\Http\Controllers\Queue\QueueController::class, 'call'])->name('app.queue.call');
+    Route::post('queue/entries/{entry}/hold', [\App\Http\Controllers\Queue\QueueController::class, 'hold'])->name('app.queue.hold');
+    Route::post('queue/entries/{entry}/release', [\App\Http\Controllers\Queue\QueueController::class, 'release'])->name('app.queue.release');
+    Route::post('queue/entries/{entry}/complete', [\App\Http\Controllers\Queue\QueueController::class, 'complete'])->name('app.queue.complete');
+    Route::post('queue/entries/{entry}/cancel', [\App\Http\Controllers\Queue\QueueController::class, 'cancel'])->name('app.queue.cancel');
+    Route::post('queue/entries/{entry}/redirect', [\App\Http\Controllers\Queue\QueueController::class, 'redirect'])->name('app.queue.redirect');
     Route::get('lab-requests/create/{patient}', [\App\Http\Controllers\LabRequestController::class, 'create'])->name('lab-requests.create');
     Route::resource('lab-requests', \App\Http\Controllers\LabRequestController::class)->except(['create']);
     Route::get('lab-requests/{labRequest}/findings', [\App\Http\Controllers\LabRequestController::class, 'findings'])->name('lab-requests.findings');

@@ -1,19 +1,10 @@
-@push('css')
-<style>
-    trix-editor {
-        min-height: 250px !important;
-        background-color: #fff;
-    }
-    .trix-container {
-        border-radius: 0.375rem;
-    }
-    .nav-tabs .nav-link.active {
-        font-weight: bold;
-    }
-</style>
-@endpush
-
 <div>
+    @push('css')
+    <style>
+        .note-editable { min-height: 250px !important; }
+        .nav-tabs .nav-link.active { font-weight: bold; }
+    </style>
+    @endpush
     <form action="{{ route('app.checkins.charting.store', $checkIn) }}" method="POST" id="chartingForm">
         @csrf
         <div wire:ignore>

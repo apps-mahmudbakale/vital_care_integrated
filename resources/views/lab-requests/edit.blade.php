@@ -37,7 +37,7 @@
 
                         <div class="mb-3">
                             <label class="form-label">Request Note</label>
-                            <textarea name="request_note" class="form-control" rows="3">{{ $labRequest->request_note }}</textarea>
+                            <x-summernote-input id="request_note" name="request_note" value="{{ $labRequest->request_note }}" height="150" placeholder="Request note..." />
                         </div>
 
                         <div class="d-flex justify-content-between">

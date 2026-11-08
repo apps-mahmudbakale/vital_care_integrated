@@ -10,7 +10,7 @@
         <div class="row g-6">
             <div class="col-md-12">
                 <label class="form-label" for="reason">Reason for Admission / Description (Optional)</label>
-                <textarea id="reason" name="reason" class="form-control" rows="2" placeholder="e.g. Observation post-surgery, Severe malaria..."></textarea>
+                <x-summernote-input id="reason" name="reason" value="{{ old('reason') }}" height="150" placeholder="e.g. Observation post-surgery, Severe malaria..." />
             </div>
 
             <div class="col-md-12 mt-3">

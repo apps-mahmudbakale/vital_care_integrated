@@ -44,6 +44,23 @@
             </div>
         </div>
 
+        {{-- Branch selector placed just below password field --}}
+        @if (app(App\Settings\SystemSettings::class)->show_branches)
+        {{-- Store selected branch in a hidden field within the login form --}}
+        <input type="hidden" name="branch_id" id="login_branch_id" value="">
+        <div class="mb-3">
+            <label for="branch_id" class="form-label fw-small mb-0">Select Branch</label>
+            <select name="branch_id" id="branch_id" class="form-select mb-0" onchange="document.getElementById('login_branch_id').value = this.value;">
+                <option value="">-- Select Branch --</option>
+                @foreach (\App\Models\Branch::active()->orderBy('name')->get() as $branch)
+                    <option value="{{ $branch->id }}" {{ session('active_branch_id') == $branch->id ? 'selected' : '' }}>
+                        {{ $branch->name }} {{ $branch->code ? ' (' . $branch->code . ')' : '' }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+        @endif
+
         <div class="mb-4">
             <div class="form-check">
                 <input class="form-check-input" type="checkbox" id="remember" name="remember">

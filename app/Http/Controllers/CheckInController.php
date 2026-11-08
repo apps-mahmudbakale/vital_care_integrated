@@ -19,6 +19,36 @@ use App\Models\RadiologyRequest;
 
 class CheckInController extends Controller
 {
+    public function printChart(CheckIn $checkIn)
+    {
+        $patient = $checkIn->patient;
+        $vitals = \App\Models\VitalReading::where('patient_id', $patient->id)
+            ->whereDate('created_at', $checkIn->created_at->toDateString())
+            ->with('reference')
+            ->get();
+        $diagnoses = $checkIn->diagnoses()->with('icd10')->get();
+        $labRequests = \App\Models\LabRequest::where('patient_id', $patient->id)
+            ->where(function($q) use ($checkIn) {
+                $q->where('check_in_id', $checkIn->id)
+                  ->orWhereNull('check_in_id')->whereDate('created_at', $checkIn->created_at->toDateString());
+            })
+            ->with('test')
+            ->get();
+        $radiologyRequests = \App\Models\RadiologyRequest::where('patient_id', $patient->id)
+            ->where(function($q) use ($checkIn) {
+                $q->where('check_in_id', $checkIn->id)
+                  ->orWhereNull('check_in_id')->whereDate('created_at', $checkIn->created_at->toDateString());
+            })
+            ->with('test')
+            ->get();
+        $drugRequests = $checkIn->drugRequests()->with(['drug', 'generic'])->get();
+        $procedures = \App\Models\ProcedureOrder::where('check_in_id', $checkIn->id)
+            ->with(['procedure', 'icd10'])
+            ->get();
+
+        return view('checkins.print', compact('checkIn', 'patient', 'vitals', 'diagnoses', 'labRequests', 'radiologyRequests', 'drugRequests', 'procedures'));
+    }
+
     public function viewChart(CheckIn $checkIn)
     {
         $patient = $checkIn->patient;

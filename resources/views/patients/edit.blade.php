@@ -46,7 +46,7 @@
                             </div>
                             <div class="col-md-4">
 
-                                <label class="form-label" for="email">Email <span class="text-danger">*</span></label>
+                                <label class="form-label" for="email">Email</label>
                                 <input type="email" name="email" value="{{ old('email') ?? $data->email }}" id="email"
                                     class="form-control  @error('email') is-invalid @enderror" placeholder="Email">
                                 @if ($errors->has('email'))
@@ -124,8 +124,7 @@
                                 @endif
                             </div>
                           <div class="col-md-4">
-                            <label class="form-label" for="tribe">Tribe <span
-                                class="text-danger">*</span></label>
+                            <label class="form-label" for="tribe">Tribe</label>
                             <select name="tribe" id="tribe"
                                     class="form-control @error('tribe') is-invalid @enderror">
                               <option value="" selected>Select Tribe...</option>
@@ -146,8 +145,7 @@
                             @endif
                           </div>
                           <div class="col-md-4">
-                            <label for="disability" class="form-label">Disability<span
-                                class="text-danger">*</span></label>
+                            <label for="disability" class="form-label">Disability</label>
                             <input name="disability" id="disability" value="{{ old('disability') }}"
                                    class="form-control @error('disability') is-invalid @enderror">
                           </div>
