@@ -14,6 +14,9 @@ class Drug extends Model
     protected $fillable = [
         'drug_category_id',
         'generic_id',
+        'drug_form_id',
+        'drug_uom_id',
+        'manufacturer_id',
         'name',
         'price',
         'threshold',
@@ -34,6 +37,21 @@ class Drug extends Model
     public function generic()
     {
         return $this->belongsTo(DrugGeneric::class, 'generic_id');
+    }
+
+    public function drugForm()
+    {
+        return $this->belongsTo(DrugForm::class, 'drug_form_id');
+    }
+
+    public function drugUom()
+    {
+        return $this->belongsTo(DrugUom::class, 'drug_uom_id');
+    }
+
+    public function manufacturer()
+    {
+        return $this->belongsTo(DrugManufacturer::class, 'manufacturer_id');
     }
 
     public function batches()

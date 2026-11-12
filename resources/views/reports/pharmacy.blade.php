@@ -62,8 +62,24 @@
                             <i class="ti tabler-check icon-md"></i>
                         </div>
                         <div>
-                            <small class="text-muted d-block">Dispensed</small>
-                            <h4 class="mb-0">{{ number_format($dispensed_requests) }}</h4>
+                            <small class="text-muted d-block">Packaged</small>
+                            <h4 class="mb-0">{{ number_format($packaged_requests) }}</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="avatar avatar-md me-3 bg-label-secondary">
+                            <i class="ti tabler-circle-check icon-md"></i>
+                        </div>
+                        <div>
+                            <small class="text-muted d-block">Done</small>
+                            <h4 class="mb-0">{{ number_format($done_requests) }}</h4>
                         </div>
                     </div>
                 </div>

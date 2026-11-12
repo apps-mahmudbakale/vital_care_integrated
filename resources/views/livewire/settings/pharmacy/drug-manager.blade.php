@@ -30,6 +30,9 @@
                             <th>Drug Name</th>
                             <th>Generic Name</th>
                             <th>Category</th>
+                            <th>Form</th>
+                            <th>UOM</th>
+                            <th>Manufacturer</th>
                             <th>Stock</th>
                             <th>Price</th>
                             <th class="text-end">Actions</th>
@@ -48,6 +51,9 @@
                                 </td>
                                 <td>{{ $drug->generic->name ?? 'N/A' }}</td>
                                 <td><span class="badge bg-label-info">{{ $drug->category?->name ?? 'N/A' }}</span></td>
+                                <td>{{ $drug->drugForm?->name ?? 'N/A' }}</td>
+                                <td>{{ $drug->drugUom?->name ?? 'N/A' }}</td>
+                                <td>{{ $drug->manufacturer?->name ?? 'N/A' }}</td>
                                 <td>
                                     <span class="badge {{ $drug->stock_quantity <= $drug->threshold ? 'bg-label-danger' : 'bg-label-success' }}">
                                         {{ $drug->stock_quantity ?? 0 }}
@@ -67,7 +73,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="text-center text-muted py-4">No drugs found.</td>
+                                <td colspan="9" class="text-center text-muted py-4">No drugs found.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -124,6 +130,38 @@
                                 <input type="text" class="form-control @error('weight') is-invalid @enderror" 
                                        wire:model="weight" placeholder="e.g. 500mg">
                                 @error('weight') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+
+                            <!-- Drug Form, UOM, Manufacturer -->
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Drug Form</label>
+                                <select class="form-select @error('drug_form_id') is-invalid @enderror" wire:model="drug_form_id">
+                                    <option value="">Select Form</option>
+                                    @foreach($drugForms as $form)
+                                        <option value="{{ $form->id }}">{{ $form->name }}</option>
+                                    @endforeach
+                                </select>
+                                @error('drug_form_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Unit of Measurement (UOM)</label>
+                                <select class="form-select @error('drug_uom_id') is-invalid @enderror" wire:model="drug_uom_id">
+                                    <option value="">Select UOM</option>
+                                    @foreach($drugUoms as $uom)
+                                        <option value="{{ $uom->id }}">{{ $uom->name }}@if($uom->abbreviation) ({{ $uom->abbreviation }})@endif</option>
+                                    @endforeach
+                                </select>
+                                @error('drug_uom_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Manufacturer</label>
+                                <select class="form-select @error('manufacturer_id') is-invalid @enderror" wire:model="manufacturer_id">
+                                    <option value="">Select Manufacturer</option>
+                                    @foreach($manufacturers as $manufacturer)
+                                        <option value="{{ $manufacturer->id }}">{{ $manufacturer->name }}</option>
+                                    @endforeach
+                                </select>
+                                @error('manufacturer_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
 
                             <!-- Price and Threshold -->

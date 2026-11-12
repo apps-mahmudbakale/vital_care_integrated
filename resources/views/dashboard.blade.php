@@ -193,6 +193,25 @@
     @endcan
     @endif
 
+    {{-- Pharmacy Awaiting Collection --}}
+    @if($settings->show_pharmacy)
+    @can('read-pharmacy')
+    <div class="col-6 col-md-4">
+        <a href="{{ route('app.drug-requests.index') }}" class="quick-link-card card shadow-sm p-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="stat-icon bg-label-secondary">
+                    <i class="ti tabler-circle-check text-secondary"></i>
+                </div>
+                <div>
+                    <div class="fs-5 fw-bold">{{ $stats['drug_packaged'] }}</div>
+                    <div class="text-muted small">Awaiting Collection</div>
+                </div>
+            </div>
+        </a>
+    </div>
+    @endcan
+    @endif
+
     {{-- Queue Waiting --}}
     @can('view-queue')
     <div class="col-6 col-md-3">
