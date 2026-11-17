@@ -7,6 +7,7 @@ use App\Models\Patient;
 use App\Models\Appointment;
 use App\Models\Department;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
@@ -17,6 +18,26 @@ use Carbon\Carbon;
 class QueueService
 {
     /**
+     * Service types that represent a patient-facing waiting line, with the
+     * department that owns them.
+     */
+    public const DEPARTMENTS = [
+        'consultation' => 'Consultation',
+        'nursing'      => 'Nursing',
+        'laboratory'   => 'Laboratory',
+        'pathology'    => 'Laboratory',
+        'radiology'    => 'Radiology',
+        'pharmacy'     => 'Pharmacy',
+        'consumables'  => 'Stores',
+        'procedure'    => 'Procedures',
+    ];
+
+    public const SERVICE_TYPES = [
+        'consultation', 'nursing', 'billing', 'laboratory', 'pharmacy',
+        'radiology', 'consumables', 'vaccination', 'procedure', 'pathology',
+    ];
+
+    /**
      * Create a queue entry for a patient who has checked in and is ready for service.
      *
      * @param  int  $patientId
@@ -26,33 +47,37 @@ class QueueService
      * @param  User  $user
      * @return QueueEntry
      */
-    public function createQueueEntry(int $patientId, ?int $appointmentId, string $serviceType, string $departmentName = '', User $user = null): QueueEntry
+    public function createQueueEntry(int $patientId, ?int $appointmentId, string $serviceType, string $departmentName = '', User $user = null, ?int $checkInId = null): QueueEntry
     {
-        return DB::transaction(function () use ($patientId, $appointmentId, $serviceType, $departmentName, $user) {
-            $patient = Patient::withTrashed()->findOrFail($patientId);
+        return DB::transaction(function () use ($patientId, $appointmentId, $serviceType, $departmentName, $user, $checkInId) {
+            $patient = Patient::findOrFail($patientId);
+
+            // The queue line is identified by the patient's visit, so separate
+            // visits never collapse into one entry.
+            if (!$checkInId) {
+                $checkInId = $this->currentVisitId($patientId, $appointmentId);
+            }
+
+            $departmentName = $departmentName ?: (self::DEPARTMENTS[$serviceType] ?? '');
 
             // Check for existing active queue entry for this patient and service
             $existing = QueueEntry::where('patient_id', $patientId)
                 ->where('service_type', $serviceType)
                 ->whereIn('status', ['waiting', 'in_service', 'on_hold'])
+                ->when($checkInId, fn($q) => $q->where('check_in_id', $checkInId))
+                ->when(!$checkInId && $appointmentId, fn($q) => $q->where('appointment_id', $appointmentId))
                 ->first();
 
             if ($existing) {
-                // Update existing entry if it's for the same appointment or a new one
-                if ($existing->appointment_id === $appointmentId) {
-                    // Same appointment, just ensure it's active
-                    $existing->update(['status' => 'waiting', 'queue_entry_time' => now()]);
-                    return $existing;
+                // Reuse the line for this visit and push it back to the front of
+                // the wait without discarding its queue number.
+                if (!in_array($existing->status, ['waiting', 'in_service'], true)) {
+                    $existing->update([
+                        'status'      => 'waiting',
+                        'hold_reason' => null,
+                        'held_at'     => null,
+                    ]);
                 }
-
-                // Different service/appointment - could be a redirect
-                // For now, we'll update the existing entry
-                $existing->appointment_id = $appointmentId;
-                $existing->department_id = Department::where('name', $departmentName)->first()?->id;
-                $existing->status = 'waiting';
-                $existing->queue_entry_time = now();
-                $existing->queue_number = null; // Will be regenerated
-                $existing->save();
 
                 return $existing;
             }
@@ -60,18 +85,14 @@ class QueueService
             // Generate queue number
             $queueNumber = $this->generateQueueNumber($serviceType, $patientId);
 
-            // Determine department
-            $departmentId = null;
-            if ($departmentName) {
-                $department = Department::where('name', $departmentName)->first();
-                if ($department) {
-                    $departmentId = $department->id;
-                }
-            }
+            $departmentId = $departmentName
+                ? Department::firstOrCreate(['name' => $departmentName])->id
+                : null;
 
             $queueEntry = QueueEntry::create([
                 'patient_id' => $patientId,
                 'appointment_id' => $appointmentId,
+                'check_in_id' => $checkInId,
                 'department_id' => $departmentId,
                 'service_type' => $serviceType,
                 'queue_number' => $queueNumber,
@@ -81,7 +102,7 @@ class QueueService
                 'queue_entry_time' => now(),
                 'branch_id' => $user?->branch_id ?? null,
                 'assigned_staff_id' => $user?->id ?? null,
-                'notes' => 'Queue entry created at check-in',
+                'notes' => 'Queued as ' . $serviceType,
             ]);
 
             // Log the creation
@@ -97,6 +118,95 @@ class QueueService
 
             return $queueEntry;
         });
+    }
+
+    /**
+     * Where "Attend" takes the user for a queue line: the screen where the
+     * service actually happens.
+     */
+    public function attendUrl(QueueEntry $entry): string
+    {
+        $patient = $entry->patient_id;
+
+        switch ($entry->service_type) {
+            case 'consultation':
+                return route('app.patients.show', $patient) . '#history';
+
+            case 'nursing':
+                return route('app.patients.show', $patient) . '#vitals';
+
+            case 'pharmacy':
+                return route('app.drug-requests.index', ['search' => $entry->patient?->hospital_no])
+                    . '#pane-pending';
+
+            case 'laboratory':
+            case 'pathology':
+                if ($first = $this->linkedRequest($entry, \App\Models\LabRequest::class)) {
+                    return route('app.lab-requests.show', $first->id);
+                }
+
+                return route('app.lab-requests.index');
+
+            case 'radiology':
+                if ($first = $this->linkedRequest($entry, \App\Models\RadiologyRequest::class)) {
+                    return route('app.radiology-requests.show', $first->id);
+                }
+
+                return route('app.radiology-requests.index');
+
+            case 'consumables':
+                if ($first = $this->linkedRequest($entry, \App\Models\ConsumableRequest::class)) {
+                    return route('app.consumable-requests.show', $first->id);
+                }
+
+                return route('app.consumable-requests.index');
+
+            case 'procedure':
+                if ($entry->reference && \App\Models\ProcedureOrder::whereKey($entry->reference)->exists()) {
+                    return route('app.procedure-orders.show', $entry->reference);
+                }
+
+                return route('app.procedure-orders.index');
+
+            default:
+                return route('app.patients.show', $patient);
+        }
+    }
+
+    /**
+     * First open request on this line, so repeated visits don't reopen a
+     * request that has already been handled.
+     */
+    protected function linkedRequest(QueueEntry $entry, string $model): ?Model
+    {
+        if (!$entry->reference) {
+            return null;
+        }
+
+        return $model::where('queue_entry_id', $entry->id)
+            ->whereNotIn('status', ['done', 'completed', 'approved', 'cancelled'])
+            ->orderBy('id')
+            ->first()
+            ?: $model::where('queue_entry_id', $entry->id)->orderBy('id')->first();
+    }
+
+    /**
+     * Mark the queue lines a module has finished (collection, dispense,
+     * procedure done, store issue) as completed.
+     */
+    public function closeServiceLines(string $serviceType, string $reference, ?int $queueEntryId = null): void
+    {
+        QueueEntry::where(function ($query) use ($serviceType, $reference, $queueEntryId) {
+            if ($queueEntryId) {
+                $query->whereKey($queueEntryId);
+            }
+
+            $query->orWhere(function ($line) use ($serviceType, $reference) {
+                $line->where('service_type', $serviceType)->where('reference', $reference);
+            });
+        })
+            ->whereNotIn('status', ['completed', 'cancelled'])
+            ->update(['status' => 'completed', 'completion_time' => now()]);
     }
 
     /**
@@ -140,24 +250,205 @@ class QueueService
      */
     public function checkInAndQueue(int $patientId, ?int $appointmentId, string $serviceType, string $departmentName = '', User $user = null): QueueEntry
     {
-        // First ensure patient is checked in
-        $checkIn = \App\Models\CheckIn::where('patient_id', $patientId)
+        $checkIn = $this->currentVisitId($patientId, $appointmentId);
+
+        // Create or update queue entry
+        return $this->createQueueEntry($patientId, $appointmentId, $serviceType, $departmentName, $user, $checkIn);
+    }
+
+    /**
+     * Resolve the visit (check-in) that new service requests belong to,
+     * creating a same-day check-in when the patient has none.
+     */
+    public function currentVisitId(int $patientId, ?int $appointmentId = null): int
+    {
+        $checkIn = null;
+
+        if ($appointmentId) {
+            $checkIn = \App\Models\CheckIn::where('appointment_id', $appointmentId)->latest('id')->first();
+        }
+
+        $checkIn = $checkIn ?: \App\Models\CheckIn::where('patient_id', $patientId)
             ->whereDate('check_in_date', today())
-            ->latest()
+            ->latest('id')
             ->first();
 
         if (!$checkIn) {
-            // Create a check-in record
             $checkIn = \App\Models\CheckIn::create([
                 'patient_id' => $patientId,
                 'check_in_date' => today(),
                 'appointment_id' => $appointmentId,
-                'branch_id' => $user?->branch_id ?? null,
+                'branch_id' => auth()->user()?->branch_id ?? session('active_branch_id'),
             ]);
         }
 
-        // Create or update queue entry
-        return $this->createQueueEntry($patientId, $appointmentId, $serviceType, $departmentName, $user);
+        return $checkIn->id;
+    }
+
+    /**
+     * Queue a service request (lab, imaging, drugs, consumables, procedures)
+     * against the patient's current visit. Requests are grouped by their
+     * billing reference so one bill produces one queue line.
+     */
+    public function queueServiceRequest(Model $serviceRequest, string $serviceType, string $referenceField, User $user = null): QueueEntry
+    {
+        $reference = $serviceRequest->{$referenceField};
+        $checkInId = $this->currentVisitId($serviceRequest->patient_id, $serviceRequest->queue_appointment_id ?? null);
+
+        $entry = DB::transaction(function () use ($serviceRequest, $serviceType, $reference, $checkInId, $user) {
+            $existing = $reference ? QueueEntry::where('check_in_id', $checkInId)
+                ->where('service_type', $serviceType)
+                ->where('reference', $reference)
+                ->whereNotIn('status', ['completed', 'cancelled'])
+                ->lockForUpdate()
+                ->first() : null;
+
+            if ($existing) {
+                $existing->update([
+                    'status'           => 'waiting',
+                    'queue_entry_time' => now(),
+                ]);
+
+                return $existing;
+            }
+
+            $entry = $this->createQueueEntry(
+                $serviceRequest->patient_id,
+                $serviceRequest->queue_appointment_id ?? null,
+                $serviceType,
+                '',
+                $user,
+                $checkInId
+            );
+
+            $entry->update([
+                'reference' => $reference,
+                'notes'     => trim($entry->notes . "\n---\nQueued {$serviceType}: {$reference}"),
+            ]);
+
+            // The doctor reviews the results, so a test requested while the
+            // patient is in consultation is noted on that line: the consult is
+            // not finished until the results are back.
+            $consultation = $this->lineAt($checkInId, 'consultation');
+
+            if ($consultation && $reference
+                && in_array($consultation->status, ['waiting', 'in_service'], true)) {
+                $consultation->update([
+                    'notes' => trim($consultation->notes . "\n---\nQueued {$serviceType}: {$reference}"),
+                ]);
+            }
+
+            return $entry;
+        });
+
+        if (in_array('queue_entry_id', $serviceRequest->getFillable(), true)) {
+            $serviceRequest->queue_entry_id = $entry->id;
+            $serviceRequest->saveQuietly();
+        }
+
+        return $entry;
+    }
+
+    /**
+     * Find the open queue line of the given service for a visit.
+     */
+    protected function lineAt(int $checkInId, string $serviceType): ?QueueEntry
+    {
+        return QueueEntry::where('check_in_id', $checkInId)
+            ->where('service_type', $serviceType)
+            ->whereNotIn('status', ['completed', 'cancelled'])
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Queue a checked-in visit: vitals (nursing) first, consultation second.
+     *
+     * The consultation entry is parked 'on_hold' until the nursing entry is
+     * completed, so a doctor is never called before triage happens.
+     *
+     * @return array{nursing: QueueEntry, consultation: ?QueueEntry}
+     */
+    public function queueVisitForCheckIn(\App\Models\CheckIn $checkIn, User $user = null): array
+    {
+        return DB::transaction(function () use ($checkIn, $user) {
+            $nursing = $this->createQueueEntry(
+                $checkIn->patient_id,
+                $checkIn->appointment_id,
+                'nursing',
+                '',
+                $user,
+                $checkIn->id
+            );
+
+            $consultation = null;
+            if ($checkIn->appointment_id) {
+                $consultation = $this->createQueueEntry(
+                    $checkIn->patient_id,
+                    $checkIn->appointment_id,
+                    'consultation',
+                    '',
+                    $user,
+                    $checkIn->id
+                );
+
+                $consultation->update([
+                    'status'       => 'on_hold',
+                    'hold_reason'  => 'Awaiting vitals',
+                    'held_at'      => now(),
+                ]);
+            }
+
+            return ['nursing' => $nursing, 'consultation' => $consultation];
+        });
+    }
+
+    /**
+     * Release the consultation entry that belongs to the same visit.
+     */
+    protected function releaseConsultationForVisit(QueueEntry $nursingEntry): void
+    {
+        if (!$nursingEntry->check_in_id) {
+            return;
+        }
+
+        QueueEntry::where('check_in_id', $nursingEntry->check_in_id)
+            ->where('service_type', 'consultation')
+            ->where('status', 'on_hold')
+            ->get()
+            ->each(function (QueueEntry $entry) {
+                $entry->update([
+                    'status'      => 'waiting',
+                    'hold_reason' => null,
+                    'held_at'     => null,
+                ]);
+            });
+    }
+
+    /**
+     * Close the request records linked to a cancelled queue line, so the lab,
+     * imaging, pharmacy or store worklist reflects the queue action. Completion
+     * stays with each module's own flow (results, dispense, collection).
+     */
+    protected function cancelServiceLines(QueueEntry $queueEntry): void
+    {
+        $models = [
+            'laboratory' => \App\Models\LabRequest::class,
+            'pathology'  => \App\Models\LabRequest::class,
+            'radiology'  => \App\Models\RadiologyRequest::class,
+            'pharmacy'   => \App\Models\DrugRequest::class,
+            'consumables' => \App\Models\ConsumableRequest::class,
+            'procedure'  => \App\Models\ProcedureOrder::class,
+        ];
+
+        $modelClass = $models[$queueEntry->service_type] ?? null;
+        if (!$modelClass) {
+            return;
+        }
+
+        $modelClass::where('queue_entry_id', $queueEntry->id)
+            ->whereIn('status', ['pending', 'Pending', 'Processing'])
+            ->update(['status' => 'cancelled']);
     }
 
     /**
@@ -283,8 +574,17 @@ class QueueService
                 'assigned_staff_id' => $staffMember->id,
             ]);
 
-            // Also update the associated check-in if it exists and isn't completed
-            if ($queueEntry->appointment_id && $queueEntry->appointment->checkIn) {
+            // Finishing triage unlocks the consultation queue for this visit
+            if ($queueEntry->service_type === 'nursing') {
+                $this->releaseConsultationForVisit($queueEntry);
+            }
+
+
+            // Only the consultation completing closes the visit; a completed
+            // nursing entry must not mark the check-in as charted.
+            if ($queueEntry->service_type === 'consultation'
+                && $queueEntry->appointment_id
+                && $queueEntry->appointment?->checkIn) {
                 $checkIn = $queueEntry->appointment->checkIn;
                 if ($checkIn->status !== 'completed') {
                     $checkIn->update(['status' => 'completed', 'charted_at' => now()]);
@@ -320,9 +620,11 @@ class QueueService
 
             $queueEntry->update([
                 'status' => 'cancelled',
-                'notes' => $queueEntry->notes ?? '' . "\n---\nCancelled: {$reason}",
+                'notes' => ($queueEntry->notes ?? '') . "\n---\nCancelled: {$reason}",
                 'assigned_staff_id' => $staffMember->id,
             ]);
+
+            $this->cancelServiceLines($queueEntry);
 
             Log::info("Queue entry cancelled", [
                 'queue_entry_id' => $queueEntry->id,
@@ -394,11 +696,11 @@ class QueueService
     {
         $query = QueueEntry::with(['patient.user', 'department', 'assignedStaff']);
 
-        if ($serviceType) {
+        if ($serviceType && $serviceType !== 'all') {
             $query->where('service_type', $serviceType);
         }
 
-        if ($status) {
+        if ($status && $status !== 'all') {
             $query->where('status', $status);
         }
 
@@ -411,7 +713,13 @@ class QueueService
         }
 
         return $query->whereNotIn('status', ['completed', 'cancelled'])
-            ->orderBy('priority', 'desc')
+            // priority is an enum; ordering by it sorts alphabetically, so rank explicitly
+            ->orderByRaw("CASE priority
+                WHEN 'emergency' THEN 4
+                WHEN 'high' THEN 3
+                WHEN 'normal' THEN 2
+                WHEN 'low' THEN 1
+                ELSE 0 END DESC")
             ->orderBy('queue_entry_time', 'asc')
             ->get();
     }

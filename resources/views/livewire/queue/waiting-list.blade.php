@@ -26,6 +26,8 @@
                         <option value="pharmacy" {{ $serviceType === 'pharmacy' ? 'selected' : '' }}>Pharmacy</option>
                         <option value="radiology" {{ $serviceType === 'radiology' ? 'selected' : '' }}>Radiology</option>
                         <option value="consumables" {{ $serviceType === 'consumables' ? 'selected' : '' }}>Consumables</option>
+                        <option value="procedure" {{ $serviceType === 'procedure' ? 'selected' : '' }}>Procedures</option>
+                        <option value="pathology" {{ $serviceType === 'pathology' ? 'selected' : '' }}>Pathology</option>
                     </select>
                 </div>
                 <div class="col-md-2">
@@ -98,6 +100,7 @@
                         <th>Check-in</th>
                         <th>Waiting</th>
                         <th>Status</th>
+                        <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -108,11 +111,11 @@
                             <div class="d-flex align-items-center gap-2">
                                 <div class="avatar avatar-sm">
                                     <span class="avatar-initial rounded-circle bg-label-primary">
-                                        {{ strtoupper(substr($entry->patient->FullName() ?? '?', 0, 1)) }}
+                                        {{ strtoupper(substr($entry->patient->user?->FullName() ?? '?', 0, 1)) }}
                                     </span>
                                 </div>
                                 <div>
-                                    <span class="fw-medium">{{ $entry->patient->FullName() }}</span>
+                                    <span class="fw-medium">{{ $entry->patient->user?->FullName() ?? 'Unknown patient' }}</span>
                                     <div class="text-muted small">{{ $entry->patient->hospital_no ?? 'No hospital no' }}</div>
                                 </div>
                             </div>
@@ -163,13 +166,65 @@
                             <span class="badge bg-label-{{ $sColor }} text-capitalize">
                                 {{ ucfirst(str_replace('_', ' ', $entry->status)) }}
                             </span>
+                            @if($entry->hold_reason)
+                                <div class="small text-muted">{{ $entry->hold_reason }}</div>
+                            @endif
+                        </td>
+                        <td class="text-end">
+                            @can('manage-queue')
+                            <div class="btn-group btn-group-sm" role="group">
+                                @if(!in_array($entry->status, ['completed', 'cancelled']))
+                                    <button type="button" class="btn btn-label-primary queue-attend"
+                                            data-url="{{ route('app.app.queue.attend', $entry->id) }}"
+                                            title="Open where this patient is attended">
+                                        <i class="icon-base ti tabler-arrow-right icon-xs"></i> Attend
+                                    </button>
+                                @endif
+
+                                @if($entry->status === 'waiting')
+                                    <button type="button" class="btn btn-label-success queue-action"
+                                            data-url="{{ route('app.app.queue.call', $entry->id) }}"
+                                            data-method="POST" title="Call patient">
+                                        <i class="icon-base ti tabler-bell-ringing icon-xs"></i> Call
+                                    </button>
+                                @elseif($entry->status === 'in_service')
+                                    <button type="button" class="btn btn-label-primary queue-action"
+                                            data-url="{{ route('app.app.queue.complete', $entry->id) }}"
+                                            data-method="POST" title="Complete service">
+                                        <i class="icon-base ti tabler-check icon-xs"></i> Complete
+                                    </button>
+                                @elseif($entry->status === 'on_hold')
+                                    <button type="button" class="btn btn-label-warning queue-action"
+                                            data-url="{{ route('app.app.queue.release', $entry->id) }}"
+                                            data-method="POST" title="Release from hold">
+                                        <i class="icon-base ti tabler-player-play icon-xs"></i> Release
+                                    </button>
+                                @endif
+
+                                @if(in_array($entry->status, ['waiting', 'in_service']))
+                                <button type="button" class="btn btn-label-secondary queue-action-reason"
+                                        data-url="{{ route('app.app.queue.hold', $entry->id) }}"
+                                        data-title="Put Patient On Hold">
+                                    <i class="icon-base ti tabler-player-pause icon-xs"></i> Hold
+                                </button>
+                                @endif
+
+                                @if(!in_array($entry->status, ['completed', 'cancelled']))
+                                <button type="button" class="btn btn-label-danger queue-action-reason"
+                                        data-url="{{ route('app.app.queue.cancel', $entry->id) }}"
+                                        data-title="Cancel Queue Entry">
+                                    <i class="icon-base ti tabler-x icon-xs"></i> Cancel
+                                </button>
+                                @endif
+                            </div>
+                            @endcan
                         </td>
                     </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
-        @if($queueEntries->hasMorePages())
+        @if(method_exists($queueEntries, 'hasMorePages') && $queueEntries->hasMorePages())
         <div class="card-footer px-3 py-2">
             {{ $queueEntries->links() }}
         </div>
@@ -185,3 +240,65 @@
     @endif
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    'use strict';
+    const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
+
+    function post(url, payload) {
+        return $.ajax({
+            url: url,
+            method: 'POST',
+            data: Object.assign({ _token: CSRF }, payload || {}),
+            dataType: 'json',
+        });
+    }
+
+    function handle(result, reload) {
+        if (result && result.success) {
+            if (reload) { window.location.reload(); return; }
+            Swal.fire({ icon: 'success', title: 'Done', text: result.message, timer: 1500, showConfirmButton: false });
+            setTimeout(() => window.location.reload(), 1500);
+        }
+    }
+
+    function fail(xhr) {
+        const msg = xhr.responseJSON?.error || xhr.responseJSON?.message || 'Unable to update the queue.';
+        Swal.fire({ icon: 'error', title: 'Error', text: msg, customClass: { confirmButton: 'btn btn-primary' }, buttonsStyling: false });
+    }
+
+    $(document).on('click', '.queue-action', function () {
+        post($(this).data('url')).done(handle).fail(fail);
+    });
+
+    $(document).on('click', '.queue-attend', function () {
+        post($(this).data('url')).done(function (result) {
+            if (result && result.redirect) {
+                window.location.href = result.redirect;
+            }
+        }).fail(fail);
+    });
+
+    $(document).on('click', '.queue-action-reason', function () {
+        const url = $(this).data('url');
+        const title = $(this).data('title') || 'Provide a reason';
+        Swal.fire({
+            title: title,
+            input: 'textarea',
+            inputLabel: 'Reason',
+            inputAttributes: { maxlength: 500 },
+            showCancelButton: true,
+            confirmButtonText: 'Confirm',
+            customClass: { confirmButton: 'btn btn-primary me-2', cancelButton: 'btn btn-label-secondary' },
+            buttonsStyling: false,
+            inputValidator: (v) => (!v || v.trim().length < 3) ? 'Please provide a reason (at least 3 characters).' : undefined,
+        }).then((res) => {
+            if (!res.isConfirmed) return;
+            post(url, { reason: res.value }).done(handle).fail(fail);
+        });
+    });
+})();
+</script>
+@endpush

@@ -46,13 +46,13 @@
 
     <!-- Fifth row: Drug Forms, UOMs, and Manufacturers -->
     <div class="row g-6">
-        <div class="col-md-4">
+        <div class="col-md-6">
             <livewire:settings.pharmacy.drug-form-manager />
         </div>
-        <div class="col-md-4">
+        <div class="col-md-6">
             <livewire:settings.pharmacy.drug-uom-manager />
         </div>
-        <div class="col-md-4">
+        <div class="col-md-6">
             <livewire:settings.pharmacy.drug-manufacturer-manager />
         </div>
     </div>

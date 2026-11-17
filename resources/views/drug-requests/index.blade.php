@@ -73,14 +73,40 @@
 
         {{-- ── Tab 1: Pending ── --}}
         <div class="tab-pane fade pharmacy-tab-pane" id="pane-pending" role="tabpanel">
-            <div class="d-flex align-items-center justify-content-between px-4 py-3 border-bottom flex-wrap gap-2">
-                <div class="input-group search-tab-input">
-                    <span class="input-group-text"><i class="ti tabler-search icon-xs"></i></span>
-                    <input type="text" id="search-pending" class="form-control" placeholder="Search patient, drug, ref…">
+            <div class="px-4 py-3 border-bottom">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="ti tabler-search icon-xs"></i></span>
+                            <input type="text" id="search-pending" class="form-control" placeholder="Search patient, drug, ref…">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Location</label>
+                        <select id="branch-pending" class="form-select">
+                            <option value="">All Locations</option>
+                            @foreach($branches as $branch)
+                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Prescription Date</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="ti tabler-calendar icon-xs"></i></span>
+                            <input type="text" id="daterange-pending" class="form-control date-range-picker"
+                                   placeholder="Any date" readonly autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button class="btn btn-sm btn-label-primary" id="refresh-pending" title="Refresh">
+                            <i class="ti tabler-refresh icon-xs me-1"></i> Refresh
+                        </button>
+                        <button class="btn btn-sm btn-label-secondary" id="clear-pending" title="Clear filters">
+                            <i class="ti tabler-filter-off icon-xs"></i>
+                        </button>
+                    </div>
                 </div>
-                <button class="btn btn-sm btn-label-primary" id="refresh-pending">
-                    <i class="ti tabler-refresh icon-xs me-1"></i> Refresh
-                </button>
             </div>
             <div id="content-pending">
                 <div class="tab-loading">
@@ -92,14 +118,40 @@
 
         {{-- ── Tab 2: Awaiting Collection ── --}}
         <div class="tab-pane fade pharmacy-tab-pane" id="pane-packaged" role="tabpanel">
-            <div class="d-flex align-items-center justify-content-between px-4 py-3 border-bottom flex-wrap gap-2">
-                <div class="input-group search-tab-input">
-                    <span class="input-group-text"><i class="ti tabler-search icon-xs"></i></span>
-                    <input type="text" id="search-packaged" class="form-control" placeholder="Search patient, drug, ref…">
+            <div class="px-4 py-3 border-bottom">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="ti tabler-search icon-xs"></i></span>
+                            <input type="text" id="search-packaged" class="form-control" placeholder="Search patient, drug, ref…">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Location</label>
+                        <select id="branch-packaged" class="form-select">
+                            <option value="">All Locations</option>
+                            @foreach($branches as $branch)
+                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Prescription Date</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="ti tabler-calendar icon-xs"></i></span>
+                            <input type="text" id="daterange-packaged" class="form-control date-range-picker"
+                                   placeholder="Any date" readonly autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button class="btn btn-sm btn-label-primary" id="refresh-packaged" title="Refresh">
+                            <i class="ti tabler-refresh icon-xs me-1"></i> Refresh
+                        </button>
+                        <button class="btn btn-sm btn-label-secondary" id="clear-packaged" title="Clear filters">
+                            <i class="ti tabler-filter-off icon-xs"></i>
+                        </button>
+                    </div>
                 </div>
-                <button class="btn btn-sm btn-label-primary" id="refresh-packaged">
-                    <i class="ti tabler-refresh icon-xs me-1"></i> Refresh
-                </button>
             </div>
             <div id="content-packaged">
                 <div class="tab-loading">
@@ -234,17 +286,34 @@
     const PACKAGED_URL = @json(route('app.drug-requests.tab.packaged'));
     const COUNT_URL    = @json(route('app.drug-requests.count'));
     const STORE_URL    = @json(route('app.drug-requests.store'));
+    const GENERICS_URL = @json(route('app.drug-generics.list'));
+    const PATIENTS_URL = @json(route('app.patients.search'));
     const LS_KEY       = 'pharmacyActiveTab';
 
     /* ── Tab AJAX loader ────────────────────────────────────────────────── */
     const loaded = { pending: false, packaged: false };
     let searchTimers = {};
 
+    // Bind pagination links inside a loaded tab (re-bound after every replace)
+    function bindPagination($target, tabId, params) {
+        $target.off('click', '.pagination a').on('click', '.pagination a', function (e) {
+            e.preventDefault();
+            // withQueryString() already carries search + filters on the page links
+            const nextUrl = $(this).attr('href');
+
+            $.get(nextUrl).done(function (html) {
+                $target.html(html);
+                bindPagination($target, tabId, params);
+            });
+        });
+    }
+
     function loadTab(tabId, extraParams) {
         const urls    = { pending: PENDING_URL, packaged: PACKAGED_URL };
         const url     = urls[tabId];
+        if (!url) return;
         const $target = $('#content-' + tabId);
-        const params  = Object.assign({ search: $('#search-' + tabId).val() || '' }, extraParams || {});
+        const params  = Object.assign(readFilters(tabId), extraParams || {});
 
         $target.html('<div class="tab-loading"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 small">Loading…</p></div>');
 
@@ -252,19 +321,21 @@
             .done(function (html) {
                 $target.html(html);
                 loaded[tabId] = true;
-                // re-attach pagination links inside tab
-                $target.off('click', '.pagination a').on('click', '.pagination a', function (e) {
-                    e.preventDefault();
-                    const pageUrl = $(this).attr('href');
-                    const sep = pageUrl.includes('?') ? '&' : '?';
-                    $.get(pageUrl + sep + 'search=' + encodeURIComponent(params.search))
-                        .done(html2 => $target.html(html2));
-                });
+                bindPagination($target, tabId, params);
             })
             .fail(function () {
-                $target.html('<div class="tab-error"><i class="ti tabler-alert-circle" style="font-size:2rem;display:block;margin-bottom:8px;"></i>Failed to load. <button class="btn btn-sm btn-label-primary ms-2" onclick="loadTab(\'' + tabId + '\')">Retry</button></div>');
+                $target.html('<div class="tab-error"><i class="ti tabler-alert-circle" style="font-size:2rem;display:block;margin-bottom:8px;"></i>Failed to load. <button type="button" class="btn btn-sm btn-label-primary ms-2" data-retry-tab="' + tabId + '">Retry</button></div>');
             });
     }
+
+    // Expose on window so inline handlers / other scripts can reach it
+    window.loadTab = loadTab;
+
+    // Delegated retry handler (works for dynamically injected markup)
+    $(document).on('click', '[data-retry-tab]', function () {
+        const tabId = $(this).data('retry-tab');
+        loadTab(tabId);
+    });
 
     /* ── Tab switching & persistence ────────────────────────────────────── */
     function activateTab(tabId) {
@@ -281,11 +352,81 @@
         });
     });
 
-    /* ── Search with debounce ───────────────────────────────────────────── */
+    /* ── Search & filters ───────────────────────────────────────────────── */
+    function readFilters(tabId) {
+        const pickerApi = $('#daterange-' + tabId).data('daterangepicker');
+        const range = pickerApi && pickerApi.startDate && pickerApi.endDate
+            ? {
+                from: pickerApi.startDate.format('YYYY-MM-DD'),
+                to:   pickerApi.endDate.format('YYYY-MM-DD'),
+              }
+            : { from: '', to: '' };
+
+        return {
+            search:    $('#search-' + tabId).val() || '',
+            branch_id: $('#branch-' + tabId).val() || '',
+            from:      range.from,
+            to:        range.to,
+        };
+    }
+
     ['pending', 'packaged'].forEach(function (tabId) {
+        $('#daterange-' + tabId).daterangepicker({
+            autoUpdateInput: false,
+            autoApply: true,
+            opens: 'left',
+            startDate: moment().startOf('month'),
+            endDate: moment(),
+            ranges: {
+                'Today':        [moment(), moment()],
+                'Yesterday':    [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
+                'Last 7 Days':  [moment().subtract(6, 'days'), moment()],
+                'Last 30 Days': [moment().subtract(29, 'days'), moment()],
+                'This Month':   [moment().startOf('month'), moment().endOf('month')],
+                'Last Month':   [moment().subtract(1, 'month').startOf('month'), moment().subtract(1, 'month').endOf('month')],
+            },
+            locale: {
+                format: 'DD MMM YYYY',
+                cancelLabel: 'Clear',
+            },
+        });
+
+        $('#daterange-' + tabId)
+            .on('apply.daterangepicker', function (ev, picker) {
+                $(this).val(picker.startDate.format('DD MMM YYYY') + ' – ' + picker.endDate.format('DD MMM YYYY'));
+                loadTab(tabId);
+            })
+            .on('cancel.daterangepicker', function () {
+                $(this).val('');
+                const picker = $(this).data('daterangepicker');
+                if (picker) {
+                    picker.startDate = null;
+                    picker.endDate = null;
+                }
+                loadTab(tabId);
+            });
+
         document.getElementById('search-' + tabId).addEventListener('input', function () {
             clearTimeout(searchTimers[tabId]);
             searchTimers[tabId] = setTimeout(function () { loadTab(tabId); }, 350);
+        });
+
+        ['branch'].forEach(function (field) {
+            const el = document.getElementById(field + '-' + tabId);
+            if (el) el.addEventListener('change', function () { loadTab(tabId); });
+        });
+
+        document.getElementById('clear-' + tabId).addEventListener('click', function () {
+            $('#search-' + tabId).val('');
+            $('#branch-' + tabId).val('');
+            const $dr = $('#daterange-' + tabId);
+            $dr.val('');
+            const picker = $dr.data('daterangepicker');
+            if (picker) {
+                picker.startDate = null;
+                picker.endDate = null;
+            }
+            loadTab(tabId);
         });
 
         document.getElementById('refresh-' + tabId).addEventListener('click', function () {
@@ -342,19 +483,20 @@
             width: '100%',
             dropdownParent: $('#newDrugRequestModal'),
             ajax: {
-                url: '{{ route("app.drug-requests.tab.pending") }}', // reused server — override below
+                url: GENERICS_URL,
+                dataType: 'json',
                 delay: 300,
-                data: function (p) { return { search: p.term }; },
-                processResults: function () { return { results: [] }; }
+                data: function (p) { return { q: p.term || '' }; },
+                processResults: function (data) {
+                    return { results: data };
+                }
+            },
+            templateResult: function (item) {
+                return item.text || item.name || '';
+            },
+            templateSelection: function (item) {
+                return item.text || item.name || '';
             }
-        });
-        // Replace ajax with static generics loaded inline
-        $sel.select2({
-            placeholder: 'Search drug…',
-            allowClear: true,
-            width: '100%',
-            dropdownParent: $('#newDrugRequestModal'),
-            data: window._nrGenerics || []
         });
     }
 
@@ -373,18 +515,6 @@
         const rows = $('#nr-rows .nr-row');
         rows.find('.nr-remove-row').toggle(rows.length > 1);
     }
-
-    // Load generics for Select2
-    $.getJSON('{{ route("app.drug-requests.tab.pending") }}?_generics=1', function (data) {
-        window._nrGenerics = data;
-    }).fail(function () { window._nrGenerics = []; });
-
-    // Fetch generics via dedicated endpoint
-    $.ajax({
-        url: '/app/drug-generics-list',
-        success: function (data) { window._nrGenerics = data; },
-        error: function () { window._nrGenerics = []; }
-    });
 
     $('#nr-add-row').on('click', addNrRow);
 
@@ -410,7 +540,7 @@
                 dropdownParent: $modal,
                 minimumInputLength: 1,
                 ajax: {
-                    url: '/app/patients/search',
+                    url: PATIENTS_URL,
                     dataType: 'json',
                     delay: 300,
                     data: function (p) { return { q: p.term }; },
@@ -508,6 +638,46 @@
     // After global-modal form submit succeeds (redirect returns flash)
     $(document).on('submit', '#global-modal form', function () {
         setTimeout(reloadActiveTab, 1200);
+    });
+
+    /* ── Collect: plain submit, then refresh the tab ───────────────────── */
+    $(document).on('submit', '.collect-form', function () {
+        setTimeout(reloadActiveTab, 1200);
+    });
+
+    /* ── Cancel / Return: prompt for a reason before submitting ────────── */
+    $(document).on('submit', '.reason-form', function (e) {
+        const form = this;
+        if (form.dataset.reasonConfirmed === '1') {
+            setTimeout(reloadActiveTab, 1200);
+            return;
+        }
+        e.preventDefault();
+        const action = $(form).find('button[type=submit]').text().trim();
+        Swal.fire({
+            title: action,
+            input: 'textarea',
+            inputLabel: 'Reason',
+            inputPlaceholder: 'Why is this prescription being cancelled or returned?',
+            inputAttributes: { maxlength: 500 },
+            showCancelButton: true,
+            confirmButtonText: action,
+            customClass: { confirmButton: 'btn btn-primary me-2', cancelButton: 'btn btn-label-secondary' },
+            buttonsStyling: false,
+            inputValidator: (value) => (!value || !value.trim()) ? 'Please provide a reason.' : undefined,
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            let input = form.querySelector('input[name="reason"]');
+            if (!input) {
+                input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'reason';
+                form.appendChild(input);
+            }
+            input.value = result.value;
+            form.dataset.reasonConfirmed = '1';
+            form.submit();
+        });
     });
 
 })();

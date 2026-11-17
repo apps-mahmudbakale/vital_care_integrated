@@ -116,8 +116,8 @@ class DrugRequestForm extends Component
                 $row['quantity']
             );
 
-            // Automatically create a pharmacy queue item
-            $this->createPharmacyQueueEntry($drugRequest);
+            app(\App\Services\QueueService::class)
+                ->queueServiceRequest($drugRequest, 'pharmacy', 'bill_ref', auth()->user());
 
             // Notify pharmacy staff of new prescription
             $drugRequest->sendPharmacyNotification(\App\Notifications\PharmacyNotification::NEW_PRESCRIPTION);
@@ -133,42 +133,6 @@ class DrugRequestForm extends Component
         session()->flash('success', 'Drug requests submitted and billed successfully.');
         
         return redirect()->route('app.patients.show', $this->patient->id);
-    }
-
-    protected function createPharmacyQueueEntry(\App\Models\DrugRequest $drugRequest)
-    {
-        // Check if a queue entry already exists for this patient and pharmacy service
-        $existing = \App\Models\QueueEntry::where('patient_id', $drugRequest->patient_id)
-            ->where('service_type', 'pharmacy')
-            ->whereIn('status', ['waiting', 'in_service', 'on_hold'])
-            ->first();
-
-        if ($existing) {
-            // Update existing entry's notes and ensure it's waiting
-            $existing->update([
-                'notes' => $existing->notes ?? '' . "\n---\nPrescription created: " . $drugRequest->id,
-                'status' => 'waiting',
-                'queue_entry_time' => now(),
-            ]);
-            $drugRequest->queue_entry_id = $existing->id;
-            $drugRequest->save();
-            return $existing;
-        }
-
-        // Create new queue entry for pharmacy
-        $queueEntry = \App\Services\QueueService::checkInAndQueue(
-            $drugRequest->patient_id,
-            null, // no specific appointment for prescriptions
-            'pharmacy',
-            'Pharmacy',
-            auth()->user()
-        );
-
-        // Link the queue entry to the drug request
-        $drugRequest->queue_entry_id = $queueEntry->id;
-        $drugRequest->save();
-
-        return $queueEntry;
     }
 
     public function render()

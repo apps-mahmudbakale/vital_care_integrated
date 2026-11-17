@@ -21,6 +21,7 @@ class LabRequest extends Model
         'findings',
         'specimen_received_at',
         'branch_id',
+        'queue_entry_id',
     ];
 
     protected $casts = [
@@ -65,5 +66,9 @@ class LabRequest extends Model
     public function aiReport()
     {
         return $this->hasOne(LabAiReport::class);
+    }
+    public function queueEntry()
+    {
+        return $this->belongsTo(QueueEntry::class);
     }
 }

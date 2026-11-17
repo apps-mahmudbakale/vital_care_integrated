@@ -96,7 +96,7 @@ class QueueController extends Controller
         $request->validate([
             'patient_id' => 'required|integer|exists:patients,id',
             'appointment_id' => 'nullable|integer|exists:appointments,id',
-            'service_type' => 'required|string|in:consultation,nursing,billing,laboratory,pharmacy,radiology,consumables,vaccination',
+            'service_type' => 'required|string|in:' . implode(',', QueueService::SERVICE_TYPES),
             'department' => 'required|string',
         ]);
 
@@ -128,12 +128,31 @@ class QueueController extends Controller
             'queue_entry' => [
                 'id' => $queueEntry->id,
                 'queue_number' => $queueEntry->queue_number,
-                'patient_name' => $queueEntry->patient->FullName,
+                'patient_name' => $queueEntry->patient->user?->FullName(),
                 'service_type' => ucfirst($queueEntry->service_type),
                 'status' => $queueEntry->status,
                 'priority' => $queueEntry->priority,
             ],
             'message' => 'Patient checked in and added to queue successfully.',
+        ]);
+    }
+
+    /**
+     * Open the screen where a waited-on patient is attended.
+     */
+    public function attend($entryId)
+    {
+        abort_unless(Auth::check() && Auth::user()->can('manage-queue'), 403);
+
+        $queueEntry = QueueEntry::findOrFail($entryId);
+
+        if ($queueEntry->status === 'waiting') {
+            $this->queueService->callPatient($queueEntry, Auth::user());
+        }
+
+        return response()->json([
+            'success' => true,
+            'redirect' => $this->queueService->attendUrl($queueEntry->fresh()),
         ]);
     }
 
@@ -155,7 +174,7 @@ class QueueController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Patient {$entry->patient->FullName()} called from queue ({$entry->queue_number}).",
+                'message' => "Patient {$entry->patient->user?->FullName()} called from queue ({$entry->queue_number}).",
                 'status' => $entry->status,
             ]);
         } catch (\Exception $e) {
@@ -188,7 +207,7 @@ class QueueController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Patient {$entry->patient->FullName()} put on hold ({$entry->queue_number}).",
+                'message' => "Patient {$entry->patient->user?->FullName()} put on hold ({$entry->queue_number}).",
                 'status' => $entry->status,
                 'hold_reason' => $entry->hold_reason,
             ]);
@@ -218,7 +237,7 @@ class QueueController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Patient {$entry->patient->FullName()} released from hold ({$entry->queue_number}).",
+                'message' => "Patient {$entry->patient->user?->FullName()} released from hold ({$entry->queue_number}).",
                 'status' => $entry->status,
             ]);
         } catch (\Exception $e) {
@@ -247,7 +266,7 @@ class QueueController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Service completed for {$entry->patient->FullName()} ({$entry->queue_number}).",
+                'message' => "Service completed for {$entry->patient->user?->FullName()} ({$entry->queue_number}).",
                 'status' => $entry->status,
             ]);
         } catch (\Exception $e) {
@@ -280,7 +299,7 @@ class QueueController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Queue entry cancelled for {$entry->patient->FullName()} ({$entry->queue_number}).",
+                'message' => "Queue entry cancelled for {$entry->patient->user?->FullName()} ({$entry->queue_number}).",
                 'status' => $entry->status,
             ]);
         } catch (\Exception $e) {
@@ -304,7 +323,7 @@ class QueueController extends Controller
 
         $request->validate([
             'destination_department' => 'required|string',
-            'destination_service_type' => 'required|string|in:consultation,nursing,billing,laboratory,pharmacy,radiology,consumables,vaccination',
+            'destination_service_type' => 'required|string|in:' . implode(',', QueueService::SERVICE_TYPES),
         ]);
 
         $queueEntry = QueueEntry::findOrFail($entryId);
@@ -319,7 +338,7 @@ class QueueController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Patient {$entry->patient->FullName()} redirected to {$request->destination_department}.",
+                'message' => "Patient {$entry->patient->user?->FullName()} redirected to {$request->destination_department}.",
                 'new_queue_number' => $entry->queue_number,
                 'new_status' => $entry->status,
             ]);

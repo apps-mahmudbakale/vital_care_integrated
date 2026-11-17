@@ -177,7 +177,7 @@ class DrugRequest extends Model
 
     public function sendPharmacyNotification(string $event): void
     {
-        $pharmacyStaff = \App\Models\User::pharmacyStaff();
+        $pharmacyStaff = (new \App\Models\User)->pharmacyStaff();
 
         foreach ($pharmacyStaff as $staff) {
             if ($staff->id === auth()->id()) {

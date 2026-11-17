@@ -1,0 +1,52 @@
+ <!-- Header -->
+    <header>
+        <h1>My Personal Website</h1>
+        <p>Name: Your Full Name</p>
+        <p>Student ID: Your Student ID</p>
+    </header>
+
+    <!-- Navigation -->
+    <nav>
+        <a href="#about">About Me</a>
+        <a href="#skills">My Skills</a>
+        <a href="#contact">Contact</a>
+    </nav>
+
+    <!-- About Section -->
+    <section id="about">
+        <h2>About Me</h2>
+        <p>
+            My name is Your Name. I am a student studying
+            Computer Science. I enjoy learning about computers
+            and technology.
+        </p>
+        <p>
+            My goal is to improve my knowledge of web development
+            and become a good software developer.
+        </p>
+    </section>
+
+    <!-- Skills Section -->
+    <section id="skills">
+        <h2>My Skills</h2>
+        <p>Here are some of the skills I have:</p>
+
+        <ul>
+            <li>HTML</li>
+            <li>CSS</li>
+            <li>Microsoft Word</li>
+            <li>Computer Operations</li>
+        </ul>
+    </section>
+
+    <!-- Contact Section -->
+    <section id="contact">
+        <h2>Contact Me</h2>
+        <p>Email: yourname@gmail.com</p>
+        <p>Phone: 08000000000</p>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <p>&copy; 2026 My Personal Website. All rights reserved.</p>
+    </footer>

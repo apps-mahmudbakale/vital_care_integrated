@@ -55,36 +55,28 @@ class User extends Authenticatable
 
     public function pharmacyStaff()
     {
-        // Users with explicit pharmacy-related permissions
         $pharmacyPermissions = ['read-pharmacy', 'create-pharmacy', 'update-pharmacy', 'delete-pharmacy'];
-        $usersWithPharmacyAccess = \Illuminate\Support\Facades\DB::table('model_has_roles')
-            ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
-            ->join('model_has_permissions', 'model_has_permissions.model_type', '=', 'users.model_type')
+
+        $byPermission = \Illuminate\Support\Facades\DB::table('model_has_permissions')
             ->join('permissions', 'permissions.id', '=', 'model_has_permissions.permission_id')
+            ->where('model_has_permissions.model_type', self::class)
             ->whereIn('permissions.name', $pharmacyPermissions)
-            ->pluck('user_id');
+            ->pluck('model_has_permissions.model_id');
 
-        // Users with a staff profile (pharmacy staff)
-        $staffUsers = \App\Models\StaffProfile::where('is_pharmacy', true)->pluck('user_id');
+        $byRole = \Illuminate\Support\Facades\DB::table('model_has_roles')
+            ->join('role_has_permissions', 'role_has_permissions.role_id', '=', 'model_has_roles.role_id')
+            ->join('permissions', 'permissions.id', '=', 'role_has_permissions.permission_id')
+            ->where('model_has_roles.model_type', self::class)
+            ->whereIn('permissions.name', $pharmacyPermissions)
+            ->pluck('model_has_roles.model_id');
 
-        // Users with branch-scoped pharmacy access
-        $branchUsers = \Illuminate\Support\Facades\DB::table('branch_user')
-            ->join('branches', 'branches.id', '=', 'branch_user.branch_id')
-            ->pluck('user_id');
-
-        // Merge all pharmacy-accessible staff
-        $pharmacyUserIds = $usersWithPharmacyAccess
-            ->merge($staffUsers)
-            ->merge($branchUsers)
-            ->unique()
-            ->values();
+        $pharmacyUserIds = $byPermission->merge($byRole)->unique()->values();
 
         if ($pharmacyUserIds->isEmpty()) {
-            // Fallback: any staff member with an assigned branch
-            return \App\Models\User::whereHas('staffProfile')->get();
+            return self::whereHas('staffProfile')->get();
         }
 
-        return \App\Models\User::whereIn('id', $pharmacyUserIds->all())->get();
+        return self::whereIn('id', $pharmacyUserIds->all())->get();
     }
 
     public function patient()

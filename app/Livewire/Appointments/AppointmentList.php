@@ -76,7 +76,7 @@ class AppointmentList extends Component
 
         \DB::transaction(function () use ($appointment) {
             // 1. Create the CheckIn record
-            CheckIn::create([
+            $checkIn = CheckIn::create([
                 'patient_id'          => $appointment->patient_id,
                 'appointment_id'      => $appointment->id,
                 'clinic_id'           => $appointment->clinic_id,
@@ -110,6 +110,10 @@ class AppointmentList extends Component
 
             // 3. Update appointment status
             $appointment->update(['status' => 'Checked-in']);
+
+            // 4. Queue the visit: vitals (nursing) first, consultation held until triage is done
+            app(\App\Services\QueueService::class)
+                ->queueVisitForCheckIn($checkIn, auth()->user());
         });
 
         $this->dispatch('notify', ['type' => 'success', 'message' => 'Visit started! Patient checked in and consultation fee billed.']);

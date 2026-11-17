@@ -172,6 +172,17 @@ class ConsumableRequestController extends Controller
             }
         });
 
+        // Close the store wait once nothing on that bill is still pending
+        $billRefs = ConsumableRequest::whereIn('id', collect($request->items)->pluck('request_id'))->pluck('bill_ref');
+
+        foreach ($billRefs as $billRef) {
+            if (ConsumableRequest::where('bill_ref', $billRef)->where('status', 'pending')->exists()) {
+                continue;
+            }
+
+            app(\App\Services\QueueService::class)->closeServiceLines('consumables', $billRef);
+        }
+
         return redirect()->back()->with('success', 'Requests processed successfully.');
     }
 }

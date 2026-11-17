@@ -8,6 +8,35 @@ use App\Models\Scopes\BranchScope;
 
 class PatientController extends Controller
 {
+    /**
+     * AJAX: search patients by name or hospital number (JSON).
+     */
+    public function search(Request $request)
+    {
+        $q = trim((string) $request->get('q', ''));
+
+        if ($q === '') {
+            return response()->json([]);
+        }
+
+        $patients = \App\Models\Patient::with('user')
+            ->where(function ($query) use ($q) {
+                $query->where('hospital_no', 'like', "%$q%")
+                    ->orWhereHas('user', fn ($u) => $u->where('firstname', 'like', "%$q%")
+                        ->orWhere('lastname', 'like', "%$q%"));
+            })
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get()
+            ->map(fn ($patient) => [
+                'id'          => $patient->id,
+                'name'        => $patient->user?->FullName(),
+                'hospital_no' => $patient->hospital_no,
+            ]);
+
+        return response()->json($patients);
+    }
+
     public function index()
     {
         return view('patients.index');

@@ -90,6 +90,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('queue/waiting-list', [\App\Http\Controllers\Queue\QueueController::class, 'index'])->name('waiting-list');
     Route::get('queue/entries', [\App\Http\Controllers\Queue\QueueController::class, 'entries'])->name('app.queue.entries');
     Route::post('queue/entries', [\App\Http\Controllers\Queue\QueueController::class, 'store'])->name('app.queue.store');
+    Route::post('queue/entries/{entry}/attend', [\App\Http\Controllers\Queue\QueueController::class, 'attend'])->name('app.queue.attend');
     Route::post('queue/entries/{entry}/call', [\App\Http\Controllers\Queue\QueueController::class, 'call'])->name('app.queue.call');
     Route::post('queue/entries/{entry}/hold', [\App\Http\Controllers\Queue\QueueController::class, 'hold'])->name('app.queue.hold');
     Route::post('queue/entries/{entry}/release', [\App\Http\Controllers\Queue\QueueController::class, 'release'])->name('app.queue.release');
@@ -131,6 +132,8 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('drug-requests/{drugRequest}/fill', [\App\Http\Controllers\DrugRequestController::class, 'fill'])->name('drug-requests.fill');
     Route::post('drug-requests/{drugRequest}/dispense', [\App\Http\Controllers\DrugRequestController::class, 'dispense'])->name('drug-requests.dispense');
     Route::post('drug-requests/{drugRequest}/collect', [\App\Http\Controllers\DrugRequestController::class, 'collect'])->name('drug-requests.collect');
+    Route::post('drug-requests/{drugRequest}/cancel', [\App\Http\Controllers\DrugRequestController::class, 'cancel'])->name('drug-requests.cancel');
+    Route::post('drug-requests/{drugRequest}/return', [\App\Http\Controllers\DrugRequestController::class, 'returnDrug'])->name('drug-requests.return');
 
     // Helper AJAX endpoints used by the pharmacy new-request modal
     Route::get('drug-generics-list', [\App\Http\Controllers\DrugRequestController::class, 'genericsList'])->name('drug-generics.list');

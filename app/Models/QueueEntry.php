@@ -13,6 +13,7 @@ class QueueEntry extends Model
     protected $fillable = [
         'patient_id',
         'appointment_id',
+        'check_in_id',
         'department_id',
         'service_type',
         'queue_number',
@@ -26,6 +27,7 @@ class QueueEntry extends Model
         'held_at',
         'assigned_staff_id',
         'notes',
+        'reference',
         'branch_id',
     ];
 
@@ -48,6 +50,11 @@ class QueueEntry extends Model
     public function appointment()
     {
         return $this->belongsTo(Appointment::class);
+    }
+
+    public function checkIn()
+    {
+        return $this->belongsTo(CheckIn::class);
     }
 
     public function department()

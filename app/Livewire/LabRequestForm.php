@@ -50,10 +50,12 @@ class LabRequestForm extends Component
         ]);
 
         $serviceHandler = new \App\Services\ServiceRequestHandler();
+        $queue = app(\App\Services\QueueService::class);
         $billRef = str()->random(6);
+        $queueEntryId = null;
 
         foreach ($this->rows as $row) {
-            LabRequest::create([
+            $labRequest = LabRequest::create([
                 'patient_id' => $this->patient->id,
                 'test_id' => $row['test_id'],
                 'user_id' => Auth::id(),
@@ -72,6 +74,14 @@ class LabRequestForm extends Component
                 $billRef,
                 1
             );
+
+            $queueEntryId = $queueEntryId ?: $queue
+                ->queueServiceRequest($labRequest, 'laboratory', 'request_ref', Auth::user())
+                ->id;
+        }
+
+        if ($queueEntryId) {
+            LabRequest::where('request_ref', $billRef)->update(['queue_entry_id' => $queueEntryId]);
         }
 
         session()->flash('success', 'Lab tests requested and billed successfully.');
