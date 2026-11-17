@@ -75,7 +75,14 @@ class DashboardController extends Controller
         ];
 
         // Recent check-ins
-        $recentCheckins = \App\Models\CheckIn::with('patient.user')
+        // A patient can be registered in a different branch than the check-in, so
+        // bypass the patient's branch scope when eager-loading it for display.
+        $recentCheckins = \App\Models\CheckIn::with([
+            'patient' => function ($query) {
+                $query->withoutGlobalScope(\App\Models\Scopes\BranchScope::class)
+                    ->with('user');
+            },
+        ])
             ->latest()
             ->limit(8)
             ->get();
