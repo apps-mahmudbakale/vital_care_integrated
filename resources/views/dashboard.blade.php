@@ -388,13 +388,13 @@
                         <div class="d-flex align-items-center gap-2">
                             <div class="avatar avatar-sm">
                                 <div class="avatar-initial rounded-circle bg-label-primary">
-                                    {{ strtoupper(substr($checkin->patient->user->firstname ?? 'P', 0, 1)) }}
+                                    {{ strtoupper(substr($checkin->patient?->user?->firstname ?? 'P', 0, 1)) }}
                                 </div>
                             </div>
-                            <span class="fw-medium">{{ $checkin->patient->user->firstname }} {{ $checkin->patient->user->lastname }}</span>
+                            <span class="fw-medium">{{ $checkin->patient?->user?->FullName() ?? 'Unknown patient' }}</span>
                         </div>
                     </td>
-                    <td><span class="badge bg-label-secondary">{{ $checkin->patient->hospital_no }}</span></td>
+                    <td><span class="badge bg-label-secondary">{{ $checkin->patient?->hospital_no ?? '—' }}</span></td>
                     <td class="text-muted small">{{ $checkin->created_at->format('d M Y, H:i') }}</td>
                     <td>
                         <a href="{{ route('app.patients.show', $checkin->patient_id) }}" class="btn btn-sm btn-icon btn-label-primary">
