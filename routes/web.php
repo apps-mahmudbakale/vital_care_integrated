@@ -90,6 +90,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('queue/waiting-list', [\App\Http\Controllers\Queue\QueueController::class, 'index'])->name('waiting-list');
     Route::get('queue/entries', [\App\Http\Controllers\Queue\QueueController::class, 'entries'])->name('app.queue.entries');
     Route::post('queue/entries', [\App\Http\Controllers\Queue\QueueController::class, 'store'])->name('app.queue.store');
+    Route::post('queue/entries/{entry}/attend', [\App\Http\Controllers\Queue\QueueController::class, 'attend'])->name('app.queue.attend');
     Route::post('queue/entries/{entry}/call', [\App\Http\Controllers\Queue\QueueController::class, 'call'])->name('app.queue.call');
     Route::post('queue/entries/{entry}/hold', [\App\Http\Controllers\Queue\QueueController::class, 'hold'])->name('app.queue.hold');
     Route::post('queue/entries/{entry}/release', [\App\Http\Controllers\Queue\QueueController::class, 'release'])->name('app.queue.release');
@@ -123,10 +124,20 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('billing/invoice/{ref}', [\App\Http\Controllers\BillingController::class, 'invoice'])->name('billing.invoice');
 
     Route::get('drug-requests/create/{patient}', [\App\Http\Controllers\DrugRequestController::class, 'create'])->name('drug-requests.create');
+    Route::get('drug-requests/tab/pending',  [\App\Http\Controllers\DrugRequestController::class, 'pending'])->name('drug-requests.tab.pending');
+    Route::get('drug-requests/tab/packaged', [\App\Http\Controllers\DrugRequestController::class, 'packaged'])->name('drug-requests.tab.packaged');
+    Route::get('drug-requests/count',        [\App\Http\Controllers\DrugRequestController::class, 'pendingCount'])->name('drug-requests.count');
     Route::resource('drug-requests', \App\Http\Controllers\DrugRequestController::class)->except(['create']);
     Route::get('drug-requests/{drugRequest}/print', [\App\Http\Controllers\DrugRequestController::class, 'print'])->name('drug-requests.print');
     Route::get('drug-requests/{drugRequest}/fill', [\App\Http\Controllers\DrugRequestController::class, 'fill'])->name('drug-requests.fill');
     Route::post('drug-requests/{drugRequest}/dispense', [\App\Http\Controllers\DrugRequestController::class, 'dispense'])->name('drug-requests.dispense');
+    Route::post('drug-requests/{drugRequest}/collect', [\App\Http\Controllers\DrugRequestController::class, 'collect'])->name('drug-requests.collect');
+    Route::post('drug-requests/{drugRequest}/cancel', [\App\Http\Controllers\DrugRequestController::class, 'cancel'])->name('drug-requests.cancel');
+    Route::post('drug-requests/{drugRequest}/return', [\App\Http\Controllers\DrugRequestController::class, 'returnDrug'])->name('drug-requests.return');
+
+    // Helper AJAX endpoints used by the pharmacy new-request modal
+    Route::get('drug-generics-list', [\App\Http\Controllers\DrugRequestController::class, 'genericsList'])->name('drug-generics.list');
+    Route::get('patients/search',    [\App\Http\Controllers\PatientController::class, 'search'])->name('patients.search');
 
     Route::get('consumable-requests/create/{patient}', [\App\Http\Controllers\ConsumableRequestController::class, 'create'])->name('consumable-requests.create');
 

@@ -24,7 +24,9 @@
                     <select wire:model.live="status" class="form-select">
                         <option value="">All Status</option>
                         <option value="pending">Pending</option>
-                        <option value="dispensed">Dispensed</option>
+                        <option value="partially_fulfilled">Partially Fulfilled</option>
+                        <option value="packaged">Packaged</option>
+                        <option value="done">Done</option>
                         <option value="cancelled">Cancelled</option>
                     </select>
                 </div>
@@ -39,6 +41,74 @@
             </div>
         </div>
     </div>
+
+    {{-- Pending requests count --}}
+    @if($status !== 'packaged' && $status !== 'done')
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Pending Requests</h5>
+            <span class="badge bg-label-primary">{{ optional($status === 'pending' ? $drugRequests : \App\Models\DrugRequest::where('status', 'pending'))->count() ?: 0 }}</span>
+        </div>
+        <div class="card-body p-3">
+            @if($status !== 'packaged' && $status !== 'done')
+            @php $pendingRequests = $status ? \App\Models\DrugRequest::where('status', $status) : \App\Models\DrugRequest::where('status', 'pending'); @endphp
+            @if($pendingRequests->count())
+            @foreach($pendingRequests->take(5)->get() as $request)
+            <div class="d-flex align-items-center py-2 border-b">
+                <a href="{{ route('app.drug-requests.show', $request->id) }}" class="fw-medium text-truncate me-3" style="max-width: 200px;">
+                    {{ $request->patient->user->FullName() }}
+                </a>
+                <span class="text-muted small flex-grow-1">{{ $request->generic->name ?: ($request->drug->name ?? 'Medication') }}</span>
+                <span class="text-muted small">{{ $request->quantity }}x</span>
+                <span class="text-primary small ms-2">Open</span>
+            </div>
+            @endforeach
+            @if($pendingRequests->count() > 5)
+            <div class="d-flex align-items-center py-2 border-b">
+                <span class="text-muted small flex-grow-1">+{{ $pendingRequests->count() - 5 }} more</span>
+            </div>
+            @endif
+            @else
+            <p class="text-muted small mb-0">No pending requests.</p>
+            @endif
+            @endif
+        </div>
+    </div>
+    @endif
+
+    {{-- Awaiting Collection count --}}
+    @if($status !== 'pending' && $status !== 'cancelled')
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Awaiting Collection</h5>
+            <span class="badge bg-label-secondary">{{ optional($status === 'packaged' || $status === 'done' ? $drugRequests : \App\Models\DrugRequest::whereIn('status', ['packaged', 'done']))->count() ?: 0 }}</span>
+        </div>
+        <div class="card-body p-3">
+            @if($status !== 'pending' && $status !== 'cancelled')
+            @php $collectingRequests = $status ? \App\Models\DrugRequest::where('status', $status) : \App\Models\DrugRequest::whereIn('status', ['packaged', 'done']); @endphp
+            @if($collectingRequests->count())
+            @foreach($collectingRequests->take(5)->get() as $request)
+            <div class="d-flex align-items-center py-2 border-b">
+                <a href="{{ route('app.drug-requests.show', $request->id) }}" class="fw-medium text-truncate me-3" style="max-width: 200px;">
+                    {{ $request->patient->user->FullName() }}
+                </a>
+                <span class="text-muted small flex-grow-1">{{ $request->generic->name ?: ($request->drug->name ?? 'Medication') }}</span>
+                <span class="text-success small">{{ $request->quantity }}x</span>
+                <span class="text-secondary small ms-2">Collect</span>
+            </div>
+            @endforeach
+            @if($collectingRequests->count() > 5)
+            <div class="d-flex align-items-center py-2 border-b">
+                <span class="text-muted small flex-grow-1">+{$collectingRequests->count() - 5} more</span>
+            </div>
+            @endif
+            @else
+            <p class="text-muted small mb-0">No prescriptions awaiting collection.</p>
+            @endif
+            @endif
+        </div>
+    </div>
+    @endif
 
     @push('scripts')
     <script>
@@ -218,7 +288,7 @@
                             <td>{{ $request->quantity }}</td>
                             <td>{{ $request->dosage }} {{ $request->frequency }}</td>
                             <td>
-                                <span class="badge bg-label-{{ $request->status == 'dispensed' ? 'success' : ($request->status == 'cancelled' ? 'danger' : 'warning') }}">
+                                <span class="badge bg-label-{{ in_array($request->status, ['packaged', 'done']) ? 'secondary' : ($request->status == 'cancelled' ? 'danger' : ($request->status == 'pending' || $request->status == 'partially_fulfilled' ? 'warning' : 'success')) }}">
                                     {{ ucfirst($request->status) }}
                                 </span>
                             </td>
@@ -229,6 +299,15 @@
                                         <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                                     </button>
                                     <div class="dropdown-menu dropdown-menu-end">
+                                        @if($request->status === 'pending')
+                                        <a href="{{ route('app.drug-requests.fill', $request->id) }}" class="dropdown-item">
+                                            <i class="ti tabler-pill icon-xs me-2"></i> Fill Prescription
+                                        </a>
+                                        @elseif($request->status === 'packaged')
+                                        <a href="{{ route('app.drug-requests.collect', $request->id) }}" class="dropdown-item text-success">
+                                            <i class="ti tabler-check icon-xs me-2"></i> Mark as Collected
+                                        </a>
+                                        @endif
                                         <form action="{{ route('app.drug-requests.destroy', $request->id) }}" method="POST" class="delete-form-idx">
                                             @csrf
                                             @method('DELETE')

@@ -20,6 +20,7 @@ class ProcedureOrder extends Model
         'end_time',
         'user_id',
         'branch_id',
+        'queue_entry_id',
     ];
 
     protected $casts = [
@@ -75,5 +76,9 @@ class ProcedureOrder extends Model
     public function consumableRequests()
     {
         return $this->hasMany(ConsumableRequest::class);
+    }
+    public function queueEntry()
+    {
+        return $this->belongsTo(QueueEntry::class);
     }
 }

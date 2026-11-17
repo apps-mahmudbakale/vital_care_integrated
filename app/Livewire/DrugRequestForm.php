@@ -91,7 +91,7 @@ class DrugRequestForm extends Component
         foreach ($this->rows as $row) {
             $generic = DrugGeneric::find($row['generic_id']);
             
-            DrugRequest::create([
+            $drugRequest = DrugRequest::create([
                 'patient_id' => $this->patient->id,
                 'generic_id' => $row['generic_id'],
                 'drug_id' => $row['drug_id'] ?: null,
@@ -104,7 +104,7 @@ class DrugRequestForm extends Component
                 'store_id' => $row['store_id'] ?: null,
                 'user_id' => Auth::id(),
                 'bill_ref' => $billRef,
-                'status' => $this->status,
+                'status' => 'pending',
             ]);
 
             // Create Billing Record using ServiceHandler
@@ -115,6 +115,19 @@ class DrugRequestForm extends Component
                 $billRef,
                 $row['quantity']
             );
+
+            app(\App\Services\QueueService::class)
+                ->queueServiceRequest($drugRequest, 'pharmacy', 'bill_ref', auth()->user());
+
+            // Notify pharmacy staff of new prescription
+            $drugRequest->sendPharmacyNotification(\App\Notifications\PharmacyNotification::NEW_PRESCRIPTION);
+
+            // Record audit log for prescription creation
+            try {
+                \App\Services\PharmacyAuditService::logPrescriptionCreated($drugRequest->id, $this->patient->id, $billRef);
+            } catch (\Throwable $e) {
+                \Log::warning('PharmacyAuditLog failed: ' . $e->getMessage());
+            }
         }
 
         session()->flash('success', 'Drug requests submitted and billed successfully.');

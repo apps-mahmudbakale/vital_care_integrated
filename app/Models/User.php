@@ -53,6 +53,32 @@ class User extends Authenticatable
         return $this->firstname . " " . $this->lastname;
     }
 
+    public function pharmacyStaff()
+    {
+        $pharmacyPermissions = ['read-pharmacy', 'create-pharmacy', 'update-pharmacy', 'delete-pharmacy'];
+
+        $byPermission = \Illuminate\Support\Facades\DB::table('model_has_permissions')
+            ->join('permissions', 'permissions.id', '=', 'model_has_permissions.permission_id')
+            ->where('model_has_permissions.model_type', self::class)
+            ->whereIn('permissions.name', $pharmacyPermissions)
+            ->pluck('model_has_permissions.model_id');
+
+        $byRole = \Illuminate\Support\Facades\DB::table('model_has_roles')
+            ->join('role_has_permissions', 'role_has_permissions.role_id', '=', 'model_has_roles.role_id')
+            ->join('permissions', 'permissions.id', '=', 'role_has_permissions.permission_id')
+            ->where('model_has_roles.model_type', self::class)
+            ->whereIn('permissions.name', $pharmacyPermissions)
+            ->pluck('model_has_roles.model_id');
+
+        $pharmacyUserIds = $byPermission->merge($byRole)->unique()->values();
+
+        if ($pharmacyUserIds->isEmpty()) {
+            return self::whereHas('staffProfile')->get();
+        }
+
+        return self::whereIn('id', $pharmacyUserIds->all())->get();
+    }
+
     public function patient()
     {
         return $this->hasOne(Patient::class);

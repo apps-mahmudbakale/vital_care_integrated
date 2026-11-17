@@ -21,6 +21,7 @@ class ConsumableRequest extends Model
         'procedure_order_id',
         'notes',
         'branch_id',
+        'queue_entry_id',
     ];
 
     public function patient()
@@ -61,5 +62,9 @@ class ConsumableRequest extends Model
             ->first();
 
         return $billing && $billing->status == 1;
+    }
+    public function queueEntry()
+    {
+        return $this->belongsTo(QueueEntry::class);
     }
 }

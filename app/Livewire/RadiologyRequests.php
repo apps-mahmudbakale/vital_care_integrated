@@ -80,6 +80,16 @@ class RadiologyRequests extends Base
             );
         }
 
+        app(\App\Services\QueueService::class)->queueServiceRequest(
+            RadiologyRequest::where('patient_id', $this->newRequestPatientId)
+                ->where('request_ref', $billRef)
+                ->latest('id')
+                ->first(),
+            'radiology',
+            'request_ref',
+            auth()->user()
+        );
+
         $this->newRows = [];
         $this->addNewRow();
         $this->newRequestPatientId = null;

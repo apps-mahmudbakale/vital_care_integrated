@@ -44,9 +44,10 @@ class ConsumableRequestForm extends Component
         ]);
 
         $billRef = 'CONS-' . strtoupper(uniqid());
+        $firstRequest = null;
 
         foreach ($this->rows as $row) {
-            ConsumableRequest::create([
+            $consumableRequest = ConsumableRequest::create([
                 'patient_id' => $this->patientId,
                 'consumable_id' => $row['consumable_id'],
                 'quantity' => $row['quantity'],
@@ -55,6 +56,16 @@ class ConsumableRequestForm extends Component
                 'user_id' => auth()->id(),
                 'status' => 'pending',
             ]);
+
+            $firstRequest = $firstRequest ?: $consumableRequest;
+        }
+
+        if ($firstRequest) {
+            $queueEntry = app(\App\Services\QueueService::class)
+                ->queueServiceRequest($firstRequest, 'consumables', 'bill_ref', auth()->user());
+
+            ConsumableRequest::where('bill_ref', $billRef)
+                ->update(['queue_entry_id' => $queueEntry->id]);
         }
 
         $this->reset('rows');

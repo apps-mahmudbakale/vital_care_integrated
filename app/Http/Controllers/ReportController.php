@@ -144,9 +144,15 @@ class ReportController extends Controller
 
         $data = [
             'total_requests' => DrugRequest::whereBetween('created_at', [$startDate, $endDate])->count(),
-            'dispensed_requests' => DrugRequest::where('status', 'dispensed')
-                ->whereBetween('created_at', [$startDate, $endDate])->count(),
             'pending_requests' => DrugRequest::where('status', 'pending')
+                ->whereBetween('created_at', [$startDate, $endDate])->count(),
+            'packaged_requests' => DrugRequest::where('status', 'packaged')
+                ->whereBetween('created_at', [$startDate, $endDate])->count(),
+            'done_requests' => DrugRequest::where('status', 'done')
+                ->whereBetween('created_at', [$startDate, $endDate])->count(),
+            'cancelled_requests' => DrugRequest::where('status', 'cancelled')
+                ->whereBetween('created_at', [$startDate, $endDate])->count(),
+            'dispensed_requests' => DrugRequest::where('status', 'dispensed')
                 ->whereBetween('created_at', [$startDate, $endDate])->count(),
             'total_quantity' => DrugRequest::whereBetween('created_at', [$startDate, $endDate])->sum('quantity'),
             'requests_by_drug' => DrugRequest::with('generic')
@@ -167,6 +173,64 @@ class ReportController extends Controller
             'start_date' => $startDate,
             'end_date' => $endDate,
         ];
+
+        // Pharmacy inventory reports
+        $pharmacyData = [
+            'low_stock_drugs' => \App\Models\Drug::where('is_active', true)
+                ->get()
+                ->map(function ($drug) {
+                    // Get unexpired stock at relevant location
+                    $availableStock = \App\Models\DrugBatch::where('drug_id', $drug->id)
+                        ->where('quantity', '>', 0)
+                        ->where('expiry_date', '>', now())
+                        ->sum('quantity');
+
+                    $lowStock = $availableStock <= ($drug->threshold ?? 0) 
+                        && $availableStock > 0;
+
+                    return [
+                        'drug_id' => $drug->id,
+                        'drug_name' => $drug->name,
+                        'available_stock' => (int) $availableStock,
+                        'threshold' => $drug->threshold ?? 0,
+                        'low_stock' => $lowStock,
+                    ];
+                })
+                ->filter(fn ($drug) => $drug['low_stock'])
+                ->values(),
+            'expired_drugs' => \App\Models\DrugBatch::where('expiry_date', '<', now())
+                ->with('drug', 'store')
+                ->get(),
+            'near_expiry_drugs' => \App\Models\DrugBatch::whereBetween('expiry_date', [now(), now()->addMonth()])
+                ->with('drug', 'store')
+                ->get(),
+            'stock_by_store' => \App\Models\DrugBatch::with('drug', 'store')
+                ->where('quantity', '>', 0)
+                ->get()
+                ->groupBy('store_id')
+                ->map(function ($groups) {
+                    return [
+                        'store' => $groups->first()->store?->name ?? 'Unknown',
+                        'total_stock' => $groups->sum('quantity'),
+                        'total_value' => $groups->sum(function ($b) {
+                            return $b->quantity * ($b->drug?->price ?? 0);
+                        }),
+                    ];
+                }),
+            'dispensing_activities' => DrugRequest::whereBetween('created_at', [$startDate, $endDate])
+                ->whereIn('status', ['done', 'packaged'])
+                ->get()
+                ->groupBy('generic_id')
+                ->map(function ($group) {
+                    return [
+                        'drug_name' => $group->first()->generic?->name ?? 'Unknown',
+                        'total_dispensed' => $group->sum('quantity'),
+                        'dispense_count' => $group->count(),
+                    ];
+                }),
+        ];
+
+        $data['pharmacy_inventory'] = $pharmacyData;
 
         return view('reports.pharmacy', $data);
     }

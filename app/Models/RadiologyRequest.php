@@ -21,6 +21,7 @@ class RadiologyRequest extends Model
         'findings',
         'study_instance_uid',
         'branch_id',
+        'queue_entry_id',
     ];
 
     public function isPaid()
@@ -51,5 +52,9 @@ class RadiologyRequest extends Model
     public function result()
     {
         return $this->hasOne(RadiologyResult::class, 'radiology_request_id');
+    }
+    public function queueEntry()
+    {
+        return $this->belongsTo(QueueEntry::class);
     }
 }

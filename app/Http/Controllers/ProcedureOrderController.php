@@ -64,6 +64,9 @@ class ProcedureOrderController extends Controller
             'status' => 'pending',
         ]);
 
+        app(\App\Services\QueueService::class)
+            ->queueServiceRequest($procedureOrder, 'procedure', 'id', auth()->user());
+
         return redirect()->route('app.procedure-orders.show', $procedureOrder->id)
             ->with('success', 'Procedure request created successfully.');
     }
@@ -110,6 +113,17 @@ class ProcedureOrderController extends Controller
         }
 
         $procedureOrder->update($updateData);
+
+        if (in_array($validated['status'], ['completed', 'cancelled'], true)) {
+            if ($procedureOrder->queue_entry_id) {
+                \App\Models\QueueEntry::whereKey($procedureOrder->queue_entry_id)
+                    ->whereNotIn('status', ['completed', 'cancelled'])
+                    ->update(['status' => $validated['status'], 'completion_time' => now()]);
+            }
+
+            app(\App\Services\QueueService::class)
+                ->closeServiceLines('procedure', (string) $procedureOrder->id);
+        }
 
         return redirect()->back()->with('success', 'Procedure status updated to ' . ucfirst(str_replace('_', ' ', $validated['status'])));
     }

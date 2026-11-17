@@ -61,6 +61,7 @@ class LabRequests extends Base
         ]);
 
         $serviceHandler = new \App\Services\ServiceRequestHandler();
+        $queue = app(\App\Services\QueueService::class);
         $billRef = str()->random(6);
 
         foreach ($this->newRows as $row) {
@@ -83,6 +84,16 @@ class LabRequests extends Base
                 1
             );
         }
+
+        $queue->queueServiceRequest(
+            LabRequest::where('patient_id', $this->newRequestPatientId)
+                ->where('request_ref', $billRef)
+                ->latest('id')
+                ->first(),
+            'laboratory',
+            'request_ref',
+            auth()->user()
+        );
 
         $this->newRows = [];
         $this->addNewRow();

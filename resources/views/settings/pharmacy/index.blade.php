@@ -38,9 +38,22 @@
     </div>
 
     <!-- Fourth row: Drug Batches -->
-    <div class="row g-6">
+    <div class="row g-6 mb-6">
         <div class="col-md-12">
             <livewire:settings.pharmacy.batch-manager />
+        </div>
+    </div>
+
+    <!-- Fifth row: Drug Forms, UOMs, and Manufacturers -->
+    <div class="row g-6">
+        <div class="col-md-6">
+            <livewire:settings.pharmacy.drug-form-manager />
+        </div>
+        <div class="col-md-6">
+            <livewire:settings.pharmacy.drug-uom-manager />
+        </div>
+        <div class="col-md-6">
+            <livewire:settings.pharmacy.drug-manufacturer-manager />
         </div>
     </div>
 </div>

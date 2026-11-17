@@ -78,7 +78,7 @@ class DrugRequests extends Base
         foreach ($this->newRows as $row) {
             $generic = DrugGeneric::find($row['generic_id']);
 
-            DrugRequest::create([
+            $drugRequest = DrugRequest::create([
                 'patient_id' => $this->newRequestPatientId,
                 'generic_id' => $row['generic_id'],
                 'quantity' => $row['quantity'],
@@ -99,6 +99,19 @@ class DrugRequests extends Base
                 $billRef,
                 $row['quantity']
             );
+
+            app(\App\Services\QueueService::class)
+                ->queueServiceRequest($drugRequest, 'pharmacy', 'bill_ref', auth()->user());
+
+            // Notify pharmacy staff of new prescription
+            $drugRequest->sendPharmacyNotification(\App\Notifications\PharmacyNotification::NEW_PRESCRIPTION);
+
+            // Record audit log for prescription creation
+            try {
+                \App\Services\PharmacyAuditService::logPrescriptionCreated($drugRequest->id, $this->newRequestPatientId, $billRef);
+            } catch (\Throwable $e) {
+                \Log::warning('PharmacyAuditLog failed: ' . $e->getMessage());
+            }
         }
 
         $this->newRows = [];

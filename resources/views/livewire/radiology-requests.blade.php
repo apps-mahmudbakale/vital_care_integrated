@@ -373,6 +373,9 @@
         // ── init filter patient select on load ────────────────────────────────
         initPatientSelect2();
     });
+    </script>
+    @endpush
+
     @push('scripts')
     <script>
     // ── DICOM upload modal ────────────────────────────────────────────────────

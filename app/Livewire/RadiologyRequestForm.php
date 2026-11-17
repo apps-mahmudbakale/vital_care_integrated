@@ -50,10 +50,12 @@ class RadiologyRequestForm extends Component
         ]);
 
         $serviceHandler = new \App\Services\ServiceRequestHandler();
+        $queue = app(\App\Services\QueueService::class);
         $billRef = str()->random(6);
+        $queueEntryId = null;
 
         foreach ($this->rows as $row) {
-            RadiologyRequest::create([
+            $radiologyRequest = RadiologyRequest::create([
                 'patient_id' => $this->patient->id,
                 'radiology_test_id' => $row['radiology_test_id'],
                 'user_id' => Auth::id(),
@@ -72,6 +74,14 @@ class RadiologyRequestForm extends Component
                 $billRef,
                 1
             );
+
+            $queueEntryId = $queueEntryId ?: $queue
+                ->queueServiceRequest($radiologyRequest, 'radiology', 'request_ref', Auth::user())
+                ->id;
+        }
+
+        if ($queueEntryId) {
+            RadiologyRequest::where('request_ref', $billRef)->update(['queue_entry_id' => $queueEntryId]);
         }
 
         session()->flash('success', 'Radiology tests requested and billed successfully.');

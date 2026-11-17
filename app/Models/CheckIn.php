@@ -71,6 +71,11 @@ class CheckIn extends Model
       return $this->belongsTo(Appointment::class);
   }
 
+  public function queueEntries()
+  {
+      return $this->hasMany(QueueEntry::class);
+  }
+
   public function clinic()
   {
       return $this->belongsTo(Clinic::class);

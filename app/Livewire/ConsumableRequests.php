@@ -54,8 +54,11 @@ class ConsumableRequests extends Component
 
         $billRef = 'CONS-' . strtoupper(str()->random(6));
 
+        // One store wait per bill: the first row is queued, the rest share it
+        $firstRequest = null;
+
         foreach ($this->newRows as $row) {
-            \App\Models\ConsumableRequest::create([
+            $consumableRequest = \App\Models\ConsumableRequest::create([
                 'patient_id' => $this->newRequestPatientId,
                 'consumable_id' => $row['consumable_id'],
                 'quantity' => $row['quantity'],
@@ -64,6 +67,16 @@ class ConsumableRequests extends Component
                 'user_id' => auth()->id(),
                 'status' => 'pending',
             ]);
+
+            $firstRequest = $firstRequest ?: $consumableRequest;
+        }
+
+        if ($firstRequest) {
+            $queueEntry = app(\App\Services\QueueService::class)
+                ->queueServiceRequest($firstRequest, 'consumables', 'bill_ref', auth()->user());
+
+            \App\Models\ConsumableRequest::where('bill_ref', $billRef)
+                ->update(['queue_entry_id' => $queueEntry->id]);
         }
 
         $this->newRows = [];
