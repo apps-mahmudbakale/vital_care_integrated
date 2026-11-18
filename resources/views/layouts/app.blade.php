@@ -197,24 +197,117 @@
             });
         });
         // Global Modal AJAX Loader
+        const GLOBAL_MODAL_SIZES = ['modal-sm', 'modal-lg', 'modal-xl', 'modal-fullscreen'];
+
+        window.setGlobalModalSize = function(size) {
+            let modalDialog = $('#global-modal-dialog');
+            modalDialog.removeClass(GLOBAL_MODAL_SIZES.join(' '));
+            if (size && size !== 'md') {
+                modalDialog.addClass('modal-' + (size === 'fullscreen' ? 'fullscreen' : size));
+            }
+        };
+
+        function notifyFromPayload(payload) {
+            if (!payload || !payload.message) return;
+            Swal.fire({
+                icon: payload.type || 'success',
+                title: payload.type === 'error' ? 'Error!' : 'Success!',
+                text: payload.message,
+                customClass: { confirmButton: 'btn btn-primary' },
+                buttonsStyling: false
+            });
+        }
+        window.globalModalNotify = notifyFromPayload;
+
+        $(document).on('show.bs.modal', '#global-modal', function() {
+            setGlobalModalSize($(this).data('requested-size'));
+        });
+
         $(document).on('click', '[data-bs-target="#global-modal"]', function() {
             let url = $(this).data('url');
             let modal = $('#global-modal');
-            let modalDialog = $('#global-modal-dialog');
-            
+            let size = $(this).data('size');
+
             if (!url) return;
 
-            // Check if this is a findings URL and set XL size
-            if (url.includes('findings') || url.includes('checkins/view') || url.includes('checkins/complaint')) {
-                modalDialog.removeClass('modal-lg').addClass('modal-xl');
-            } else {
-                modalDialog.removeClass('modal-xl').addClass('modal-lg');
+            // Default size; findings/views are wide documents
+            if (!size && (url.includes('findings') || url.includes('checkins/view') || url.includes('checkins/complaint'))) {
+                size = 'xl';
             }
+            size = size || 'lg';
+            modal.data('requested-size', size);
+            setGlobalModalSize(size);
 
             modal.find('.modal-content').html('<div class="p-5 text-center"><div class="spinner-border text-primary" role="status"></div></div>');
 
             $.get(url, function(data) {
                 modal.find('.modal-content').html(data);
+                $(document).trigger('global-modal:loaded');
+            }).fail(function(xhr) {
+                modal.find('.modal-content').html('<div class="modal-body"><div class="alert alert-danger mb-0">Unable to load form' + (xhr.status ? ' (' + xhr.status + ')' : '') + '.</div></div>');
+            });
+        });
+
+        // Remember which submit button was clicked so a form can post to two different actions.
+        $(document).on('click', '#global-modal form[data-modal-form] [type="submit"][formaction]', function(e) {
+            $(this).closest('form').data('submit-action', this.getAttribute('formaction'));
+        });
+
+        // Modal form submit: <form data-modal-form data-refresh="#selector"|data-reload="1">
+        $(document).on('submit', '#global-modal form[data-modal-form]', function(e) {
+            e.preventDefault();
+            let form = $(this);
+            let modal = $('#global-modal');
+            let submitBtn = form.find('[type="submit"]').first();
+            let originalHtml = submitBtn.html();
+            let submitter = e.originalEvent && e.originalEvent.submitter;
+            let method = ((submitter && submitter.getAttribute('formmethod')) || form.attr('method') || 'POST').toUpperCase();
+            let url = (submitter && submitter.getAttribute('formaction')) || form.data('submit-action') || form.attr('action');
+
+            form.find('.is-invalid').removeClass('is-invalid');
+            form.find('.invalid-feedback.dynamic').remove();
+
+            submitBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>' + (submitBtn.data('loading-text') || 'Saving...'));
+
+            $.ajax({
+                url: url,
+                method: method === 'GET' ? 'GET' : 'POST',
+                data: form.serialize() + (method === 'GET' ? '' : (method !== 'POST' ? '&_method=' + method : '')),
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                success: function(res) {
+                    notifyFromPayload(res && res.notify);
+                    if (res && res.redirect) {
+                        modal.modal('hide');
+                        window.location.href = res.redirect;
+                        return;
+                    }
+                    modal.modal('hide');
+                    if (form.data('refreshes')) {
+                        $(form.data('refreshes')).each(function() {
+                            $(this).load(window.location.href + ' ' + this);
+                        });
+                    }
+                    if (form.data('reload')) {
+                        window.location.reload();
+                    } else if (form.data('refresh')) {
+                        $(document).trigger('global-modal:saved', [{ form: form, target: form.data('refresh'), response: res }]);
+                    }
+                },
+                error: function(xhr) {
+                    submitBtn.prop('disabled', false).html(originalHtml);
+                    if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
+                        $.each(xhr.responseJSON.errors, function(name, messages) {
+                            let input = form.find('[name="' + name + '"]').first();
+                            input.addClass('is-invalid');
+                            if (!input.closest('.mb-3, .form-group, .col-md-6, .col-12').find('.dynamic.invalid-feedback').length) {
+                                input.after('<div class="invalid-feedback dynamic">' + messages[0] + '</div>');
+                            }
+                        });
+                        return;
+                    }
+                    let msg = (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON.notify?.message)) || 'Something went wrong. Please try again.';
+                    notifyFromPayload({ type: 'error', message: msg });
+                }
             });
         });
 

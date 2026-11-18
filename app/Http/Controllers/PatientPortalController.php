@@ -21,7 +21,7 @@ class PatientPortalController extends Controller
         $patient = $this->getPatient();
         $upcomingAppointments = $patient->appointments()->where('status', 'Scheduled')
             ->where('start_at', '>=', now())->orderBy('start_at')->take(3)->get();
-        $pendingBills = $patient->billings()->where('status', 0)->sum('amount');
+        $pendingBills = $patient->payableBalance();
         $labRequests = \App\Models\LabRequest::where('patient_id', $patient->id)
             ->with('test')->latest()->take(5)->get();
         $consultations = OnlineConsultation::where('patient_id', $patient->id)->latest()->take(3)->get();

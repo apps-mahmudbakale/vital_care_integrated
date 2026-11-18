@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payment extends Model
 {
@@ -10,11 +11,17 @@ class Payment extends Model
         'billing_id',
         'bill_ref',
         'cashpoint_id',
+        'paid_by',
+        'plan_id',
         'payment_method',
         'payment_method_id',
         'paying_amount',
         'user_id',
         'notes',
+    ];
+
+    protected $casts = [
+        'paying_amount' => 'decimal:2',
     ];
 
     public function user()
@@ -35,5 +42,10 @@ class Payment extends Model
     public function cashPoint()
     {
         return $this->belongsTo(CashPoint::class, 'cashpoint_id');
+    }
+
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(HmoPlan::class, 'plan_id');
     }
 }

@@ -385,6 +385,26 @@
                                            value="{{ old('principal_id') }}"
                                            class="form-control" placeholder="HMO Principal ID">
                                 </div>
+
+                                <div class="col-md-4">
+                                    <label class="form-label" for="member_no">Member No.</label>
+                                    <input type="text" name="member_no" id="member_no"
+                                           value="{{ old('member_no') }}"
+                                           class="form-control" placeholder="HMO Membership Number">
+                                </div>
+
+                                <div class="col-md-8">
+                                    <label class="form-label" for="plan_validity_range">Plan Validity Period</label>
+                                    <input type="text" id="plan_validity_range" class="form-control"
+                                           placeholder="Select start and end date">
+                                    <input type="hidden" name="plan_valid_from" id="plan_valid_from"
+                                           value="{{ old('plan_valid_from') }}">
+                                    <input type="hidden" name="plan_valid_to" id="plan_valid_to"
+                                           value="{{ old('plan_valid_to') }}">
+                                    <small class="text-muted">Single-day range = same start and end date. Clear to leave both blank (no expiry).</small>
+                                    @error('plan_valid_from') <div class="text-danger small">{{ $message }}</div> @enderror
+                                    @error('plan_valid_to') <div class="text-danger small">{{ $message }}</div> @enderror
+                                </div>
                             @endif
                         </div>
                         <div class="pt-4">
@@ -398,3 +418,62 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const range = document.getElementById('plan_validity_range');
+    if (!range || typeof jQuery === 'undefined') return;
+
+    const from = document.getElementById('plan_valid_from');
+    const to   = document.getElementById('plan_valid_to');
+    const fmt  = 'DD MMM YYYY';
+    const placeholder = range.getAttribute('placeholder') || '';
+
+    range.readOnly = false; // autoUpdateInput:false needs a writable display field
+
+    const picker = jQuery(range).daterangepicker({
+        autoUpdateInput: false,
+        autoApply: true,
+        opens: 'left',
+        showDropdowns: true,
+        drops: 'down',
+        ranges: {
+            'Today only':       [moment(), moment()],
+            'This Month':       [moment().startOf('month'), moment().endOf('month')],
+            'This Year':        [moment().startOf('year'), moment().endOf('year')],
+            'Next 12 Months':   [moment(), moment().add(1, 'year').subtract(1, 'days')],
+        },
+        locale: { format: fmt, cancelLabel: 'Clear', separator: ' \u2013 ' },
+    });
+
+    function sync() {
+        const api = jQuery(range).data('daterangepicker');
+        if (api && api.startDate && api.endDate) {
+            from.value = api.startDate.format('YYYY-MM-DD');
+            to.value   = api.endDate.format('YYYY-MM-DD');
+            range.value = api.startDate.format(fmt) + ' \u2013 ' + api.endDate.format(fmt);
+        }
+    }
+
+    jQuery(range)
+        .on('show.daterangepicker', function () { range.placeholder = ''; })
+        .on('hide.daterangepicker', function () { if (!range.value) range.placeholder = placeholder; })
+        .on('apply.daterangepicker', function () { sync(); })
+        .on('cancel.daterangepicker', function () {
+            const api = jQuery(this).data('daterangepicker');
+            if (api) { api.startDate = null; api.endDate = null; }
+            from.value = '';
+            to.value = '';
+            jQuery(this).val('');
+            this.placeholder = placeholder;
+        });
+
+    if (from.value && to.value) {
+        picker.data('daterangepicker').setStartDate(moment(from.value, 'YYYY-MM-DD'));
+        picker.data('daterangepicker').setEndDate(moment(to.value, 'YYYY-MM-DD'));
+        range.value = moment(from.value, 'YYYY-MM-DD').format(fmt) + ' \u2013 ' + moment(to.value, 'YYYY-MM-DD').format(fmt);
+    }
+})();
+</script>
+@endpush

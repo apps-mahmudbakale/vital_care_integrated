@@ -9,6 +9,7 @@ use App\Models\ServiceItem;
 use App\Models\ServiceItemCost;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 
 class PlanServiceController extends Controller
@@ -77,14 +78,28 @@ class PlanServiceController extends Controller
     public function storePlan(Request $request)
     {
         $validated = $request->validate([
-            'name'         => 'required|string|max:255|unique:hmo_plans,name',
-            'is_insurance' => 'boolean',
+            'name'           => 'required|string|max:255|unique:hmo_plans,name',
+            'code'           => 'nullable|string|max:50|unique:hmo_plans,code',
+            'is_insurance'   => 'boolean',
+            'is_default'     => 'boolean',
+            'coverage_limit' => 'nullable|numeric|min:0',
         ]);
 
-        HmoPlan::create([
-            'name'         => $validated['name'],
-            'is_insurance' => $request->boolean('is_insurance'),
-        ]);
+        DB::transaction(function () use ($request, $validated) {
+            $isDefault = $request->boolean('is_default');
+
+            if ($isDefault) {
+                HmoPlan::where('is_default', true)->update(['is_default' => false]);
+            }
+
+            HmoPlan::create([
+                'name'           => $validated['name'],
+                'code'           => $validated['code'] ?? null,
+                'is_insurance'   => $request->boolean('is_insurance'),
+                'is_default'     => $isDefault,
+                'coverage_limit' => $validated['coverage_limit'] ?? null,
+            ]);
+        });
 
         return redirect()->back()->with('success', "Plan \"{$validated['name']}\" created.");
     }
@@ -96,6 +111,7 @@ class PlanServiceController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:hmo_plans,name',
+            'code' => 'nullable|string|max:50|unique:hmo_plans,code',
         ]);
 
         $newPlan = HmoPlan::create([
@@ -105,6 +121,7 @@ class PlanServiceController extends Controller
             'signup_amount'     => $plan->signup_amount,
             'max_no'            => $plan->max_no,
             'is_insurance'      => $plan->is_insurance,
+            'coverage_limit'    => $plan->coverage_limit,
         ]);
 
         // Copy all service item costs
@@ -142,10 +159,28 @@ class PlanServiceController extends Controller
     public function updatePlan(Request $request, HmoPlan $plan)
     {
         $validated = $request->validate([
-            'name'         => 'required|string|max:255',
-            'is_insurance' => 'boolean',
+            'name'           => 'required|string|max:255',
+            'code'           => 'nullable|string|max:50|unique:hmo_plans,code,' . $plan->id,
+            'is_insurance'   => 'boolean',
+            'is_default'     => 'boolean',
+            'coverage_limit' => 'nullable|numeric|min:0',
         ]);
-        $plan->update($validated);
+
+        DB::transaction(function () use ($request, $plan, $validated) {
+            $isDefault = $request->boolean('is_default');
+            if ($isDefault) {
+                HmoPlan::where('is_default', true)->where('id', '!=', $plan->id)->update(['is_default' => false]);
+            }
+
+            $plan->update([
+                'name'           => $validated['name'],
+                'code'           => $validated['code'] ?? null,
+                'is_insurance'   => $request->boolean('is_insurance'),
+                'is_default'     => $isDefault,
+                'coverage_limit' => $validated['coverage_limit'] ?? null,
+            ]);
+        });
+
         return redirect()->back()->with('success', 'Plan updated.');
     }    /**
      * Return unregistered serviceables for a given category (AJAX, for Add Service modal).
@@ -234,6 +269,7 @@ class PlanServiceController extends Controller
             'surgeon'         => 'nullable|numeric|min:0',
             'other'           => 'nullable|numeric|min:0',
             'co_pay'          => 'nullable|integer|min:0|max:100',
+            'is_covered'      => 'nullable|boolean',
             'capitated'       => 'nullable|boolean',
         ]);
 
@@ -242,7 +278,10 @@ class PlanServiceController extends Controller
             'plan_id'         => $validated['plan_id'],
         ]);
 
-        $record->update(Arr::except($validated, ['service_item_id', 'plan_id']));
+        $record->is_covered = $request->boolean('is_covered');
+        $record->capitated  = $request->boolean('capitated');
+        $record->fill(Arr::except($validated, ['service_item_id', 'plan_id', 'is_covered', 'capitated']));
+        $record->save();
 
         if ($request->expectsJson()) {
             return response()->json(['success' => true]);

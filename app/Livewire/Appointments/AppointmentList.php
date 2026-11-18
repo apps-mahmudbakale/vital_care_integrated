@@ -85,27 +85,21 @@ class AppointmentList extends Component
                 'check_in_date'       => now(),
             ]);
 
-            // 2. Charge consultation fee based on specialty
+            // 2. Charge consultation fee (plan tariff + co-pay handled by BillingService)
             $specialty = $appointment->specialty;
-            if ($specialty) {
-                $amount = $appointment->is_follow_up
-                    ? (float) ($specialty->follow_up_price ?? 0)
-                    : (float) ($specialty->price ?? 0);
+            $patient = $appointment->patient;
 
-                if ($amount > 0) {
-                    $billRef = 'CONSULT-' . $appointment->id . '-' . now()->timestamp;
+            if ($specialty && $patient) {
+                $billRef = 'CONSULT-' . $appointment->id . '-' . now()->timestamp;
 
-                    Billing::create([
-                        'service'    => 'consultation:' . $specialty->name,
-                        'service_id' => $specialty->id,
-                        'user_id'    => $appointment->patient_id,
-                        'quantity'   => 1,
-                        'amount'     => $amount,
-                        'bill_ref'   => $billRef,
-                        'payer_id'   => $appointment->patient_id,
-                        'status'     => 0, // unpaid
-                    ]);
-                }
+                app(\App\Services\Billing\BillingService::class)->createCharge(
+                    $specialty,
+                    'consultation',
+                    $billRef,
+                    $patient,
+                    1,
+                    ['follow_up' => (bool) $appointment->is_follow_up]
+                );
             }
 
             // 3. Update appointment status
@@ -211,14 +205,14 @@ class AppointmentList extends Component
             ->latest()
             ->paginate(10);
 
-        // Build a set of appointment IDs whose consultation bill has been paid (status=1)
+        // Build a set of appointment IDs whose consultation bill is settled
         // bill_ref format: CONSULT-{appointment_id}-{timestamp}
         $appointmentIds = $appointments->pluck('id')->toArray();
         $consultPaidIds = [];
 
         if (!empty($appointmentIds)) {
             $paidBills = Billing::where('service', 'like', 'consultation:%')
-                ->where('status', 1)
+                ->where('status', Billing::STATUS_PAID)
                 ->get(['bill_ref']);
 
             foreach ($paidBills as $bill) {

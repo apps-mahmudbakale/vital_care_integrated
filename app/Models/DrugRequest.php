@@ -88,13 +88,10 @@ class DrugRequest extends Model
         return \App\Models\DrugBatch::whereIn('drug_id', $drugIds);
     }
 
-    public function isPaid()
+    public function isPaid(): bool
     {
-        $billing = Billing::where('bill_ref', $this->bill_ref)
-            ->where('service', 'LIKE', 'pharmacy:%')
-            ->first();
-
-        return $billing && $billing->status == 1;
+        return app(\App\Services\Billing\BillingService::class)
+            ->isSettled($this->bill_ref, 'pharmacy');
     }
 
     public function scopePending($query)

@@ -46,7 +46,7 @@ class ReportController extends Controller
             'total_check_ins' => $scope(CheckIn::query())->whereBetween('check_in_date', [$startDate, $endDate])->count(),
             'total_revenue' => Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount'),
             'total_billings' => $scope(Billing::query())->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'outstanding_balance' => $scope(Billing::query())->where('status', 0)->sum('amount'),
+            'outstanding_balance' => $scope(Billing::query())->unsettled()->sum('amount'),
             'patients_by_gender' => $scope(Patient::query())->selectRaw('gender, COUNT(*) as count')
                 ->whereBetween('created_at', [$startDate, $endDate])
                 ->groupBy('gender')
@@ -266,10 +266,10 @@ class ReportController extends Controller
         $data = [
             'total_billings' => Billing::whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
             'total_payments' => Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount'),
-            'outstanding_balance' => Billing::where('status', 0)->sum('amount'),
-            'paid_billings' => Billing::where('status', 1)
+            'outstanding_balance' => Billing::query()->unsettled()->sum('amount'),
+            'paid_billings' => Billing::where('status', Billing::STATUS_PAID)
                 ->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'unpaid_billings' => Billing::where('status', 0)
+            'unpaid_billings' => Billing::query()->unsettled()
                 ->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
             'billings_by_service' => Billing::selectRaw('service, SUM(amount) as total, COUNT(*) as count')
                 ->whereBetween('created_at', [$startDate, $endDate])

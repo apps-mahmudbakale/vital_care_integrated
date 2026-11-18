@@ -24,14 +24,10 @@ class RadiologyRequest extends Model
         'queue_entry_id',
     ];
 
-    public function isPaid()
+    public function isPaid(): bool
     {
-        $billing = Billing::where('service_id', $this->radiology_test_id)
-            ->where('bill_ref', $this->request_ref)
-            ->where('service', 'LIKE', 'radiology:%')
-            ->first();
-
-        return $billing && $billing->status == 1;
+        return app(\App\Services\Billing\BillingService::class)
+            ->isSettled($this->request_ref, 'radiology');
     }
 
     public function patient()

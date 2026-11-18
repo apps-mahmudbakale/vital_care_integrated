@@ -86,7 +86,7 @@ class CheckInController extends Controller
             $unpaidConsultation = Billing::where('user_id', $checkIn->patient_id)
                 ->where('service', 'like', 'consultation:%')
                 ->where('bill_ref', 'like', 'CONSULT-' . $checkIn->appointment_id . '-%')
-                ->where('status', 0)
+                ->where('status', \App\Models\Billing::STATUS_UNPAID)
                 ->exists();
 
             if ($unpaidConsultation) {

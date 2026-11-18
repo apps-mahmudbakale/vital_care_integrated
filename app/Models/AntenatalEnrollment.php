@@ -36,7 +36,7 @@ class AntenatalEnrollment extends Model
 
     public function patient()
     {
-        return $this->belongsTo(Patient::class, 'user_id');
+        return $this->belongsTo(Patient::class, 'user_id', 'user_id');
     }
 
     public function package()

@@ -17,7 +17,7 @@
             <h6 class="mb-1">Date:</h6>
             <p class="mb-1">{{ $billing->created_at->format('d M Y, h:i A') }}</p>
             <div>
-                @if($billing->status == 1)
+                @if(in_array($billing->status, ['paid', 'void']))
                     <span class="badge bg-label-success">Paid</span>
                 @else
                     <span class="badge bg-label-warning">Unpaid</span>
@@ -45,7 +45,7 @@
                 @foreach($items as $item)
                 <tr>
                     <td>
-                        @if($item->status == 0)
+                        @if(!in_array($item->status, ['paid', 'void']))
                         <input class="form-check-input show-item-checkbox" 
                             type="checkbox" 
                             value="{{ $item->id }}" 
@@ -69,7 +69,7 @@
 </div>
 <div class="modal-footer">
     <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Close</button>
-    <button type="button" class="btn btn-success" id="pay-selected-show-btn" data-url="{{ route('app.billing.payment_form', $ref) }}?items={{ $items->where('status', 0)->pluck('id')->implode(',') }}" data-bs-toggle="modal" data-bs-target="#global-modal">
+    <button type="button" class="btn btn-success" id="pay-selected-show-btn" data-url="{{ route('app.billing.payment_form', $ref) }}?items={{ $items->filter(fn ($i) => !in_array($i->status, ['paid', 'void']))->pluck('id')->implode(',') }}" data-bs-toggle="modal" data-bs-target="#global-modal">
         <i class="ti tabler-credit-card me-1"></i> Pay Selected
     </button>
     <a href="{{ route('app.billing.receipt', $ref) }}" target="_blank" class="btn btn-primary">

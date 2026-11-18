@@ -164,7 +164,7 @@
         @php
             $showProcedureCols = $category === 'procedures';
             $showFollowUp      = in_array($category, ['procedures', 'consultation']);
-            $colCount          = 5 + ($showFollowUp ? 1 : 0) + ($showProcedureCols ? 2 : 0) + 3; // price+other+copay+capitated+action
+            $colCount          = 5 + ($showFollowUp ? 1 : 0) + ($showProcedureCols ? 2 : 0) + 4; // price+other+copay+covered+capitated+action
         @endphp
         <div class="card mb-5">
             <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -199,6 +199,7 @@
                             @if($showProcedureCols) <th>Theatre</th><th>Anaesthesia</th><th>Surgeon</th> @endif
                             <th>Other</th>
                             <th>Co-Pay%</th>
+                            <th title="If unchecked, this plan does not cover the service — the patient pays the self-pay price.">Covered</th>
                             <th>Capitated</th>
                             <th>Action</th>
                         </tr>
@@ -209,7 +210,7 @@
                                 $cost = $item->costs->first() ?? new \App\Models\ServiceItemCost([
                                     'price' => 0, 'follow_up' => 0, 'theatre' => 0,
                                     'anaesthesia' => 0, 'surgeon' => 0, 'other' => 0,
-                                    'co_pay' => 100, 'capitated' => false,
+                                    'co_pay' => 100, 'capitated' => false, 'is_covered' => true,
                                 ]);
                                 $formId = 'item-form-' . $item->id;
                             @endphp
@@ -260,6 +261,13 @@
                                            value="{{ old('co_pay', $cost->co_pay ?? 100) }}"
                                            class="form-control form-control-sm @error('co_pay') is-invalid @enderror"
                                            min="0" max="100" style="width: 65px;">
+                                </td>
+                                <td class="text-center">
+                                    <div class="form-check d-flex justify-content-center mb-0">
+                                        <input form="{{ $formId }}" type="checkbox" name="is_covered" value="1"
+                                               class="form-check-input"
+                                               {{ old('is_covered', $cost->is_covered ?? true) ? 'checked' : '' }}>
+                                    </div>
                                 </td>
                                 <td class="text-center">
                                     <div class="form-check d-flex justify-content-center mb-0">

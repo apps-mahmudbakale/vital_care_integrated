@@ -27,7 +27,7 @@ class AntenatalService
         // 1.5 Check if enrollment is paid
         if ($enrollment->bill_ref) {
             $isPaid = Billing::where('bill_ref', $enrollment->bill_ref)
-                ->where('status', 1)
+                ->where('status', \App\Models\Billing::STATUS_PAID)
                 ->exists();
             
             if (!$isPaid) {

@@ -62,10 +62,18 @@
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Billing & Transactions</h5>
+            <div class="d-flex gap-2">
+            <a href="{{ route('app.insurance.bills') }}" class="btn btn-label-info">
+                <i class="ti tabler-file-invoice me-1"></i> Insurance Bills
+            </a>
+            <a href="{{ route('app.billing.sponsors') }}" class="btn btn-label-primary">
+                <i class="ti tabler-building-bank me-1"></i> Sponsor Statements
+            </a>
             <div id="bulk-actions" style="display: none;">
                 <button type="button" class="btn btn-primary" id="pay-selected-btn" data-bs-toggle="modal" data-bs-target="#global-modal">
                     <i class="ti tabler-credit-card me-1"></i> Pay Selected (<span id="selected-count">0</span>) - ₦<span id="selected-total">0.00</span>
                 </button>
+            </div>
             </div>
         </div>
         <div class="table-responsive text-nowrap">
@@ -79,7 +87,9 @@
                         <th>Service</th>
                         <th>Ref</th>
                         <th>Payer / Patient</th>
-                        <th>Amount</th>
+                        <th class="text-end">Payable</th>
+                        <th class="text-end">Covered</th>
+                        <th>Plan</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
@@ -88,8 +98,8 @@
                     @forelse($billings as $billing)
                     <tr>
                         <td>
-                            @if($billing->status == 0)
-                            <input class="form-check-input billing-checkbox" type="checkbox" value="{{ $billing->id }}" data-ref="{{ $billing->bill_ref }}" data-amount="{{ $billing->amount }}">
+                            @if(!in_array($billing->status, ['paid', 'void']))
+                            <input class="form-check-input billing-checkbox" type="checkbox" value="{{ $billing->id }}" data-ref="{{ $billing->bill_ref }}" data-amount="{{ $billing->outstanding() }}">
                             @endif
                         </td>
                         <td>{{ $billing->created_at->format('d M Y') }}</td>
@@ -105,13 +115,25 @@
                                 <span class="text-muted">Unknown</span>
                             @endif
                         </td>
-                        <td>₦ {{ number_format($billing->amount, 2) }}</td>
+                        <td class="text-end">₦ {{ number_format($billing->payable_amount ?? $billing->amount, 2) }}</td>
+                        <td class="text-end text-success">₦ {{ number_format($billing->covered_amount ?? 0, 2) }}</td>
                         <td>
-                            @if($billing->status == 1)
-                                <span class="badge bg-label-success me-1">Paid</span>
+                            @if($billing->plan)
+                                <span class="badge bg-label-info">{{ $billing->plan->name }}</span>
                             @else
-                                <span class="badge bg-label-warning me-1">Unpaid</span>
+                                <span class="text-muted">—</span>
                             @endif
+                        </td>
+                        <td>
+                            @php
+                                $statusBadge = match ($billing->status) {
+                                    'paid'           => ['success', 'Paid'],
+                                    'partially_paid' => ['info', 'Part Paid'],
+                                    'void'           => ['secondary', 'Void'],
+                                    default          => ['warning', 'Unpaid'],
+                                };
+                            @endphp
+                            <span class="badge bg-label-{{ $statusBadge[0] }}">{{ $statusBadge[1] }}</span>
                         </td>
                         <td>
                             <div class="dropdown">
@@ -128,7 +150,7 @@
                                     </a>
                                     @endif
                                     <!-- Add Payment Action -->
-                                    @if($billing->status == 0)
+                                    @if(!in_array($billing->status, ['paid', 'void']))
                                     <a class="dropdown-item" href="javascript:void(0);"
                                        data-url="{{ route('app.billing.payment_form', $billing->bill_ref) }}?items={{ $billing->id }}"
                                        data-bs-toggle="modal"
@@ -146,7 +168,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="text-center py-5">
+                        <td colspan="10" class="text-center py-5">
                             <div class="text-muted mb-2">No billing records found.</div>
                         </td>
                     </tr>

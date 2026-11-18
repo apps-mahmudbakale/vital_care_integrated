@@ -2,25 +2,52 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class HmoPlan extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'name',
+        'code',
         'hmo_id',
         'enrollment_amount',
         'signup_amount',
         'max_no',
         'is_insurance',
+        'is_default',
+        'coverage_limit',
         'logo'
+    ];
+
+    protected $casts = [
+        'is_insurance'    => 'boolean',
+        'is_default'      => 'boolean',
+        'coverage_limit'  => 'decimal:2',
     ];
 
     public function hmoGroup()
     {
         return $this->belongsTo(HmoGroup::class, 'hmo_id');
+    }
+
+    public function billings(): HasMany
+    {
+        return $this->hasMany(Billing::class, 'plan_id');
+    }
+
+    public function scopeInsurance($query)
+    {
+        return $query->where('is_insurance', true);
+    }
+
+    public function isSelfPay(): bool
+    {
+        return !$this->is_insurance;
     }
 
     public function servicePrices()

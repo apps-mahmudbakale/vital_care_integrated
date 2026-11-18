@@ -29,7 +29,7 @@ class VisitHistory extends Component
 
         if (!empty($appointmentIds)) {
             $paidBills = Billing::where('service', 'like', 'consultation:%')
-                ->where('status', 1)
+                ->where('status', \App\Models\Billing::STATUS_PAID)
                 ->get(['bill_ref']);
 
             foreach ($paidBills as $bill) {

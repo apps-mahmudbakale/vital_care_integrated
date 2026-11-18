@@ -8,6 +8,8 @@ use App\Models\Ward;
 use App\Models\Bed;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AdmissionController extends Controller
 {
@@ -64,18 +66,26 @@ class AdmissionController extends Controller
             'reason' => 'nullable|string',
         ]);
 
-        $admission = Admission::create([
-            'patient_id' => $validated['patient_id'],
-            'ward_id' => $validated['ward_id'],
-            'bed_id' => $validated['bed_id'],
-            'reason' => $validated['reason'] ?? null,
-            'status' => 'admitted',
-            'admitted_at' => now(),
-        ]);
+        $admission = DB::transaction(function () use ($validated) {
+            $bed = Bed::lockForUpdate()->findOrFail($validated['bed_id']);
 
-        // Update bed status
-        $bed = Bed::find($validated['bed_id']);
-        $bed->update(['status' => 'occupied']);
+            if ($bed->status !== 'available' || $this->bedIsOccupied($bed)) {
+                throw ValidationException::withMessages(['bed_id' => 'That bed is already occupied.']);
+            }
+
+            $admission = Admission::create([
+                'patient_id' => $validated['patient_id'],
+                'ward_id' => $validated['ward_id'],
+                'bed_id' => $validated['bed_id'],
+                'reason' => $validated['reason'] ?? null,
+                'status' => Admission::STATUS_ADMITTED,
+                'admitted_at' => now(),
+            ]);
+
+            $bed->update(['status' => 'occupied']);
+
+            return $admission;
+        });
 
         // Charge the first day's bed fee immediately on admission
         $this->chargeBedFeeForDate($admission, now());
@@ -89,10 +99,23 @@ class AdmissionController extends Controller
         $patient = $admission->patient;
         
         // Replicating patient profile data
-        $outstanding_balance = \App\Models\Billing::where('user_id', $patient->id)->where('status', 0)->sum('amount');
+        $outstanding_balance = $patient->payableBalance();
         $wallet_balance = $patient->wallet ? $patient->wallet->balance : 0;
-        
-        return view('admissions.show', compact('admission', 'patient', 'outstanding_balance', 'wallet_balance'));
+
+        $bills = app(\App\Services\Billing\BillQueryService::class)->profileData(
+            \App\Services\Billing\BillQueryService::MODE_ADMISSION_PROFILE,
+            request()->only(['plan_id', 'category', 'status', 'start', 'stop', 'search']) + [
+                'patient_id' => $patient->user_id,
+                'admission_id' => $admission->id,
+            ],
+            fn () => [
+                'action' => route('app.insurance.bills.fragment'),
+                'patient_id' => $patient->user_id,
+                'admission_id' => $admission->id,
+            ]
+        );
+
+        return view('admissions.show', compact('admission', 'patient', 'outstanding_balance', 'wallet_balance', 'bills'));
     }
 
     public function destroy(Admission $admission)
@@ -111,8 +134,9 @@ class AdmissionController extends Controller
 
         // Mark discharged and free the bed
         $admission->update([
-            'status'        => 'discharged',
+            'status'        => Admission::STATUS_DISCHARGED,
             'discharged_at' => now(),
+            'discharged_by' => auth()->id(),
         ]);
 
         if ($admission->bed) {
@@ -121,6 +145,13 @@ class AdmissionController extends Controller
 
         return redirect()->route('app.admissions.index')
             ->with('success', 'Patient discharged successfully. All bed fees have been billed.');
+    }
+
+    private function bedIsOccupied(Bed $bed): bool
+    {
+        return Admission::where('bed_id', $bed->id)
+            ->where('status', Admission::STATUS_ADMITTED)
+            ->exists();
     }
 
     /**
@@ -139,16 +170,13 @@ class AdmissionController extends Controller
             return; // Already billed for this day
         }
 
-        \App\Models\Billing::create([
-            'service'    => 'bed:' . $bed->name,
-            'service_id' => $bed->id,
-            'user_id'    => $admission->patient_id,
-            'quantity'   => 1,
-            'amount'     => $bed->price,
-            'bill_ref'   => $billRef,
-            'payer_id'   => $admission->patient_id,
-            'branch_id'  => $admission->branch_id,
-            'status'     => 0,
-        ]);
+        app(\App\Services\Billing\BillingService::class)->createCharge(
+            $bed,
+            'bed',
+            $billRef,
+            $admission->patient,
+            1,
+            ['branch_id' => $admission->branch_id]
+        );
     }
 }
