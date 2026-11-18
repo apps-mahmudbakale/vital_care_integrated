@@ -32,6 +32,7 @@ class SystemSettings extends Settings
     public bool $auto_checkin;
     public bool $insurance_billers;
     public string $clinic_type;
+    public string $billing_mode;
 
     public static function group(): string
     {

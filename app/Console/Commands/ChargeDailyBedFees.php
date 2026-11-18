@@ -29,7 +29,7 @@ class ChargeDailyBedFees extends Command
     public function handle()
     {
         $today = Carbon::today();
-        $admissions = Admission::where('status', 'admitted')->with('bed')->get();
+        $admissions = Admission::where('status', 'admitted')->with(['bed', 'patient'])->get();
 
         $this->info("Found " . $admissions->count() . " active admissions.");
 
@@ -46,17 +46,18 @@ class ChargeDailyBedFees extends Command
             $alreadyBilled = Billing::where('bill_ref', $billRef)->exists();
 
             if (!$alreadyBilled) {
-                Billing::create([
-                    'service'    => 'bed:' . $bed->name,
-                    'service_id' => $bed->id,
-                    'user_id'    => $admission->patient_id,
-                    'quantity'   => 1,
-                    'amount'     => $bed->price,
-                    'bill_ref'   => $billRef,
-                    'payer_id'   => $admission->patient_id,
-                    'branch_id'  => $admission->branch_id,
-                    'status'     => 0,
-                ]);
+                $patient = $admission->patient;
+
+                if ($patient) {
+                    app(\App\Services\Billing\BillingService::class)->createCharge(
+                        $bed,
+                        'bed',
+                        $billRef,
+                        $patient,
+                        1,
+                        ['branch_id' => $admission->branch_id]
+                    );
+                }
 
                 $this->info("Charged daily bed fee for Admission #{$admission->id} (Patient ID: {$admission->patient_id})");
             } else {

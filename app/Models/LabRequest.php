@@ -33,14 +33,10 @@ class LabRequest extends Model
         return $this->specimen_received_at !== null;
     }
 
-    public function isPaid()
+    public function isPaid(): bool
     {
-        $billing = Billing::where('service_id', $this->test_id)
-            ->where('bill_ref', $this->request_ref)
-            ->where('service', 'LIKE', 'laboratory:%')
-            ->first();
-
-        return $billing && $billing->status == 1;
+        return app(\App\Services\Billing\BillingService::class)
+            ->isSettled($this->request_ref, 'laboratory');
     }
 
     public function patient()

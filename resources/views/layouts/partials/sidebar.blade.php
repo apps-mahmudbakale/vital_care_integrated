@@ -256,10 +256,28 @@
             {{-- Billing --}}
             @if($settings->show_billing)
                 @can('read-billing')
-                <li class="menu-item {{ request()->is('app/billing*') ? 'active' : '' }}">
+                <li class="menu-item {{ request()->is('app/billing*') && !request()->is('app/billing/sponsors*') ? 'active' : '' }}">
                     <a href="{{ route('app.billing.index') }}" class="menu-link">
                         <i class="icon-base ti tabler-receipt icon-22px me-3"></i>
                         <div>Billing</div>
+                    </a>
+                </li>
+                <li class="menu-item {{ request()->is('app/insurance*') || request()->is('app/insurance') ? 'active' : '' }}">
+                    <a href="{{ route('app.insurance.bills') }}" class="menu-link">
+                        <i class="icon-base ti tabler-file-invoice icon-22px me-3"></i>
+                        <div>Insurance Bills</div>
+                        @php
+                            $reviewQueue = \App\Models\Billing::awaitingReview()->count();
+                        @endphp
+                        @if($reviewQueue > 0)
+                            <span class="badge bg-warning rounded-pill ms-auto">{{ $reviewQueue }}</span>
+                        @endif
+                    </a>
+                </li>
+                <li class="menu-item {{ request()->is('app/billing/sponsors*') ? 'active' : '' }}">
+                    <a href="{{ route('app.billing.sponsors') }}" class="menu-link">
+                        <i class="icon-base ti tabler-building-bank icon-22px me-3"></i>
+                        <div>Sponsor Statements</div>
                     </a>
                 </li>
                 @endcan

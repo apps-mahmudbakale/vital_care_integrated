@@ -54,14 +54,10 @@ class ConsumableRequest extends Model
         return $this->belongsTo(ProcedureOrder::class);
     }
 
-    public function isPaid()
+    public function isPaid(): bool
     {
-        // Adjust service name matching logic if needed based on billing implementation
-        $billing = Billing::where('bill_ref', $this->bill_ref)
-            ->where('service', 'LIKE', 'consumable:%') 
-            ->first();
-
-        return $billing && $billing->status == 1;
+        return app(\App\Services\Billing\BillingService::class)
+            ->isSettled($this->bill_ref, 'consumable');
     }
     public function queueEntry()
     {

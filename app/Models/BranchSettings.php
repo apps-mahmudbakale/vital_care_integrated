@@ -21,6 +21,7 @@ class BranchSettings extends Model
         'ris_mode_enabled',
         'show_ophthalmology',
         'show_dental',
+        'billing_mode',
     ];
 
     protected $casts = [

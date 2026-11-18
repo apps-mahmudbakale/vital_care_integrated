@@ -64,6 +64,17 @@ class ProcedureOrderController extends Controller
             'status' => 'pending',
         ]);
 
+        try {
+            app(\App\Services\Billing\BillingService::class)->createCharge(
+                $procedureOrder->procedure,
+                'procedure',
+                'PROC-' . $procedureOrder->id,
+                $patient
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('Procedure billing failed: ' . $e->getMessage());
+        }
+
         app(\App\Services\QueueService::class)
             ->queueServiceRequest($procedureOrder, 'procedure', 'id', auth()->user());
 
@@ -91,7 +102,7 @@ class ProcedureOrderController extends Controller
             $query->latest();
         }]);
 
-        $outstanding_balance = Billing::where('user_id', $patient->id)->where('status', 0)->sum('amount');
+        $outstanding_balance = $patient->payableBalance();
         $wallet_balance = $patient->wallet ? $patient->wallet->balance : 0;
 
         return view('procedure-orders.show', compact('procedureOrder', 'patient', 'outstanding_balance', 'wallet_balance'));

@@ -111,8 +111,10 @@ class ConsumableRequestController extends Controller
                 ->orderBy('expiry_date', 'asc')
                 ->get();
 
-            // Price calculation (can be extended with HMO logic later)
-            $item->price = $item->consumable->price ?? 0;
+            // Patient-payable price for this item under their active plan
+            $item->price = $item->patient
+                ? app(\App\Services\Billing\BillingService::class)->priceFor($item->consumable, $item->patient, (int) $item->quantity)->payable
+                : ($item->consumable->price ?? 0);
         });
 
         return view('consumable-requests.fill-modal', compact('consumableRequest', 'items'));
@@ -153,19 +155,14 @@ class ConsumableRequestController extends Controller
                         'store_id' => $batch->store_id, // Track which store fulfilled it
                     ]);
 
-                    // Create billing record
-                    $price = $itemRequest->consumable->price ?? 0;
-
-                    Billing::create([
-                        'service'    => 'consumable:' . $itemRequest->consumable->name,
-                        'service_id' => $itemRequest->consumable_id,
-                        'user_id'    => $itemRequest->patient_id,
-                        'quantity'   => $qtyToDispense,
-                        'amount'     => $price * $qtyToDispense,
-                        'bill_ref'   => $itemRequest->bill_ref,
-                        'payer_id'   => $itemRequest->patient_id,
-                        'status'     => 0, // Unpaid
-                    ]);
+                    // Charge via the pricing engine (plan tariff + co-pay applied)
+                    app(\App\Services\Billing\BillingService::class)->createCharge(
+                        $itemRequest->consumable,
+                        'consumable',
+                        $itemRequest->bill_ref,
+                        $itemRequest->patient,
+                        (int) $qtyToDispense
+                    );
                 } else {
                     $itemRequest->update(['status' => 'cancelled', 'notes' => $itemData['notes']]);
                 }

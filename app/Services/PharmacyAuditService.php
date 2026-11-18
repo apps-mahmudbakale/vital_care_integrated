@@ -10,7 +10,7 @@ class PharmacyAuditService
     /**
      * Record a pharmacy audit event.
      */
-    public function log(string $action, string $module = 'pharmacy', string $entityType = null, $entityId = null, ?string $description = null, array $metadata = []): PharmacyAuditLog
+    public static function log(string $action, string $module = 'pharmacy', string $entityType = null, $entityId = null, ?string $description = null, array $metadata = []): PharmacyAuditLog
     {
         $user = auth()->user();
 
@@ -32,62 +32,62 @@ class PharmacyAuditService
     /**
      * Convenience methods for common pharmacy audit actions.
      */
-    public function logDrugCreated($drugId, string $name): PharmacyAuditLog
+    public static function logDrugCreated($drugId, string $name): PharmacyAuditLog
     {
-        return $this->log('drug_created', 'drug_catalog', 'drug', $drugId, "Drug created: {$name}");
+        return self::log('drug_created', 'drug_catalog', 'drug', $drugId, "Drug created: {$name}");
     }
 
-    public function logDrugUpdated($drugId, string $name, array $changes = []): PharmacyAuditLog
+    public static function logDrugUpdated($drugId, string $name, array $changes = []): PharmacyAuditLog
     {
-        return $this->log('drug_updated', 'drug_catalog', 'drug', $drugId, "Drug updated: {$name}", $changes);
+        return self::log('drug_updated', 'drug_catalog', 'drug', $drugId, "Drug updated: {$name}", $changes);
     }
 
-    public function logDrugDeactivated($drugId, string $name): PharmacyAuditLog
+    public static function logDrugDeactivated($drugId, string $name): PharmacyAuditLog
     {
-        return $this->log('drug_deactivated', 'drug_catalog', 'drug', $drugId, "Drug deactivated: {$name}");
+        return self::log('drug_deactivated', 'drug_catalog', 'drug', $drugId, "Drug deactivated: {$name}");
     }
 
-    public function logDrugReactivated($drugId, string $name): PharmacyAuditLog
+    public static function logDrugReactivated($drugId, string $name): PharmacyAuditLog
     {
-        return $this->log('drug_reactivated', 'drug_catalog', 'drug', $drugId, "Drug reactivated: {$name}");
+        return self::log('drug_reactivated', 'drug_catalog', 'drug', $drugId, "Drug reactivated: {$name}");
     }
 
-    public function logPrescriptionCreated($drugRequestId, $patientId, $billRef): PharmacyAuditLog
+    public static function logPrescriptionCreated($drugRequestId, $patientId, $billRef): PharmacyAuditLog
     {
-        return $this->log('prescription_created', 'pharmacy', 'drug_request', $drugRequestId, 'Prescription created', [
+        return self::log('prescription_created', 'pharmacy', 'drug_request', $drugRequestId, 'Prescription created', [
             'patient_id' => $patientId,
             'bill_ref'   => $billRef,
         ]);
     }
 
-    public function logPrescriptionCancelled($drugRequestId, $patientId, string $reason = null): PharmacyAuditLog
+    public static function logPrescriptionCancelled($drugRequestId, $patientId, string $reason = null): PharmacyAuditLog
     {
-        return $this->log('prescription_cancelled', 'pharmacy', 'drug_request', $drugRequestId, 'Prescription cancelled', [
+        return self::log('prescription_cancelled', 'pharmacy', 'drug_request', $drugRequestId, 'Prescription cancelled', [
             'patient_id' => $patientId,
             'reason'     => $reason,
         ]);
     }
 
-    public function logDispensing($drugRequestId, $patientId, int $quantity, array $allocations = []): PharmacyAuditLog
+    public static function logDispensing($drugRequestId, $patientId, int $quantity, array $allocations = []): PharmacyAuditLog
     {
-        return $this->log('dispensing_completed', 'pharmacy', 'drug_request', $drugRequestId, 'Dispensing completed', [
+        return self::log('dispensing_completed', 'pharmacy', 'drug_request', $drugRequestId, 'Dispensing completed', [
             'patient_id' => $patientId,
             'quantity'   => $quantity,
             'allocations' => $allocations,
         ]);
     }
 
-    public function logCollection($drugRequestId, $patientId, int $quantity): PharmacyAuditLog
+    public static function logCollection($drugRequestId, $patientId, int $quantity): PharmacyAuditLog
     {
-        return $this->log('collection_recorded', 'pharmacy', 'drug_request', $drugRequestId, 'Medication collected', [
+        return self::log('collection_recorded', 'pharmacy', 'drug_request', $drugRequestId, 'Medication collected', [
             'patient_id' => $patientId,
             'quantity'   => $quantity,
         ]);
     }
 
-    public function logStockMovement($batchId, int $quantity, string $type, $drugRequestId = null, $patientId = null): PharmacyAuditLog
+    public static function logStockMovement($batchId, int $quantity, string $type, $drugRequestId = null, $patientId = null): PharmacyAuditLog
     {
-        return $this->log($type, 'inventory', 'drug_batch', $batchId, 'Stock movement recorded', [
+        return self::log($type, 'inventory', 'drug_batch', $batchId, 'Stock movement recorded', [
             'drug_batch_id'   => $batchId,
             'drug_request_id' => $drugRequestId,
             'patient_id'      => $patientId,

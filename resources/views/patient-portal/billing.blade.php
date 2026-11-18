@@ -25,7 +25,7 @@
                     <td><small class="text-muted">{{ $bill->bill_ref }}</small></td>
                     <td>₦{{ number_format($bill->amount, 2) }}</td>
                     <td>
-                        @if($bill->status == 1)
+                        @if(in_array($bill->status, ['paid', 'void']))
                             <span class="badge bg-label-success">Paid</span>
                         @else
                             <span class="badge bg-label-warning">Unpaid</span>

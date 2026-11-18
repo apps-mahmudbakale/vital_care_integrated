@@ -35,8 +35,22 @@ class PaymentController extends Controller
    */
   private function createPaymentAndUpdateBilling(array $paymentData, int $billingId): Payment
   {
+    $billing = Billing::findOrFail($billingId);
+
+    if (($paymentData['paying_amount'] ?? 0) <= 0) {
+        $paymentData['paying_amount'] = $billing->outstanding();
+    }
+
+    $paymentData['payment_method'] = $paymentData['payment_method']
+        ?? (string) PaymentMethod::find($paymentData['payment_method_id'] ?? 0)?->name;
+
     $payment = Payment::create($paymentData);
-    Billing::where('id', $billingId)->update(['status' => true]);
+    app(\App\Services\Billing\BillingService::class)
+        ->settle($billing, (float) $paymentData['paying_amount'], $paymentData['payment_method'] ?: 'Cash', [
+            'cashpoint_id' => $paymentData['cashpoint_id'] ?? null,
+            'user_id'      => $paymentData['user_id'] ?? null,
+        ]);
+
     return $payment;
   }
 
@@ -60,6 +74,7 @@ class PaymentController extends Controller
         // Find billings by bill_ref
         $billings = Billing::where('bill_ref', $request->billing_id)
           ->where('user_id', $patient->id) // Ensure billing belongs to patient
+          ->unsettled()
           ->get();
 
         if ($billings->isEmpty()) {
@@ -88,14 +103,14 @@ class PaymentController extends Controller
         if ($billings->count() > 1) {
           foreach ($billings as $billing) {
             $paymentData['billing_id'] = $billing->id;
-            $paymentData['paying_amount'] = $billing->amount;
+            $paymentData['paying_amount'] = $billing->outstanding();
             $payment = $this->createPaymentAndUpdateBilling($paymentData, $billing->id);
           }
         } else {
           // Single billing
           $billing = $billings->first();
           $paymentData['billing_id'] = $billing->id;
-          $paymentData['paying_amount'] = $request->amount;
+          $paymentData['paying_amount'] = min((float) $request->amount, $billing->outstanding());
           $payment = $this->createPaymentAndUpdateBilling($paymentData, $billing->id);
         }
 

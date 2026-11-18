@@ -117,6 +117,29 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     })->name('radiology-requests.test_viewer');
     Route::get('radiology-requests/{radiologyRequest}/viewer', [\App\Http\Controllers\RadiologyViewerController::class, 'show'])->name('radiology-requests.viewer');
     Route::get('radiology-requests/{radiologyRequest}/dicom-json', [\App\Http\Controllers\RadiologyViewerController::class, 'dicomJson'])->name('radiology-requests.dicom_json');
+    Route::prefix('insurance')->name('insurance.')->middleware('permission:read-billing')->group(function () {
+        Route::get('/', [\App\Http\Controllers\InsuranceBillingController::class, 'index'])->name('bills');
+        Route::get('bills', [\App\Http\Controllers\InsuranceBillingController::class, 'billsFragment'])->name('bills.fragment');
+        Route::get('awaiting-review', [\App\Http\Controllers\InsuranceBillingController::class, 'awaitingReview'])->name('reviews');
+        Route::get('debtors', [\App\Http\Controllers\InsuranceBillingController::class, 'debtors'])->name('debtors');
+        Route::post('bulk', [\App\Http\Controllers\InsuranceBillingController::class, 'bulk'])->name('bulk');
+        Route::get('{billing}/authorize', [\App\Http\Controllers\InsuranceBillingController::class, 'authoriseForm'])->name('authorize');
+        Route::post('{billing}/authorize', [\App\Http\Controllers\InsuranceBillingController::class, 'authorise'])->name('authorize.store');
+        Route::post('{billing}/transfer', [\App\Http\Controllers\InsuranceBillingController::class, 'transfer'])->name('transfer');
+        Route::post('{billing}/cancel', [\App\Http\Controllers\InsuranceBillingController::class, 'cancel'])->name('cancel');
+    });
+
+    Route::get('billing/sponsors', [\App\Http\Controllers\SponsorBillingController::class, 'index'])->name('billing.sponsors');
+    Route::get('billing/sponsors/plan/{plan}/invoices', [\App\Http\Controllers\SponsorBillingController::class, 'invoices'])->name('billing.sponsors.invoices');
+    Route::post('billing/sponsors/plan/{plan}/invoices', [\App\Http\Controllers\SponsorBillingController::class, 'storeInvoice'])->name('billing.sponsors.invoices.store');
+    Route::post('billing/sponsors/plan/{plan}/invoices/{invoice}/add', [\App\Http\Controllers\SponsorBillingController::class, 'addBills'])->name('billing.sponsors.invoices.add');
+    Route::post('billing/sponsors/plan/{plan}/invoices/{invoice}/remove/{billingId}', [\App\Http\Controllers\SponsorBillingController::class, 'removeBill'])->name('billing.sponsors.invoices.remove');
+    Route::post('billing/sponsors/invoices/{invoice}/issue', [\App\Http\Controllers\SponsorBillingController::class, 'issue'])->name('billing.sponsors.invoices.issue');
+    Route::get('billing/sponsors/plan/{plan}/payment', [\App\Http\Controllers\SponsorBillingController::class, 'paymentForm'])->name('billing.sponsors.payment');
+    Route::post('billing/sponsors/plan/{plan}/payment', [\App\Http\Controllers\SponsorBillingController::class, 'receivePayment'])->name('billing.sponsors.payment.store');
+    Route::get('billing/sponsors/plan/{plan}/payment/{payment}', [\App\Http\Controllers\SponsorBillingController::class, 'paymentReceipt'])->name('billing.sponsors.payment.receipt');
+    Route::post('billing/sponsors/invoice', [\App\Http\Controllers\SponsorBillingController::class, 'invoice'])->name('billing.sponsors.invoice');
+    Route::get('billing/sponsors/invoice/{invoice}', [\App\Http\Controllers\SponsorBillingController::class, 'showInvoice'])->name('billing.sponsor-invoice');
     Route::resource('billing', \App\Http\Controllers\BillingController::class);
     Route::get('billing/payment/{ref}', [\App\Http\Controllers\BillingController::class, 'paymentForm'])->name('billing.payment_form');
     Route::post('billing/payment', [\App\Http\Controllers\BillingController::class, 'processPayment'])->name('billing.process_payment');

@@ -69,16 +69,20 @@ class AntenatalProfile extends Component
                 'is_active' => true,
             ]);
 
-            // Create billing for the package
+            // Charge the package (no tariff row for packages yet, so self-pay price)
             Billing::create([
-                'service' => 'Antenatal Package: ' . $package->name,
-                'service_id' => $package->id,
-                'user_id' => $this->patient->id,
-                'quantity' => 1,
-                'amount' => $package->price,
-                'bill_ref' => $billRef,
-                'payer_id' => $this->patient->id,
-                'status' => 0,
+                'service'         => 'Antenatal Package: ' . $package->name,
+                'service_id'      => $package->id,
+                'user_id'         => $this->patient->id,
+                'quantity'        => 1,
+                'amount'          => $package->price,
+                'gross_amount'    => $package->price,
+                'payable_amount'  => $package->price,
+                'co_pay_snapshot' => 100,
+                'bill_ref'        => $billRef,
+                'payer_id'        => $this->patient->id,
+                'status'          => Billing::STATUS_UNPAID,
+                'branch_id'       => $this->patient->branch_id ?? session('active_branch_id'),
             ]);
 
             return $enrollment;
@@ -136,9 +140,8 @@ class AntenatalProfile extends Component
         
         $packagePaid = false;
         if ($activeEnrollment && $activeEnrollment->bill_ref) {
-            $packagePaid = Billing::where('bill_ref', $activeEnrollment->bill_ref)
-                ->where('status', 1)
-                ->exists();
+            $packagePaid = app(\App\Services\Billing\BillingService::class)
+                ->isSettled($activeEnrollment->bill_ref);
         }
 
         return view('livewire.patients.antenatal-profile', [

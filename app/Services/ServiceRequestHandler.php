@@ -3,100 +3,80 @@
 namespace App\Services;
 
 use App\Models\Billing;
-use Illuminate\Support\Facades\Auth;
+use App\Models\Patient;
+use App\Models\ServiceItem;
+use App\Services\Billing\BillingService;
+use Illuminate\Database\Eloquent\Model;
 
 class ServiceRequestHandler
 {
-  public function handleServiceRequest($serviceName, $patientId, $serviceCategory, $billingRef, $qty)
+  public function __construct(private ?BillingService $billing = null)
   {
-    // Determine the service type dynamically
-    $serviceType = $this->detectServiceType($serviceName);
-
-    // Fetch the patient
-    $patient = \App\Models\Patient::find($patientId);
-
-    // Fetch the service details
-    $service = $serviceType ? $serviceType::where('name', $serviceName)->first() : null;
-    if (!$service) {
-      return null; // Service not found
-    }
-
-    // Calculate the cost
-    $amount = $this->calculateAmount($serviceType, $service, $qty ?: 1, $patient);
-
-
-    // Create a billing record
-    return Billing::create([
-      'service'    => $serviceCategory . ':' . $serviceName,
-      'service_id' => $service->id,
-      'user_id'    => $patientId,
-      'quantity'   => $qty ?: 1,
-      'amount'     => $amount,
-      'bill_ref'   => $billingRef,
-      'payer_id'   => Auth::id(),
-      'status'     => 0,
-    ]);
+    $this->billing ??= app(BillingService::class);
   }
 
-  private function detectServiceType($serviceName)
+  public function handleServiceRequest($serviceName, $patientId, $serviceCategory, $billingRef, $qty, ?Model $serviceable = null)
   {
-    $models = [
-      'Speciality' => \App\Models\Speciality::class,
-      'Drug'       => \App\Models\Drug::class,
-      'Laboratory' => \App\Models\LabTest::class,
-      'Radiology'  => \App\Models\RadiologyTest::class,
-      'Procedure'  => \App\Models\Procedure::class,
-      'Bed'        => \App\Models\Bed::class,
-    ];
+    $patient = Patient::find($patientId);
 
-    foreach ($models as $modelClass) {
-      if (class_exists($modelClass)) {
-        if ($modelClass::where('name', $serviceName)->exists()) {
-          return $modelClass;
-        }
+    if (!$patient) {
+      return null;
+    }
+
+    $serviceable ??= $this->findServiceable($serviceName, $serviceCategory);
+
+    if (!$serviceable) {
+      return null;
+    }
+
+    return $this->billing->createCharge(
+      $serviceable,
+      $serviceCategory,
+      $billingRef,
+      $patient,
+      (int) ($qty ?: 1),
+      ['label' => $serviceName]
+    );
+  }
+
+  private function findServiceable(string $serviceName, string $category): ?Model
+  {
+    $class = self::SECTION_MODEL[$category] ?? null;
+
+    if ($class) {
+      $found = $class::where('name', $serviceName)->first();
+
+      if ($found) {
+        return $found;
       }
     }
 
-    return null;
+    // Fall back to the catalogue: the category disambiguates duplicate names
+    $catalogueCategory = self::CATALOGUE_CATEGORY[$category] ?? null;
+
+    if (!$catalogueCategory) {
+      return null;
+    }
+
+    return ServiceItem::where('category', $catalogueCategory)
+      ->where('description', $serviceName)
+      ->first()?->serviceable;
   }
 
-  private function calculateAmount($serviceType, $service, $qty, $patient = null)
-  {
-    if (method_exists($service, 'getPriceForPatient')) {
-        return $service->getPriceForPatient($patient) * $qty;
-    }
-
-    // Check Antenatal Coverage
-    if ($patient) {
-        $antenatalService = new AntenatalService();
-        // Determine category from type
-        $category = null;
-        if ($serviceType === \App\Models\LabTest::class) $category = 'laboratory';
-        elseif ($serviceType === \App\Models\RadiologyTest::class) $category = 'radiology';
-        elseif ($serviceType === \App\Models\Procedure::class) $category = 'procedures';
-        elseif ($serviceType === \App\Models\Drug::class) $category = 'pharmacy';
-
-        if ($category) {
-            $coverage = $antenatalService->checkCoverage($patient->id, $category, $service->id);
-            if ($coverage && ($coverage['covered'] ?? false)) {
-                return 0; // Covered by package
-            }
-        }
-    }
-
-    if ($serviceType === \App\Models\Procedure::class) {
-      return (($service->procedure_cost ?? 0)
-        + ($service->theatre_cost ?? 0)
-        + ($service->anasthesia_cost ?? 0)
-        + ($service->surgeon_fee ?? 0)) * $qty;
-    }
-
-    if ($serviceType === \App\Models\Drug::class) {
-      return ($service->selling_price ?? $service->price ?? 0) * $qty;
-    }
-
-    return ($service->price ?? 0) * $qty;
-  }
+  private const CATALOGUE_CATEGORY = [
+    'laboratory'    => 'lab',
+    'lab'           => 'lab',
+    'radiology'     => 'radiology',
+    'pharmacy'      => 'pharmacy',
+    'consumables'   => 'consumables',
+    'consumable'    => 'consumables',
+    'procedures'    => 'procedures',
+    'procedure'     => 'procedures',
+    'consultation'  => 'consultation',
+    'consultations' => 'consultation',
+    'bed'           => 'bed',
+    'dialysis'      => 'dialysis',
+  ];
 
   public function isBilled($serviceId, $serviceName, $ref)
   {
@@ -105,6 +85,51 @@ class ServiceRequestHandler
       ->where('bill_ref', $ref)
       ->first();
 
-    return $billing ? $billing->status : "0";
+    return $billing && $billing->isSettled() ? '1' : '0';
+  }
+
+  /**
+   * Resolve the model class backing a service name within a category.
+   */
+  public function detectServiceType($serviceName, ?string $category = null)
+  {
+    $class = $category ? (self::SECTION_MODEL[$category] ?? null) : null;
+
+    if ($class && $class::where('name', $serviceName)->exists()) {
+      return $class;
+    }
+
+    foreach (self::SECTION_MODEL as $modelClass) {
+      if ($modelClass::where('name', $serviceName)->exists()) {
+        return $modelClass;
+      }
+    }
+
+    return null;
+  }
+
+  private const SECTION_MODEL = [
+    'laboratory'    => \App\Models\LabTest::class,
+    'radiology'     => \App\Models\RadiologyTest::class,
+    'pharmacy'      => \App\Models\Drug::class,
+    'consumables'   => \App\Models\Consumable::class,
+    'procedures'    => \App\Models\Procedure::class,
+    'consultation'  => \App\Models\Specialty::class,
+    'bed'           => \App\Models\Bed::class,
+    'dialysis'      => \App\Models\Dialysis::class,
+  ];
+
+  /**
+   * Price a service for a patient without writing a charge.
+   */
+  public function calculateAmount($serviceType, $service, $qty, $patient = null)
+  {
+    if (!$service instanceof Model) {
+      return 0;
+    }
+
+    $patient = $patient instanceof Patient ? $patient : ($patient ? Patient::find($patient) : null);
+
+    return $this->billing->priceFor($service, $patient, (int) ($qty ?: 1))->payable;
   }
 }

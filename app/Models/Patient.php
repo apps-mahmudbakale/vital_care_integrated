@@ -37,7 +37,15 @@ class Patient extends Model
         'dependent',
         'principal_id',
         'hmo_plan_id',
+        'member_no',
+        'plan_valid_from',
+        'plan_valid_to',
         'tag_id',
+    ];
+
+    protected $casts = [
+        'plan_valid_from' => 'date',
+        'plan_valid_to'   => 'date',
     ];
 
     public function hmoPlan()
@@ -162,12 +170,17 @@ class Patient extends Model
 
     public function billings()
     {
+        return $this->hasMany(Billing::class, 'user_id');
+    }
+
+    public function sponsoredBillings()
+    {
         return $this->hasMany(Billing::class, 'payer_id');
     }
 
     public function outstandingBalance()
     {
-        return $this->billings()->where('status', 0)->sum('amount');
+        return $this->billings()->unsettled()->sum('payable_amount');
     }
 
     public function documents()
@@ -185,11 +198,30 @@ class Patient extends Model
         return $this->hasOne(AntenatalEnrollment::class, 'user_id')->where('is_active', true)->latest();
     }
 
-    public function activePlan(): HmoPlan
+    public function activePlan(): ?HmoPlan
     {
-        if ($this->hmo_plan_id) {
-            return $this->hmoPlan;
+        return app(\App\Services\Billing\BillingService::class)->activePlanFor($this);
+    }
+
+    public function insuranceBillings()
+    {
+        return $this->billings()->where('is_insurance_bill', true);
+    }
+
+    public function payableBalance(): float
+    {
+        return (float) $this->billings()
+            ->unsettled()
+            ->get()
+            ->sum(fn (Billing $billing) => $billing->outstanding());
+    }
+
+    public function principal(): ?Patient
+    {
+        if (!$this->principal_id || strtolower((string) $this->dependent) !== 'yes') {
+            return null;
         }
-        return HmoPlan::where('is_insurance', false)->orderBy('id')->first();
+
+        return static::where('member_no', $this->principal_id)->first();
     }
 }

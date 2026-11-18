@@ -80,7 +80,8 @@ class BillingController extends Controller
   public function show($ref)
   {
     $amount = Billing::where('bill_ref', $ref)
-      ->sum('amount');
+      ->get()
+      ->sum(fn (Billing $b) => (float) ($b->payable_amount ?? $b->amount));
     $billing = Billing::with('patient')->where('bill_ref', $ref)->first();
 
     return view('billing.show', compact('amount', 'ref', 'billing'));
@@ -113,7 +114,7 @@ class BillingController extends Controller
   {
       $itemIds = request('items') ? explode(',', request('items')) : [];
       
-      $query = Billing::where('status', 0);
+      $query = Billing::query()->unsettled();
       
       if (!empty($itemIds)) {
           $query->whereIn('id', $itemIds);
@@ -129,7 +130,7 @@ class BillingController extends Controller
           return redirect()->back()->with('error', 'Selected items are already paid or invalid.');
       }
 
-      $amount = $items->sum('amount');
+      $amount = $items->sum(fn (Billing $item) => $item->outstanding());
       $billing = $items->first(); // For patient info
       $cashpoints = CashPoint::all();
       $patient = $billing->patient ?? null;
@@ -157,7 +158,7 @@ class BillingController extends Controller
       try {
           \DB::transaction(function() use ($request, $isWallet, $isCredit) {
               $billings = Billing::whereIn('id', $request->billing_ids)->get();
-              $totalAmount = $billings->sum('amount');
+              $totalAmount = $billings->sum(fn (Billing $b) => $b->outstanding());
 
               if ($isWallet) {
                   $patient = $billings->first()?->patient;
@@ -194,16 +195,14 @@ class BillingController extends Controller
                   ]);
               }
 
+              $billingService = app(\App\Services\Billing\BillingService::class);
+              $methodLabel = $isWallet ? 'Wallet' : ($isCredit ? 'Credit' : $request->payment_method);
+
               foreach ($billings as $billing) {
-                  $billing->update(['status' => 1]);
-                  Payment::create([
-                      'billing_id'     => $billing->id,
-                      'bill_ref'       => $billing->bill_ref,
-                      'payment_method' => $isWallet ? 'Wallet' : ($isCredit ? 'Credit' : $request->payment_method),
-                      'cashpoint_id'   => ($isWallet || $isCredit) ? null : $request->cashpoint_id,
-                      'paying_amount'  => $billing->amount,
-                      'user_id'        => auth()->id(),
-                      'notes'          => $request->notes,
+                  $billingService->settle($billing, $billing->outstanding(), $methodLabel, [
+                      'cashpoint_id' => ($isWallet || $isCredit) ? null : $request->cashpoint_id,
+                      'user_id'      => auth()->id(),
+                      'notes'        => $request->notes,
                   ]);
               }
           });
@@ -235,7 +234,7 @@ class BillingController extends Controller
       }
 
       $billing = $items->first();
-      $amount = $items->sum('amount');
+      $amount = $items->sum(fn (Billing $b) => (float) ($b->payable_amount ?? $b->amount));
       $payment = Payment::where('bill_ref', $ref)->latest()->first();
       
       // If payment not found by ref (e.g. bulk), assume full amount paid or try to find by item's ref
@@ -272,7 +271,7 @@ class BillingController extends Controller
       }
 
       $billing = $items->first();
-      $amount = $items->sum('amount');
+      $amount = $items->sum(fn (Billing $b) => (float) ($b->payable_amount ?? $b->amount));
       
       return view('billing.invoice', compact('items', 'billing', 'amount', 'ref'));
   }

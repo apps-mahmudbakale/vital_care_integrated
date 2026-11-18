@@ -47,7 +47,7 @@ class AntenatalEnrollmentController extends Controller
         $patient = $antenatal_enrollment->patient->user; // patient->user is the User model record
         $patient_record = $antenatal_enrollment->patient; // patient is the Patient model record
         
-        $outstanding_balance = \App\Models\Billing::where('user_id', $patient_record->id)->where('status', 0)->sum('amount');
+        $outstanding_balance = \App\Models\Patient::find($patient_record->id)?->payableBalance() ?? 0;
         $wallet_balance = $patient_record->wallet ? $patient_record->wallet->balance : 0;
 
         return view('antenatal.show', [

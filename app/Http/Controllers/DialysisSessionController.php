@@ -15,7 +15,7 @@ class DialysisSessionController extends Controller
         $wallet_balance = $patient->wallet ? $patient->wallet->balance : 0;
 
         $outstanding_balance = \App\Models\Billing::where('user_id', $patient->id)
-            ->where('status', 0)
+            ->unsettled()
             ->sum('amount');
 
         return view('dialysis.show', compact('dialysisSession', 'patient', 'wallet_balance', 'outstanding_balance'));

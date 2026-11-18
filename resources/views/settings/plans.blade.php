@@ -31,6 +31,19 @@
                                    value="{{ old('name') }}" required>
                             @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-6">
+                                <label class="form-label">Code</label>
+                                <input type="text" name="code" class="form-control @error('code') is-invalid @enderror"
+                                       value="{{ old('code') }}" placeholder="e.g. NHIS">
+                                @error('code') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Coverage Limit (₦)</label>
+                                <input type="number" name="coverage_limit" class="form-control"
+                                       value="{{ old('coverage_limit') }}" step="0.01" min="0" placeholder="No limit">
+                            </div>
+                        </div>
                         <div class="mb-3">
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" name="is_insurance" value="1"
@@ -38,6 +51,14 @@
                                 <label class="form-check-label" for="newPlanIsInsurance">Insurance Plan</label>
                             </div>
                             <div class="form-text">Leave unchecked for private / self-pay plans.</div>
+                        </div>
+                        <div class="mb-0">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="is_default" value="1"
+                                       id="newPlanIsDefault" {{ old('is_default') ? 'checked' : '' }}>
+                                <label class="form-check-label" for="newPlanIsDefault">Default Plan</label>
+                            </div>
+                            <div class="form-text">Used for patients without an active insurance plan.</div>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -65,10 +86,26 @@
                             <label class="form-label">Plan Name <span class="text-danger">*</span></label>
                             <input type="text" name="name" id="editPlanName" class="form-control" required>
                         </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-6">
+                                <label class="form-label">Code</label>
+                                <input type="text" name="code" id="editPlanCode" class="form-control">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label">Coverage Limit (₦)</label>
+                                <input type="number" name="coverage_limit" id="editPlanCoverageLimit" class="form-control" step="0.01" min="0">
+                            </div>
+                        </div>
                         <div class="mb-3">
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" name="is_insurance" value="1" id="editPlanIsInsurance">
                                 <label class="form-check-label" for="editPlanIsInsurance">Insurance Plan</label>
+                            </div>
+                        </div>
+                        <div class="mb-0">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="is_default" value="1" id="editPlanIsDefault">
+                                <label class="form-check-label" for="editPlanIsDefault">Default Plan</label>
                             </div>
                         </div>
                     </div>
@@ -139,6 +176,7 @@
                     <thead class="table-light">
                         <tr>
                             <th>Plan Name</th>
+                            <th>Code</th>
                             <th>Type</th>
                             <th class="text-center">Services</th>
                             <th class="text-end">Actions</th>
@@ -150,9 +188,13 @@
                             <td>
                                 <span class="fw-semibold">{{ $plan->name }}</span>
                                 @if(!$plan->is_insurance)
-                                    <span class="badge bg-label-success ms-1">Default</span>
+                                    <span class="badge bg-label-success ms-1">Private</span>
+                                @endif
+                                @if($plan->is_default)
+                                    <span class="badge bg-label-primary ms-1">Default</span>
                                 @endif
                             </td>
+                            <td><code>{{ $plan->code ?? '—' }}</code></td>
                             <td>
                                 @if($plan->is_insurance)
                                     <span class="badge bg-label-info">Insurance</span>
@@ -213,6 +255,9 @@
                                             data-plan-id="{{ $plan->id }}"
                                             data-plan-name="{{ $plan->name }}"
                                             data-is-insurance="{{ $plan->is_insurance ? '1' : '0' }}"
+                                            data-code="{{ $plan->code }}"
+                                            data-coverage-limit="{{ $plan->coverage_limit }}"
+                                            data-is-default="{{ $plan->is_default ? '1' : '0' }}"
                                             data-edit-url="{{ route('app.settings.plans.update', $plan->id) }}">
                                         <i class="ti tabler-edit"></i>
                                     </button>
@@ -232,7 +277,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="4" class="text-center py-5 text-muted">
+                            <td colspan="5" class="text-center py-5 text-muted">
                                 No plans found. Click "New Plan" to create one.
                             </td>
                         </tr>
@@ -256,6 +301,9 @@
         btn.addEventListener('click', function () {
             document.getElementById('editPlanName').value = this.dataset.planName;
             document.getElementById('editPlanIsInsurance').checked = this.dataset.isInsurance === '1';
+            document.getElementById('editPlanCode').value = this.dataset.code || '';
+            document.getElementById('editPlanCoverageLimit').value = this.dataset.coverageLimit || '';
+            document.getElementById('editPlanIsDefault').checked = this.dataset.isDefault === '1';
             document.getElementById('editPlanForm').action = this.dataset.editUrl;
             new bootstrap.Modal(document.getElementById('editPlanModal')).show();
         });

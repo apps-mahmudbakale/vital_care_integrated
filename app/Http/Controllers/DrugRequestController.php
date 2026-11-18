@@ -489,36 +489,42 @@ class DrugRequestController extends Controller
                         \Log::warning('PharmacyAuditLog failed: ' . $e->getMessage());
                     }
 
-                    // Create billing record at packaging stage (only once, only if not already billed)
-                    $price = 0;
-                    if ($itemRequest->drug) {
-                        $price = $itemRequest->drug->getPriceForPatient($itemRequest->patient);
-                    } elseif ($itemRequest->generic && $itemRequest->generic->drugs()->exists()) {
-                        $price = $itemRequest->generic->drugs()->first()->getPriceForPatient($itemRequest->patient);
-                    }
+                    // Charge at packaging via the pricing engine (plan tariff + co-pay applied)
+                    $drugModel = $itemRequest->drug ?? $itemRequest->generic?->drugs()->first();
 
-                    $existingBilling = \App\Models\Billing::where('bill_ref', $itemRequest->bill_ref)
-                        ->where('service', 'LIKE', 'pharmacy:%')
-                        ->first();
+                    if ($drugModel) {
+                        $label = $itemRequest->generic->name ?? $drugModel->name ?? 'Medication';
 
-                    if (!$existingBilling) {
-                        \App\Models\Billing::create([
-                            'service'    => 'pharmacy:' . ($itemRequest->generic->name ?? $itemRequest->drug->name ?? 'Medication'),
-                            'service_id' => $itemRequest->drug_id ?: ($itemRequest->generic ? $itemRequest->generic->id : null),
-                            'user_id'    => $itemRequest->patient_id,
-                            'quantity'   => $totalAllocated,
-                            'amount'     => $price * $totalAllocated,
-                            'bill_ref'   => $itemRequest->bill_ref,
-                            'payer_id'   => $itemRequest->patient_id,
-                            'status'     => 0, // Unpaid
-                            'branch_id'  => $dispensedBranchId ?? $itemRequest->patient->branch_id,
-                        ]);
-                    } else {
-                        // Update existing billing for partial fulfilment
-                        $existingBilling->update([
-                            'quantity' => $existingBilling->quantity + $totalAllocated,
-                            'amount'   => $existingBilling->amount + ($price * $totalAllocated),
-                        ]);
+                        $existingBilling = \App\Models\Billing::where('bill_ref', $itemRequest->bill_ref)
+                            ->where('service', 'LIKE', 'pharmacy:%')
+                            ->where('service_id', $drugModel->id)
+                            ->first();
+
+                        if (!$existingBilling) {
+                            app(\App\Services\Billing\BillingService::class)->createCharge(
+                                $drugModel,
+                                'pharmacy',
+                                $itemRequest->bill_ref,
+                                $itemRequest->patient,
+                                (int) $totalAllocated,
+                                ['label' => $label, 'branch_id' => $dispensedBranchId ?? $itemRequest->patient->branch_id]
+                            );
+                        } else {
+                            // Partial fulfilment: re-price the additional units at the same plan
+                            $breakdown = app(\App\Services\Billing\BillingService::class)
+                                ->priceFor($drugModel, $itemRequest->patient, (int) $totalAllocated);
+
+                            $paid = app(\App\Services\Billing\BillingService::class)->paidTotal($existingBilling);
+
+                            $existingBilling->update([
+                                'quantity'        => $existingBilling->quantity + $totalAllocated,
+                                'gross_amount'    => (float) $existingBilling->gross_amount + $breakdown->gross,
+                                'covered_amount'  => (float) $existingBilling->covered_amount + $breakdown->covered,
+                                'payable_amount'  => (float) $existingBilling->payable_amount + $breakdown->payable,
+                                'is_insurance_bill' => $existingBilling->is_insurance_bill || $breakdown->anyCovered(),
+                                'amount'          => max(0, (float) $existingBilling->payable_amount + $breakdown->payable - $paid),
+                            ]);
+                        }
                     }
                 }
             }

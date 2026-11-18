@@ -106,6 +106,9 @@ class PatientController extends Controller
             'hmo_plan_id' => 'nullable|exists:hmo_plans,id',
             'dependent' => 'nullable|string',
             'principal_id' => 'nullable|string',
+            'member_no' => 'nullable|string|max:255',
+            'plan_valid_from' => 'nullable|date',
+            'plan_valid_to' => 'nullable|date|after_or_equal:plan_valid_from',
             'hospital_no' => 'nullable|string|unique:patients,hospital_no',
         ]);
 
@@ -130,7 +133,7 @@ class PatientController extends Controller
         $user = \App\Models\User::create([
             'firstname' => $validated['firstname'],
             'lastname' => $validated['lastname'],
-            'email' => $validated['email'],
+            'email' => $validated['email'] ?? null, // optional for patients
             'phone' => $validated['phone'],
             'password' => bcrypt($validated['phone'] ?? '12345678'), // Default password is phone
         ]);
@@ -166,6 +169,9 @@ class PatientController extends Controller
             'hmo_plan_id' => $validated['hmo_plan_id'] ?? null,
             'dependent' => $validated['dependent'] ?? null,
             'principal_id' => $validated['principal_id'] ?? null,
+            'member_no' => $validated['member_no'] ?? null,
+            'plan_valid_from' => $validated['plan_valid_from'] ?? null,
+            'plan_valid_to' => $validated['plan_valid_to'] ?? null,
         ]);
         
         // Assign a default role if needed, e.g. 'Patient'
@@ -222,12 +228,15 @@ class PatientController extends Controller
             'hmo_plan_id' => 'nullable|exists:hmo_plans,id',
             'dependent' => 'nullable|string',
             'principal_id' => 'nullable|string',
+            'member_no' => 'nullable|string|max:255',
+            'plan_valid_from' => 'nullable|date',
+            'plan_valid_to' => 'nullable|date|after_or_equal:plan_valid_from',
         ]);
 
         $patient->user->update([
             'firstname' => $validated['firstname'],
             'lastname' => $validated['lastname'],
-            'email' => $validated['email'],
+            'email' => $validated['email'] ?? null, // optional for patients
             'phone' => $validated['phone'],
         ]);
 
@@ -251,6 +260,9 @@ class PatientController extends Controller
             'hmo_id' => $validated['hmo_id'] ?? null,
             'dependent' => $validated['dependent'] ?? null,
             'principal_id' => $validated['principal_id'] ?? null,
+            'member_no' => $validated['member_no'] ?? null,
+            'plan_valid_from' => $validated['plan_valid_from'] ?? null,
+            'plan_valid_to' => $validated['plan_valid_to'] ?? null,
         ]);
 
         return redirect()->route('app.patients.show', $patient->id)->with('success', 'Patient updated successfully.');
@@ -268,7 +280,7 @@ class PatientController extends Controller
     }, 'vitals' => function($query) {
         $query->latest();
     }, 'allergies', 'diagnoses']);
-    $outstanding_balance = Billing::where('user_id', $patient->id)->where('status', 0)->sum('amount');
+    $outstanding_balance = $patient->payableBalance();
     $wallet_balance = $patient->wallet ? $patient->wallet->balance : 0;
     $credit_limit = $patient->wallet ? $patient->wallet->credit_limit : 0;
     $credit_used = $patient->wallet ? $patient->wallet->credit_used : 0;
@@ -277,6 +289,17 @@ class PatientController extends Controller
         : collect();
     $cash_points = \App\Models\CashPoint::orderBy('name')->get();
     $payment_methods = \App\Models\PaymentMethod::orderBy('name')->get();
-        return view('patients.show', compact('patient', 'outstanding_balance', 'wallet_balance', 'credit_limit', 'credit_used', 'wallet_transactions', 'cash_points', 'payment_methods'));
+
+    $bills = app(\App\Services\Billing\BillQueryService::class)->profileData(
+        \App\Services\Billing\BillQueryService::MODE_PATIENT_PROFILE,
+        request()->only(['plan_id', 'category', 'status', 'start', 'stop', 'search']) + ['patient_id' => $patient->user_id],
+        fn () => [
+            'action' => route('app.insurance.bills.fragment'),
+            'patient_id' => $patient->user_id,
+            'admission_id' => null,
+        ]
+    );
+
+        return view('patients.show', compact('patient', 'outstanding_balance', 'wallet_balance', 'credit_limit', 'credit_used', 'wallet_transactions', 'cash_points', 'payment_methods', 'bills'));
     }
 }

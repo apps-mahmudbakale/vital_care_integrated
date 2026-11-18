@@ -21,7 +21,9 @@
                             <input class="form-check-input" type="checkbox" id="pay-select-all" checked>
                         </th>
                         <th>Service</th>
-                        <th class="text-end">Amount</th>
+                        <th class="text-end">Gross</th>
+                        <th class="text-end">Covered</th>
+                        <th class="text-end">Patient Pays</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -32,14 +34,24 @@
                                 type="checkbox"
                                 name="billing_ids[]"
                                 value="{{ $item->id }}"
-                                data-amount="{{ $item->amount }}"
+                                data-amount="{{ $item->outstanding() }}"
                                 checked>
                         </td>
                         <td>
                             <small class="fw-bold">{{ $item->service }}</small>
-                            <div class="text-muted" style="font-size: 0.75rem;">Qty: {{ $item->quantity }}</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">
+                                Qty: {{ $item->quantity }}
+                                @if($item->plan)
+                                    &middot; {{ $item->plan->name }}
+                                    @if($item->co_pay_snapshot !== null && $item->co_pay_snapshot < 100)
+                                        ({{ 100 - $item->co_pay_snapshot }}% covered)
+                                    @endif
+                                @endif
+                            </div>
                         </td>
-                        <td class="text-end">₦ {{ number_format($item->amount, 2) }}</td>
+                        <td class="text-end">₦ {{ number_format($item->gross_amount ?? $item->payable_amount ?? $item->amount, 2) }}</td>
+                        <td class="text-end text-success">₦ {{ number_format($item->covered_amount ?? 0, 2) }}</td>
+                        <td class="text-end fw-bold">₦ {{ number_format($item->outstanding(), 2) }}</td>
                     </tr>
                     @endforeach
                 </tbody>
