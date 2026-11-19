@@ -13,7 +13,6 @@ use App\Models\Icd10;
 use App\Models\LabCategory;
 use App\Models\LabRequest;
 use App\Models\LabTest;
-use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\PharmacyStore;
 use App\Models\RadiologistEarning;
@@ -25,10 +24,13 @@ use App\Models\Specialty;
 use App\Models\User;
 use App\Models\VitalReference;
 use App\Models\Ward;
+use App\Exports\Reports\ReportExport;
+use App\Services\BranchSettingsService;
 use App\Services\Reports\ReportRegistry;
 use App\Support\Reports\ReportFilter;
 use ArielMejiaDev\LarapexCharts\Facades\LarapexChart;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 use Carbon\Carbon;
 
 class ReportController extends Controller
@@ -160,6 +162,7 @@ class ReportController extends Controller
             'statusChart' => $statusChart,
             'rows' => $tab === 'requests' ? $data['rows'] : $this->reports->get($reportKey)->run($filter),
             'columns' => $this->detailColumns($reportKey),
+            'reportKey' => $reportKey,
             'tabs' => $tabs,
             'tab' => $tab,
             'filterFields' => $tab === 'requests'
@@ -402,61 +405,106 @@ class ReportController extends Controller
                 ['label' => 'Expiry', 'key' => 'expiry_date', 'format' => 'date'],
                 ['label' => 'Value', 'key' => 'stock_value', 'format' => 'currency', 'align' => 'right'],
             ],
+            'billing' => [
+                ['label' => 'Date', 'key' => 'created_at', 'format' => 'datetime'],
+                ['label' => 'Ref', 'key' => 'bill_ref'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Service', 'key' => 'service'],
+                ['label' => 'Amount', 'key' => 'amount', 'format' => 'currency', 'align' => 'right'],
+                ['label' => 'Payable', 'key' => 'payable_amount', 'format' => 'currency', 'align' => 'right'],
+                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+                ['label' => 'Branch', 'key' => 'branch_name'],
+            ],
+            'revenue', 'cashpoint-revenue' => [
+                ['label' => 'Date', 'key' => 'created_at', 'format' => 'datetime'],
+                ['label' => 'Ref', 'key' => 'bill_ref'],
+                ['label' => 'Service', 'key' => 'service'],
+                ['label' => 'Cash Point', 'key' => 'cashpoint_name'],
+                ['label' => 'Method', 'key' => 'method_name'],
+                ['label' => 'Amount', 'key' => 'paying_amount', 'format' => 'currency', 'align' => 'right'],
+                ['label' => 'Branch', 'key' => 'branch_name'],
+            ],
+            'cashier-end-of-day' => [
+                ['label' => 'Time', 'key' => 'created_at', 'format' => 'time'],
+                ['label' => 'Ref', 'key' => 'bill_ref'],
+                ['label' => 'Service', 'key' => 'service'],
+                ['label' => 'Cashier', 'format' => 'name'],
+                ['label' => 'Cash Point', 'key' => 'cashpoint_name'],
+                ['label' => 'Method', 'key' => 'method_name'],
+                ['label' => 'Amount', 'key' => 'paying_amount', 'format' => 'currency', 'align' => 'right'],
+                ['label' => 'Branch', 'key' => 'branch_name'],
+            ],
+            'billing.cancelled' => [
+                ['label' => 'Cancelled', 'key' => 'cancelled_at', 'format' => 'datetime'],
+                ['label' => 'Ref', 'key' => 'bill_ref'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Service', 'key' => 'service'],
+                ['label' => 'Amount', 'key' => 'amount', 'format' => 'currency', 'align' => 'right'],
+                ['label' => 'Written Off', 'key' => 'written_off_amount', 'format' => 'currency', 'align' => 'right'],
+                ['label' => 'Reason', 'key' => 'cancelled_reason'],
+                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+                ['label' => 'Branch', 'key' => 'branch_name'],
+            ],
+            'billing.enrollees' => [
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Hospital No', 'key' => 'hospital_no'],
+                ['label' => 'Member No', 'key' => 'member_no'],
+                ['label' => 'Plan', 'key' => 'plan_name'],
+                ['label' => 'HMO', 'key' => 'hmo_name'],
+                ['label' => 'Dependent', 'key' => 'dependent', 'format' => 'badge'],
+                ['label' => 'Valid From', 'key' => 'plan_valid_from', 'format' => 'date'],
+                ['label' => 'Valid To', 'key' => 'plan_valid_to', 'format' => 'date'],
+                ['label' => 'Branch', 'key' => 'branch_name'],
+            ],
             default => [],
         };
     }
 
+    /**
+     * Every report that can be downloaded as a workbook. Keeping the list here
+     * (rather than in the route file) means adding a detail report only needs
+     * its registry definition and detailColumns() entry.
+     *
+     * @return array<int, string>
+     */
+    private function exportableReports(): array
+    {
+        return [
+            'general.visits',
+            'general.registrations',
+            'general.diagnoses',
+            'general.vitals',
+            'general.admissions',
+            'general.consultations',
+            'laboratory',
+            'radiology',
+            'pharmacy',
+            'pharmacy.low_stock',
+            'pharmacy.expired',
+            'pharmacy.stock',
+            'billing',
+            'revenue',
+            'cashpoint-revenue',
+            'cashier-end-of-day',
+            'billing.cancelled',
+            'billing.enrollees',
+        ];
+    }
+
     public function billing(Request $request)
     {
-        $startDate = $request->input('start_date', Carbon::now()->startOfMonth());
-        $endDate = $request->input('end_date', Carbon::now()->endOfMonth());
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('billing')->run($filter);
 
-        // Pre-load all payment methods for lookup
-        $paymentMethods = \App\Models\PaymentMethod::pluck('name', 'id');
-
-        // Payments by method — handles both payment_method_id and legacy payment_method (stores ID)
-        $paymentsByMethod = Payment::with('paymentMethod')
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->get()
-            ->groupBy(function ($payment) use ($paymentMethods) {
-                // Try relationship first, then fall back to payment_method column as ID lookup
-                return $payment->paymentMethod?->name
-                    ?? $paymentMethods[$payment->payment_method] 
-                    ?? $payment->payment_method 
-                    ?? 'Unknown';
-            })
-            ->map(function ($group, $method) {
-                return [
-                    'method' => $method,
-                    'total' => $group->sum('paying_amount'),
-                    'count' => $group->count(),
-                ];
-            })
-            ->values();
-
-        $data = [
-            'total_billings' => Billing::whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'total_payments' => Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount'),
-            'outstanding_balance' => Billing::query()->unsettled()->sum('amount'),
-            'paid_billings' => Billing::where('status', Billing::STATUS_PAID)
-                ->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'unpaid_billings' => Billing::query()->unsettled()
-                ->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'billings_by_service' => Billing::selectRaw('service, SUM(amount) as total, COUNT(*) as count')
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->groupBy('service')
-                ->get(),
-            'payments_by_method' => $paymentsByMethod,
-            'daily_revenue' => Payment::selectRaw('DATE(created_at) as date, SUM(paying_amount) as total')
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->groupBy('date')
-                ->orderBy('date')
-                ->get(),
-            'start_date' => $startDate,
-            'end_date' => $endDate,
-        ];
-
-        return view('reports.billing', $data);
+        return view('reports.billing', array_merge($data, $this->financialContext($filter), [
+            'columns' => $this->detailColumns('billing'),
+            'filterFields' => [
+                $this->field('status', 'Status', $this->billingStatusOptions()),
+                $this->field('service', 'Service', $this->serviceOptions()),
+            ],
+            'dailyChart' => $this->barChart('Daily Revenue', $data['daily_revenue'], 'date', 'total'),
+            'methodChart' => $this->donutChart('Payment Methods', $data['payments_by_method'], 'method_name', 'total'),
+        ]));
     }
 
     public function radiologists(Request $request)
@@ -472,13 +520,13 @@ class ReportController extends Controller
                 ->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
             'pending_earnings' => RadiologistEarning::where('status', 'pending')
                 ->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'radiologists_performance' => RadiologistProfile::with(['user', 'earnings' => function($query) use ($startDate, $endDate) {
+            'radiologists_performance' => RadiologistProfile::with(['user', 'earnings' => function ($query) use ($startDate, $endDate) {
                     $query->whereBetween('created_at', [$startDate, $endDate]);
                 }])
                 ->get()
                 ->map(function ($radiologist) {
                     return [
-                        'name' => $radiologist->user->firstname . ' ' . $radiologist->user->lastname,
+                        'name' => $radiologist->user->firstname.' '.$radiologist->user->lastname,
                         'reports_count' => $radiologist->earnings->count(),
                         'total_earnings' => $radiologist->earnings->sum('amount'),
                         'paid_earnings' => $radiologist->earnings->where('status', 'paid')->sum('amount'),
@@ -503,386 +551,301 @@ class ReportController extends Controller
 
     public function revenue(Request $request)
     {
-        $startDate       = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $endDate         = $request->input('end_date',   Carbon::now()->endOfMonth()->toDateString());
-        $cashpointId     = $request->input('cashpoint_id');
-        $paymentMethodId = $request->input('payment_method_id');
-        $branchId        = $request->input('branch_id');
-        $service         = $request->input('service');
-        $isSuperAdmin    = auth()->user()->hasRole('super-admin');
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('revenue')->run($filter);
 
-        // Validate date order
-        if ($startDate > $endDate) {
-            return back()
-                ->withErrors(['date_range' => 'Start date must be before or equal to end date.'])
-                ->withInput();
-        }
-
-        // Base query — join billings for branch scoping
-        $base = Payment::query()
-            ->join('billings', 'payments.billing_id', '=', 'billings.id')
-            ->whereBetween('payments.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
-
-        // Branch scoping
-        if (!$isSuperAdmin) {
-            $base->where('billings.branch_id', session('active_branch_id'));
-        } elseif ($branchId) {
-            $base->where('billings.branch_id', $branchId);
-        }
-
-        // Optional filters
-        if ($cashpointId) $base->where('payments.cashpoint_id', $cashpointId);
-        if ($service) $base->where('billings.service', 'LIKE', $service . '%');
-        if ($paymentMethodId) {
-            // payment_method column stores either a name string or a PaymentMethod id
-            $pm = PaymentMethod::find($paymentMethodId);
-            if ($pm) {
-                $base->where(function ($q) use ($paymentMethodId, $pm) {
-                    $q->where('payments.payment_method', $pm->name)
-                      ->orWhere('payments.payment_method', (string) $paymentMethodId);
-                });
-            }
-        }
-
-        // Aggregations
-        $totalRevenue = (clone $base)->sum('payments.paying_amount');
-
-        $dailyRevenue = (clone $base)
-            ->selectRaw('DATE(payments.created_at) as date, SUM(payments.paying_amount) as total')
-            ->groupBy('date')
-            ->orderBy('date')
-            ->get();
-
-        // Pre-load payment methods for name resolution
-        $allPaymentMethods = PaymentMethod::pluck('name', 'id');
-
-        $revenueByMethod = (clone $base)
-            ->selectRaw('payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
-            ->groupBy('payments.payment_method')
-            ->get()
-            ->map(function ($row) use ($allPaymentMethods) {
-                // payment_method may be a name or a numeric ID string
-                $name = is_numeric($row->payment_method)
-                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
-                    : ($row->payment_method ?? 'Unknown');
-                $row->method_name = $name;
-                return $row;
-            });
-
-        $revenueByCashpoint = (clone $base)
-            ->selectRaw('payments.cashpoint_id, SUM(payments.paying_amount) as total, COUNT(*) as count')
-            ->groupBy('payments.cashpoint_id')
-            ->get();
-
-        $revenueByService = (clone $base)
-            ->selectRaw('billings.service, SUM(payments.paying_amount) as total, COUNT(*) as count')
-            ->groupBy('billings.service')
-            ->get();
-
-        // Dropdown data
-        $cashPoints     = CashPoint::orderBy('name')->get();
-        $paymentMethods = PaymentMethod::orderBy('name')->get();
-        $branches       = $isSuperAdmin ? Branch::orderBy('name')->get() : collect();
-        $services = [
-            'consultations' => 'Consultations',
-            'laboratory'    => 'Laboratory',
-            'radiology'     => 'Radiology',
-            'procedures'    => 'Procedures',
-            'pharmacy'      => 'Pharmacy',
-            'consumable'    => 'Consumables',
-            'Bed Fee'       => 'Bed Fees',
-            'Antenatal Package' => 'Antenatal Packages',
-        ];
-
-        return view('reports.revenue', [
-            'total_revenue'        => $totalRevenue,
-            'daily_revenue'        => $dailyRevenue,
-            'revenue_by_method'    => $revenueByMethod,
-            'revenue_by_cashpoint' => $revenueByCashpoint,
-            'revenue_by_service'   => $revenueByService,
-            'cash_points'          => $cashPoints,
-            'payment_methods'      => $paymentMethods,
-            'branches'             => $branches,
-            'services'             => $services,
-            'is_super_admin'       => $isSuperAdmin,
-            'start_date'           => $startDate,
-            'end_date'             => $endDate,
-            'cashpoint_id'         => $cashpointId,
-            'payment_method_id'    => $paymentMethodId,
-            'branch_id'            => $branchId,
-            'service'              => $service,
-        ]);
+        return view('reports.revenue', array_merge($data, $this->financialContext($filter), [
+            'columns' => $this->detailColumns('revenue'),
+            'filterFields' => $this->revenueFilterFields($filter),
+            'dailyChart' => $this->barChart('Daily Revenue', $data['daily_revenue'], 'date', 'total'),
+            'methodChart' => $this->donutChart('Revenue by Payment Method', $data['revenue_by_method'], 'method_name', 'total'),
+        ]));
     }
 
     public function cashpointRevenue(Request $request)
     {
-        $startDate   = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $endDate     = $request->input('end_date',   Carbon::now()->endOfMonth()->toDateString());
-        $cashpointId = $request->input('cashpoint_id');
-        $isSuperAdmin = auth()->user()->hasRole('super-admin');
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('cashpoint-revenue')->run($filter);
 
-        $cashPoints = CashPoint::orderBy('name')->get();
-
-        $base = Payment::query()
-            ->join('billings', 'payments.billing_id', '=', 'billings.id')
-            ->whereBetween('payments.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
-
-        if (!$isSuperAdmin) {
-            $base->where('billings.branch_id', session('active_branch_id'));
-        }
-
-        if ($cashpointId) {
-            $base->where('payments.cashpoint_id', $cashpointId);
-        }
-
-        $allPaymentMethods = PaymentMethod::pluck('name', 'id');
-
-        // Revenue per cash point
-        $revenueByCashpoint = (clone $base)
-            ->selectRaw('payments.cashpoint_id, SUM(payments.paying_amount) as total, COUNT(*) as count')
-            ->groupBy('payments.cashpoint_id')
-            ->get()
-            ->map(function ($row) use ($cashPoints) {
-                $row->cashpoint_name = optional($cashPoints->firstWhere('id', $row->cashpoint_id))->name ?? 'Unknown';
-                return $row;
-            });
-
-        // Daily breakdown per cash point
-        $dailyByCashpoint = (clone $base)
-            ->selectRaw('payments.cashpoint_id, DATE(payments.created_at) as date, SUM(payments.paying_amount) as total, COUNT(*) as count')
-            ->groupBy('payments.cashpoint_id', 'date')
-            ->orderBy('date')
-            ->get()
-            ->map(function ($row) use ($cashPoints) {
-                $row->cashpoint_name = optional($cashPoints->firstWhere('id', $row->cashpoint_id))->name ?? 'Unknown';
-                return $row;
-            });
-
-        // Payment method breakdown per cash point
-        $methodByCashpoint = (clone $base)
-            ->selectRaw('payments.cashpoint_id, payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
-            ->groupBy('payments.cashpoint_id', 'payments.payment_method')
-            ->get()
-            ->map(function ($row) use ($cashPoints, $allPaymentMethods) {
-                $row->cashpoint_name = optional($cashPoints->firstWhere('id', $row->cashpoint_id))->name ?? 'Unknown';
-                $row->method_name = is_numeric($row->payment_method)
-                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
-                    : ($row->payment_method ?? 'Unknown');
-                return $row;
-            });
-
-        $totalRevenue = (clone $base)->sum('payments.paying_amount');
-
-        return view('reports.cashpoint-revenue', [
-            'cash_points'          => $cashPoints,
-            'revenue_by_cashpoint' => $revenueByCashpoint,
-            'daily_by_cashpoint'   => $dailyByCashpoint,
-            'method_by_cashpoint'  => $methodByCashpoint,
-            'total_revenue'        => $totalRevenue,
-            'start_date'           => $startDate,
-            'end_date'             => $endDate,
-            'cashpoint_id'         => $cashpointId,
-            'is_super_admin'       => $isSuperAdmin,
-        ]);
-    }
-
-    public function exportRevenue(Request $request)
-    {
-        $startDate       = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $endDate         = $request->input('end_date',   Carbon::now()->endOfMonth()->toDateString());
-        $cashpointId     = $request->input('cashpoint_id');
-        $paymentMethodId = $request->input('payment_method_id');
-        $branchId        = $request->input('branch_id');
-        $service         = $request->input('service');
-        $isSuperAdmin    = auth()->user()->hasRole('super-admin');
-
-        $base = Payment::query()
-            ->join('billings', 'payments.billing_id', '=', 'billings.id')
-            ->whereBetween('payments.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
-
-        if (!$isSuperAdmin) {
-            $base->where('billings.branch_id', session('active_branch_id'));
-        } elseif ($branchId) {
-            $base->where('billings.branch_id', $branchId);
-        }
-
-        if ($cashpointId) $base->where('payments.cashpoint_id', $cashpointId);
-        if ($service)     $base->where('billings.service', 'LIKE', $service . '%');
-        if ($paymentMethodId) {
-            $pm = PaymentMethod::find($paymentMethodId);
-            if ($pm) {
-                $base->where(function ($q) use ($paymentMethodId, $pm) {
-                    $q->where('payments.payment_method', $pm->name)
-                      ->orWhere('payments.payment_method', (string) $paymentMethodId);
-                });
-            }
-        }
-
-        $allPaymentMethods = PaymentMethod::pluck('name', 'id');
-        $cashPoints        = CashPoint::pluck('name', 'id');
-
-        $rows = (clone $base)
-            ->selectRaw('payments.bill_ref, payments.paying_amount, payments.payment_method, payments.cashpoint_id, payments.created_at, billings.service')
-            ->orderBy('payments.created_at')
-            ->get();
-
-        $filename = 'revenue_' . $startDate . '_to_' . $endDate . '.csv';
-        $headers  = [
-            'Content-Type'        => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-        ];
-
-        $callback = function () use ($rows, $allPaymentMethods, $cashPoints) {
-            $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Date', 'Bill Ref', 'Service', 'Cash Point', 'Payment Method', 'Amount (₦)']);
-            foreach ($rows as $row) {
-                $method = is_numeric($row->payment_method)
-                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
-                    : ($row->payment_method ?? 'Unknown');
-                fputcsv($handle, [
-                    Carbon::parse($row->created_at)->format('d/m/Y H:i'),
-                    $row->bill_ref,
-                    $row->service ?? '',
-                    $cashPoints[$row->cashpoint_id] ?? 'Unknown',
-                    $method,
-                    number_format($row->paying_amount, 2),
-                ]);
-            }
-            fclose($handle);
-        };
-
-        return response()->stream($callback, 200, $headers);
-    }
-
-    public function exportCashierEndOfDay(Request $request)
-    {
-        $date        = $request->input('date', Carbon::now()->toDateString());
-        $cashpointId = $request->input('cashpoint_id');
-        $userId      = $request->input('user_id');
-        $isSuperAdmin = auth()->user()->hasRole('super-admin');
-
-        $allPaymentMethods = PaymentMethod::pluck('name', 'id');
-        $cashPoints        = CashPoint::pluck('name', 'id');
-
-        $base = Payment::query()
-            ->join('billings', 'payments.billing_id', '=', 'billings.id')
-            ->join('users', 'payments.user_id', '=', 'users.id')
-            ->whereBetween('payments.created_at', [$date . ' 00:00:00', $date . ' 23:59:59']);
-
-        if (!$isSuperAdmin) {
-            $base->where('billings.branch_id', session('active_branch_id'));
-        }
-
-        if ($cashpointId) $base->where('payments.cashpoint_id', $cashpointId);
-        if ($userId)      $base->where('payments.user_id', $userId);
-
-        $rows = (clone $base)
-            ->selectRaw('payments.bill_ref, payments.paying_amount, payments.payment_method, payments.cashpoint_id, payments.created_at, billings.service, users.firstname, users.lastname')
-            ->orderBy('payments.created_at')
-            ->get();
-
-        $filename = 'cashier_end_of_day_' . $date . '.csv';
-        $headers  = [
-            'Content-Type'        => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-        ];
-
-        $callback = function () use ($rows, $allPaymentMethods, $cashPoints) {
-            $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Time', 'Bill Ref', 'Service', 'Cashier', 'Cash Point', 'Payment Method', 'Amount (₦)']);
-            foreach ($rows as $row) {
-                $method = is_numeric($row->payment_method)
-                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
-                    : ($row->payment_method ?? 'Unknown');
-                fputcsv($handle, [
-                    Carbon::parse($row->created_at)->format('d/m/Y H:i'),
-                    $row->bill_ref,
-                    $row->service ?? '',
-                    $row->firstname . ' ' . $row->lastname,
-                    $cashPoints[$row->cashpoint_id] ?? 'Unknown',
-                    $method,
-                    number_format($row->paying_amount, 2),
-                ]);
-            }
-            fclose($handle);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return view('reports.cashpoint-revenue', array_merge($data, $this->financialContext($filter), [
+            'columns' => $this->detailColumns('cashpoint-revenue'),
+            'filterFields' => [$this->field('cashpoint_id', 'Cash Point', $this->cashPointOptions())],
+            'cashpointChart' => $this->barChart('Revenue by Cash Point', $data['revenue_by_cashpoint'], 'cashpoint_name', 'total'),
+        ]));
     }
 
     public function cashierEndOfDay(Request $request)
     {
-        $date        = $request->input('date', Carbon::now()->toDateString());
-        $cashpointId = $request->input('cashpoint_id');
-        $userId      = $request->input('user_id');
-        $isSuperAdmin = auth()->user()->hasRole('super-admin');
+        $filter = ReportFilter::fromDateRequest($request);
+        $data = $this->reports->get('cashier-end-of-day')->run($filter);
 
-        $cashPoints = CashPoint::orderBy('name')->get();
-        $allPaymentMethods = PaymentMethod::pluck('name', 'id');
+        return view('reports.cashier-end-of-day', array_merge($data, $this->financialContext($filter), [
+            'columns' => $this->detailColumns('cashier-end-of-day'),
+            'filterFields' => [
+                $this->field('cashpoint_id', 'Cash Point', $this->cashPointOptions()),
+                $this->field('user_id', 'Cashier', $this->cashierOptions()),
+            ],
+            'methodChart' => $this->donutChart('Payment Method Breakdown', $data['method_breakdown'], 'method_name', 'total'),
+        ]));
+    }
 
-        $base = Payment::query()
-            ->join('billings', 'payments.billing_id', '=', 'billings.id')
-            ->join('users', 'payments.user_id', '=', 'users.id')
-            ->whereBetween('payments.created_at', [$date . ' 00:00:00', $date . ' 23:59:59']);
+    public function cancelledBills(Request $request)
+    {
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('billing.cancelled')->run($filter);
 
-        if (!$isSuperAdmin) {
-            $base->where('billings.branch_id', session('active_branch_id'));
+        return view('reports.cancelled-bills', array_merge($data, $this->financialContext($filter), [
+            'columns' => $this->detailColumns('billing.cancelled'),
+            'filterFields' => [$this->field('service', 'Service', $this->serviceOptions())],
+        ]));
+    }
+
+    public function cancelledBillDetails(Billing $billing)
+    {
+        $this->ensureBillingVisible($billing);
+
+        $billing->load(['plan', 'payments.cashPoint']);
+
+        // billings.user_id stores patients.id (see BillingService::createCharge).
+        $patient = \App\Models\Patient::with('user')->find($billing->user_id);
+        $patientName = trim(
+            (optional(optional($patient)->user)->firstname ?? '').' '.
+            (optional(optional($patient)->user)->lastname ?? '')
+        );
+
+        return response()->json([
+            'id' => $billing->id,
+            'bill_ref' => $billing->bill_ref,
+            'service' => $billing->service,
+            'status' => $billing->status,
+            'amount' => (float) $billing->amount,
+            'payable_amount' => (float) ($billing->payable_amount ?? $billing->amount),
+            'written_off_amount' => (float) $billing->written_off_amount,
+            'cancelled_reason' => $billing->cancelled_reason,
+            'cancelled_at' => optional($billing->updated_at)->toDateTimeString(),
+            'created_at' => optional($billing->created_at)->toDateTimeString(),
+            'patient_name' => $patientName !== '' ? $patientName : null,
+            'hospital_no' => optional($patient)->hospital_no,
+            'plan' => optional($billing->plan)->name,
+            'payments' => $billing->payments->map(fn ($payment) => [
+                'date' => optional($payment->created_at)->toDateTimeString(),
+                'cash_point' => optional($payment->cashPoint)->name,
+                'amount' => (float) $payment->paying_amount,
+                'method' => $payment->payment_method,
+            ])->values(),
+        ]);
+    }
+
+    public function cancelledBillPrint(Billing $billing)
+    {
+        $this->ensureBillingVisible($billing);
+
+        $billing->load(['plan', 'payments.cashPoint']);
+
+        return view('reports.cancelled-bill-print', [
+            'billing' => $billing,
+            'patient' => \App\Models\Patient::with('user')->find($billing->user_id),
+            'settings' => BranchSettingsService::resolve($billing->branch_id),
+        ]);
+    }
+
+    public function enrollees(Request $request)
+    {
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('billing.enrollees')->run($filter);
+        $options = $this->dropdownOptions();
+
+        return view('reports.enrollees', array_merge($data, $this->financialContext($filter), [
+            'columns' => $this->detailColumns('billing.enrollees'),
+            'filterFields' => [
+                $this->field('plan_id', 'Plan', $options['plans']),
+                $this->field('dependent', 'Dependent', ['Yes' => 'Yes', 'No' => 'No']),
+            ],
+        ]));
+    }
+
+    /**
+     * Laravel Excel export for any detailed report. It reuses the registry
+     * query through ReportFilter::forExport() so the workbook contains exactly
+     * the rows (and therefore totals) shown on the page.
+     */
+    public function exportReport(string $report, Request $request)
+    {
+        abort_unless(in_array($report, $this->exportableReports(), true), 404);
+
+        $filter = $report === 'cashier-end-of-day'
+            ? ReportFilter::fromDateRequest($request)
+            : ReportFilter::fromRequest($request);
+
+        $rows = $this->reports->exportRows($report, $filter);
+        $columns = $this->detailColumns($report);
+
+        abort_if($columns === [], 404);
+
+        $filename = \Illuminate\Support\Str::slug($report).'_'.
+            $filter->start->format('Ymd').'_'.$filter->end->format('Ymd').'.xlsx';
+
+        return Excel::download(
+            new ReportExport($rows, $columns, $this->reports->get($report)->label),
+            $filename,
+        );
+    }
+
+    /**
+     * Legacy streamed CSV endpoints. They now read the same registry rows as
+     * the pages and the Excel exports, so their totals cannot drift.
+     */
+    public function exportRevenue(Request $request)
+    {
+        $filter = ReportFilter::fromRequest($request);
+        $rows = $this->reports->exportRows('revenue', $filter);
+
+        return $this->streamCsv(
+            'revenue_'.$filter->start->toDateString().'_to_'.$filter->end->toDateString().'.csv',
+            ['Date', 'Bill Ref', 'Service', 'Cash Point', 'Payment Method', 'Amount (₦)'],
+            $rows,
+            fn ($row) => [
+                Carbon::parse($row->created_at)->format('d/m/Y H:i'),
+                $row->bill_ref,
+                $row->service ?? '',
+                $row->cashpoint_name ?? 'Unknown',
+                $row->method_name ?? 'Unknown',
+                number_format((float) $row->paying_amount, 2),
+            ],
+        );
+    }
+
+    public function exportCashierEndOfDay(Request $request)
+    {
+        $filter = ReportFilter::fromDateRequest($request);
+        $rows = $this->reports->exportRows('cashier-end-of-day', $filter);
+
+        return $this->streamCsv(
+            'cashier_end_of_day_'.$filter->start->toDateString().'.csv',
+            ['Time', 'Bill Ref', 'Service', 'Cashier', 'Cash Point', 'Payment Method', 'Amount (₦)'],
+            $rows,
+            fn ($row) => [
+                Carbon::parse($row->created_at)->format('d/m/Y H:i'),
+                $row->bill_ref,
+                $row->service ?? '',
+                trim(($row->firstname ?? '').' '.($row->lastname ?? '')),
+                $row->cashpoint_name ?? 'Unknown',
+                $row->method_name ?? 'Unknown',
+                number_format((float) $row->paying_amount, 2),
+            ],
+        );
+    }
+
+    /** @param \Illuminate\Support\Collection<int, mixed> $rows */
+    private function streamCsv(string $filename, array $headings, $rows, callable $map)
+    {
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ];
+
+        return response()->stream(function () use ($headings, $rows, $map) {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, $headings);
+            foreach ($rows as $row) {
+                fputcsv($handle, $map($row));
+            }
+            fclose($handle);
+        }, 200, $headers);
+    }
+
+    /** @return array<string, mixed> */
+    private function financialContext(ReportFilter $filter): array
+    {
+        return [
+            'filter' => $filter,
+            'start_date' => $filter->start,
+            'end_date' => $filter->end,
+            'branches' => $filter->isSuperAdmin() ? Branch::orderBy('name')->get() : collect(),
+            'is_super_admin' => $filter->isSuperAdmin(),
+            'cash_points' => CashPoint::orderBy('name')->get(),
+            'payment_methods' => PaymentMethod::orderBy('name')->get(),
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function serviceOptions(): array
+    {
+        return [
+            'consultations' => 'Consultations',
+            'laboratory' => 'Laboratory',
+            'radiology' => 'Radiology',
+            'procedures' => 'Procedures',
+            'pharmacy' => 'Pharmacy',
+            'consumable' => 'Consumables',
+            'Bed Fee' => 'Bed Fees',
+            'Antenatal Package' => 'Antenatal Packages',
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function billingStatusOptions(): array
+    {
+        return [
+            Billing::STATUS_UNPAID => 'Unpaid',
+            Billing::STATUS_PARTIALLY_PAID => 'Partially Paid',
+            Billing::STATUS_PAID => 'Paid',
+            Billing::STATUS_VOID => 'Void',
+        ];
+    }
+
+    /** @return array<int, string> */
+    private function cashPointOptions(): array
+    {
+        return CashPoint::orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    /** @return array<int, string> */
+    private function cashierOptions(): array
+    {
+        return User::orderBy('firstname')->limit(300)->get()
+            ->mapWithKeys(fn ($user) => [$user->id => trim($user->firstname.' '.$user->lastname)])
+            ->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function revenueFilterFields(ReportFilter $filter): array
+    {
+        return [
+            $this->field('cashpoint_id', 'Cash Point', $this->cashPointOptions()),
+            $this->field('payment_method_id', 'Payment Method', PaymentMethod::orderBy('name')->pluck('name', 'id')->all()),
+            $this->field('service', 'Service', $this->serviceOptions()),
+        ];
+    }
+
+    private function barChart(string $title, $rows, string $labelKey, string $valueKey)
+    {
+        $rows = collect($rows);
+
+        return LarapexChart::barChart()
+            ->setTitle($title)
+            ->addBar('Total', $rows->pluck($valueKey)->map(fn ($value) => (float) $value)->all())
+            ->setXAxis($rows->pluck($labelKey)->map(fn ($value) => (string) ($value ?: 'Unknown'))->all());
+    }
+
+    private function donutChart(string $title, $rows, string $labelKey, string $valueKey)
+    {
+        $rows = collect($rows);
+
+        return LarapexChart::donutChart()
+            ->setTitle($title)
+            ->setLabels($rows->pluck($labelKey)->map(fn ($value) => $value ?: 'Unknown')->all())
+            ->setDataset($rows->pluck($valueKey)->map(fn ($value) => (float) $value)->all());
+    }
+
+    private function ensureBillingVisible(Billing $billing): void
+    {
+        if (auth()->user()->hasRole('super-admin')) {
+            return;
         }
 
-        if ($cashpointId) $base->where('payments.cashpoint_id', $cashpointId);
-        if ($userId)      $base->where('payments.user_id', $userId);
-
-        // Summary per cashier (user)
-        $cashierSummary = (clone $base)
-            ->selectRaw('payments.user_id, users.firstname, users.lastname, payments.cashpoint_id, SUM(payments.paying_amount) as total, COUNT(*) as count')
-            ->groupBy('payments.user_id', 'users.firstname', 'users.lastname', 'payments.cashpoint_id')
-            ->get()
-            ->map(function ($row) use ($cashPoints) {
-                $row->cashpoint_name = optional($cashPoints->firstWhere('id', $row->cashpoint_id))->name ?? 'Unknown';
-                return $row;
-            });
-
-        // Detailed transactions
-        $transactions = (clone $base)
-            ->selectRaw('payments.id, payments.bill_ref, payments.paying_amount, payments.payment_method, payments.cashpoint_id, payments.created_at, payments.user_id, users.firstname, users.lastname, billings.service')
-            ->orderBy('payments.created_at')
-            ->get()
-            ->map(function ($row) use ($cashPoints, $allPaymentMethods) {
-                $row->cashpoint_name = optional($cashPoints->firstWhere('id', $row->cashpoint_id))->name ?? 'Unknown';
-                $row->method_name = is_numeric($row->payment_method)
-                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
-                    : ($row->payment_method ?? 'Unknown');
-                return $row;
-            });
-
-        // Payment method breakdown
-        $methodBreakdown = (clone $base)
-            ->selectRaw('payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
-            ->groupBy('payments.payment_method')
-            ->get()
-            ->map(function ($row) use ($allPaymentMethods) {
-                $row->method_name = is_numeric($row->payment_method)
-                    ? ($allPaymentMethods[$row->payment_method] ?? $row->payment_method)
-                    : ($row->payment_method ?? 'Unknown');
-                return $row;
-            });
-
-        // Cashier list for filter dropdown — all users
-        $cashiers = \App\Models\User::orderBy('firstname')->get();
-
-        $totalRevenue = (clone $base)->sum('payments.paying_amount');
-
-        return view('reports.cashier-end-of-day', [
-            'cash_points'      => $cashPoints,
-            'cashier_summary'  => $cashierSummary,
-            'transactions'     => $transactions,
-            'method_breakdown' => $methodBreakdown,
-            'total_revenue'    => $totalRevenue,
-            'cashiers'         => $cashiers,
-            'date'             => $date,
-            'cashpoint_id'     => $cashpointId,
-            'user_id'          => $userId,
-            'is_super_admin'   => $isSuperAdmin,
-        ]);
+        if ((int) $billing->branch_id !== (int) session('active_branch_id')) {
+            abort(404);
+        }
     }
 }

@@ -19,6 +19,7 @@
         :show-branch="$is_super_admin"
         :fields="$filterFields"
         :print="true"
+        :export="route('app.reports.export', array_merge(['report' => 'radiology'], request()->query()))"
     />
 
     <div class="row g-4 mb-4">

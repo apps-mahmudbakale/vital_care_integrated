@@ -14,6 +14,7 @@ use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\RadiologyRequest;
 use App\Models\VitalReading;
+use App\Support\Reports\PaymentMethodResolver;
 use App\Support\Reports\ReportFilter;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,12 +30,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class ReportRegistry
 {
-    private const PER_PAGE = ReportFilter::PER_PAGE;
-
     /** @var array<string, ReportDefinition> */
     private array $definitions = [];
 
-    public function __construct()
+    public function __construct(private PaymentMethodResolver $paymentMethods)
     {
         $this->registerDashboard();
         $this->registerGeneral();
@@ -42,6 +41,7 @@ final class ReportRegistry
         $this->registerLaboratory();
         $this->registerRadiology();
         $this->registerPharmacy();
+        $this->registerFinancial();
     }
 
     private function registerDashboard(): void
@@ -617,6 +617,406 @@ final class ReportRegistry
         ));
     }
 
+    /**
+     * Financial reports all start from the same payment query. Building it in
+     * one place is what keeps the revenue page, its cash-point breakdown, the
+     * cashier view and every export on the same branch/date/filter semantics.
+     */
+    private function paymentsBase(ReportFilter $filter): Builder
+    {
+        [$start, $end] = $filter->dateRange();
+
+        $query = Payment::query()
+            ->join('billings', 'payments.billing_id', '=', 'billings.id')
+            ->leftJoin('cash_points', 'payments.cashpoint_id', '=', 'cash_points.id')
+            ->leftJoin('branches', 'billings.branch_id', '=', 'branches.id')
+            ->whereBetween('payments.created_at', [$start, $end]);
+
+        $filter->applyBranchScope($query, 'billings.branch_id');
+
+        if ($filter->has('cashpoint_id')) {
+            $query->where('payments.cashpoint_id', $filter->get('cashpoint_id'));
+        }
+
+        if ($filter->has('service')) {
+            $query->where('billings.service', 'LIKE', $filter->get('service').'%');
+        }
+
+        if ($filter->has('payment_method_id')) {
+            $this->paymentMethods->applyFilter(
+                $query,
+                'payments.payment_method',
+                $filter->get('payment_method_id'),
+            );
+        }
+
+        return $query;
+    }
+
+    private function registerFinancial(): void
+    {
+        $this->register(new ReportDefinition(
+            key: 'billing',
+            label: 'Billing overview',
+            query: function (ReportFilter $filter): array {
+                [$start, $end] = $filter->dateRange();
+
+                $billingBase = Billing::query()
+                    ->leftJoin('patients', 'patients.id', '=', 'billings.user_id')
+                    ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+                    ->leftJoin('branches', 'billings.branch_id', '=', 'branches.id')
+                    ->whereBetween('billings.created_at', [$start, $end]);
+
+                $filter->applyBranchScope($billingBase, 'billings.branch_id');
+
+                if ($filter->has('status')) {
+                    $billingBase->where('billings.status', $filter->get('status'));
+                }
+
+                if ($filter->has('service')) {
+                    $billingBase->where('billings.service', 'LIKE', $filter->get('service').'%');
+                }
+
+                if ($filter->has('plan_id')) {
+                    $billingBase->where('billings.plan_id', $filter->get('plan_id'));
+                }
+
+                $paymentBase = $this->paymentsBase($filter);
+
+                $methodRows = (clone $paymentBase)
+                    ->selectRaw('payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
+                    ->groupBy('payments.payment_method')
+                    ->get();
+
+                $rows = (clone $billingBase)
+                    ->select([
+                        'billings.id as id',
+                        'billings.created_at',
+                        'billings.bill_ref',
+                        'billings.service',
+                        'billings.amount',
+                        'billings.payable_amount',
+                        'billings.status',
+                        'billings.branch_id',
+                        'branches.name as branch_name',
+                        'patients.hospital_no',
+                        'users.firstname',
+                        'users.lastname',
+                    ])
+                    ->orderByDesc('billings.created_at');
+
+                return [
+                    'total_billings' => (clone $billingBase)->sum('billings.amount'),
+                    'total_payments' => (clone $paymentBase)->sum('payments.paying_amount'),
+                    'outstanding_balance' => $filter
+                        ->applyBranchScope(Billing::query(), 'billings.branch_id')
+                        ->unsettled()
+                        ->sum('billings.amount'),
+                    'paid_billings' => (clone $billingBase)
+                        ->where('billings.status', Billing::STATUS_PAID)
+                        ->sum('billings.amount'),
+                    'unpaid_billings' => (clone $billingBase)->unsettled()->sum('billings.amount'),
+                    'billings_by_service' => (clone $billingBase)
+                        ->selectRaw('billings.service, SUM(billings.amount) as total, COUNT(*) as count')
+                        ->groupBy('billings.service')
+                        ->orderByDesc('total')
+                        ->get(),
+                    'payments_by_method' => $this->paymentMethods->consolidate($methodRows),
+                    'daily_revenue' => (clone $paymentBase)
+                        ->selectRaw('DATE(payments.created_at) as date, SUM(payments.paying_amount) as total')
+                        ->groupBy('date')
+                        ->orderBy('date')
+                        ->get(),
+                    'rows' => $this->paginate($rows, $filter),
+                ];
+            },
+            columns: ['Date', 'Ref', 'Patient', 'Service', 'Amount', 'Status'],
+            view: 'reports.billing',
+        ));
+
+        $this->register(new ReportDefinition(
+            key: 'revenue',
+            label: 'Revenue report',
+            query: function (ReportFilter $filter): array {
+                $base = $this->paymentsBase($filter);
+
+                $methodRows = (clone $base)
+                    ->selectRaw('payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
+                    ->groupBy('payments.payment_method')
+                    ->get();
+
+                $rows = (clone $base)
+                    ->select([
+                        'payments.id as id',
+                        'payments.created_at',
+                        'payments.bill_ref',
+                        'payments.paying_amount',
+                        'payments.payment_method',
+                        'payments.cashpoint_id',
+                        'cash_points.name as cashpoint_name',
+                        'billings.service',
+                        'branches.name as branch_name',
+                    ])
+                    ->orderByDesc('payments.created_at');
+
+                return [
+                    'total_revenue' => (clone $base)->sum('payments.paying_amount'),
+                    'daily_revenue' => (clone $base)
+                        ->selectRaw('DATE(payments.created_at) as date, SUM(payments.paying_amount) as total')
+                        ->groupBy('date')
+                        ->orderBy('date')
+                        ->get(),
+                    'revenue_by_method' => $this->paymentMethods->consolidate($methodRows),
+                    'revenue_by_cashpoint' => (clone $base)
+                        ->selectRaw('payments.cashpoint_id, cash_points.name as cashpoint_name, SUM(payments.paying_amount) as total, COUNT(*) as count')
+                        ->groupBy('payments.cashpoint_id', 'cash_points.name')
+                        ->orderByDesc('total')
+                        ->get(),
+                    'revenue_by_service' => (clone $base)
+                        ->selectRaw('billings.service, SUM(payments.paying_amount) as total, COUNT(*) as count')
+                        ->groupBy('billings.service')
+                        ->orderByDesc('total')
+                        ->get(),
+                    'rows' => $this->withMethodNames($this->paginate($rows, $filter)),
+                ];
+            },
+            columns: ['Date', 'Ref', 'Patient', 'Service', 'Cash Point', 'Method', 'Amount'],
+            view: 'reports.revenue',
+        ));
+
+        $this->register(new ReportDefinition(
+            key: 'cashpoint-revenue',
+            label: 'Cash point revenue',
+            query: function (ReportFilter $filter): array {
+                $base = $this->paymentsBase($filter);
+
+                $methodRows = (clone $base)
+                    ->selectRaw('payments.cashpoint_id, cash_points.name as cashpoint_name, payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
+                    ->groupBy('payments.cashpoint_id', 'cash_points.name', 'payments.payment_method')
+                    ->get();
+
+                $rows = (clone $base)
+                    ->select([
+                        'payments.id as id',
+                        'payments.created_at',
+                        'payments.bill_ref',
+                        'payments.paying_amount',
+                        'payments.payment_method',
+                        'payments.cashpoint_id',
+                        'cash_points.name as cashpoint_name',
+                        'billings.service',
+                        'branches.name as branch_name',
+                    ])
+                    ->orderByDesc('payments.created_at');
+
+                return [
+                    'total_revenue' => (clone $base)->sum('payments.paying_amount'),
+                    'revenue_by_cashpoint' => (clone $base)
+                        ->selectRaw('payments.cashpoint_id, cash_points.name as cashpoint_name, SUM(payments.paying_amount) as total, COUNT(*) as count')
+                        ->groupBy('payments.cashpoint_id', 'cash_points.name')
+                        ->orderByDesc('total')
+                        ->get(),
+                    'daily_by_cashpoint' => (clone $base)
+                        ->selectRaw('payments.cashpoint_id, cash_points.name as cashpoint_name, DATE(payments.created_at) as date, SUM(payments.paying_amount) as total, COUNT(*) as count')
+                        ->groupBy('payments.cashpoint_id', 'cash_points.name', 'date')
+                        ->orderBy('date')
+                        ->get(),
+                    'method_by_cashpoint' => $methodRows
+                        ->groupBy('cashpoint_id')
+                        ->flatMap(function (Collection $group) {
+                            return $this->paymentMethods->consolidate($group)->map(function ($row) use ($group) {
+                                $row->cashpoint_id = $group->first()->cashpoint_id;
+                                $row->cashpoint_name = $group->first()->cashpoint_name;
+
+                                return $row;
+                            });
+                        })
+                        ->values(),
+                    'rows' => $this->withMethodNames($this->paginate($rows, $filter)),
+                ];
+            },
+            columns: ['Date', 'Ref', 'Patient', 'Service', 'Cash Point', 'Method', 'Amount'],
+            view: 'reports.cashpoint-revenue',
+        ));
+
+        $this->register(new ReportDefinition(
+            key: 'cashier-end-of-day',
+            label: 'Cashier end of day',
+            query: function (ReportFilter $filter): array {
+                $base = $this->paymentsBase($filter)
+                    ->join('users', 'payments.user_id', '=', 'users.id');
+
+                if ($filter->has('user_id')) {
+                    $base->where('payments.user_id', $filter->get('user_id'));
+                }
+
+                $methodRows = (clone $base)
+                    ->selectRaw('payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
+                    ->groupBy('payments.payment_method')
+                    ->get();
+
+                $rows = (clone $base)
+                    ->select([
+                        'payments.id as id',
+                        'payments.created_at',
+                        'payments.bill_ref',
+                        'payments.paying_amount',
+                        'payments.payment_method',
+                        'payments.cashpoint_id',
+                        'payments.user_id',
+                        'cash_points.name as cashpoint_name',
+                        'users.firstname',
+                        'users.lastname',
+                        'billings.service',
+                        'branches.name as branch_name',
+                    ])
+                    ->orderByDesc('payments.created_at');
+
+                return [
+                    'date' => $filter->start->toDateString(),
+                    'total_revenue' => (clone $base)->sum('payments.paying_amount'),
+                    'cashier_summary' => (clone $base)
+                        ->selectRaw('payments.user_id, users.firstname, users.lastname, payments.cashpoint_id, cash_points.name as cashpoint_name, SUM(payments.paying_amount) as total, COUNT(*) as count')
+                        ->groupBy('payments.user_id', 'users.firstname', 'users.lastname', 'payments.cashpoint_id', 'cash_points.name')
+                        ->get(),
+                    'method_breakdown' => $this->paymentMethods->consolidate($methodRows),
+                    'rows' => $this->withMethodNames($this->paginate($rows, $filter)),
+                ];
+            },
+            columns: ['Time', 'Ref', 'Patient', 'Service', 'Cashier', 'Cash Point', 'Method', 'Amount'],
+            view: 'reports.cashier-end-of-day',
+        ));
+
+        $this->register(new ReportDefinition(
+            key: 'billing.cancelled',
+            label: 'Cancelled bills',
+            query: function (ReportFilter $filter): array {
+                [$start, $end] = $filter->dateRange();
+
+                // There is no cancelled_at column; a void flip updates
+                // updated_at, so that is the closest available cancellation time.
+                $base = Billing::query()
+                    ->leftJoin('patients', 'patients.id', '=', 'billings.user_id')
+                    ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+                    ->leftJoin('branches', 'billings.branch_id', '=', 'branches.id')
+                    ->where('billings.status', Billing::STATUS_VOID)
+                    ->whereBetween('billings.updated_at', [$start, $end]);
+
+                $filter->applyBranchScope($base, 'billings.branch_id');
+
+                if ($filter->has('service')) {
+                    $base->where('billings.service', 'LIKE', $filter->get('service').'%');
+                }
+
+                if ($filter->has('plan_id')) {
+                    $base->where('billings.plan_id', $filter->get('plan_id'));
+                }
+
+                $rows = (clone $base)
+                    ->select([
+                        'billings.id as id',
+                        'billings.updated_at as cancelled_at',
+                        'billings.bill_ref',
+                        'billings.service',
+                        'billings.amount',
+                        'billings.payable_amount',
+                        'billings.written_off_amount',
+                        'billings.cancelled_reason',
+                        'billings.status',
+                        'billings.branch_id',
+                        'branches.name as branch_name',
+                        'patients.hospital_no',
+                        'users.firstname',
+                        'users.lastname',
+                    ])
+                    ->orderByDesc('billings.updated_at');
+
+                return [
+                    'total_cancelled' => (clone $base)->count('billings.id'),
+                    'total_amount' => (clone $base)->sum('billings.amount'),
+                    'total_written_off' => (clone $base)->sum('billings.written_off_amount'),
+                    'cancelled_by_service' => (clone $base)
+                        ->selectRaw('billings.service, COUNT(*) as count, SUM(billings.amount) as total')
+                        ->groupBy('billings.service')
+                        ->orderByDesc('total')
+                        ->get(),
+                    'rows' => $this->paginate($rows, $filter),
+                ];
+            },
+            columns: ['Cancelled', 'Ref', 'Patient', 'Service', 'Amount', 'Written Off', 'Reason', 'Status'],
+            view: 'reports.cancelled-bills',
+        ));
+
+        $this->register(new ReportDefinition(
+            key: 'billing.enrollees',
+            label: 'Insurance enrollees',
+            query: function (ReportFilter $filter): array {
+                // A current roster, not a date-bound series.
+                $base = Patient::query()
+                    ->join('hmo_plans', 'patients.hmo_plan_id', '=', 'hmo_plans.id')
+                    ->leftJoin('hmo_groups', 'hmo_plans.hmo_id', '=', 'hmo_groups.id')
+                    ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+                    ->leftJoin('branches', 'patients.branch_id', '=', 'branches.id')
+                    ->whereNotNull('patients.hmo_plan_id');
+
+                $filter->applyBranchScope($base, 'patients.branch_id');
+
+                $this->applyFilters($base, $filter, [
+                    'plan_id' => 'patients.hmo_plan_id',
+                    'dependent' => 'patients.dependent',
+                ]);
+
+                $rows = (clone $base)
+                    ->select([
+                        'patients.id as id',
+                        'patients.hospital_no',
+                        'patients.member_no',
+                        'patients.dependent',
+                        'patients.plan_valid_from',
+                        'patients.plan_valid_to',
+                        'patients.branch_id',
+                        'branches.name as branch_name',
+                        'users.firstname',
+                        'users.lastname',
+                        'hmo_plans.name as plan_name',
+                        'hmo_groups.name as hmo_name',
+                    ])
+                    ->orderBy('hmo_groups.name')
+                    ->orderBy('hmo_plans.name')
+                    ->orderBy('users.lastname');
+
+                return [
+                    'total_enrollees' => (clone $base)->count('patients.id'),
+                    'primary_count' => (clone $base)
+                        ->whereRaw("LOWER(COALESCE(patients.dependent, 'no')) <> 'yes'")
+                        ->count('patients.id'),
+                    'dependent_count' => (clone $base)
+                        ->whereRaw("LOWER(patients.dependent) = 'yes'")
+                        ->count('patients.id'),
+                    'groups' => (clone $base)
+                        ->selectRaw('hmo_groups.name as hmo_name, hmo_plans.name as plan_name, COUNT(*) as count')
+                        ->groupBy('hmo_groups.name', 'hmo_plans.name')
+                        ->orderBy('hmo_groups.name')
+                        ->orderBy('hmo_plans.name')
+                        ->get(),
+                    'rows' => $this->paginate($rows, $filter),
+                ];
+            },
+            columns: ['Patient', 'Hospital No', 'Member No', 'Plan', 'HMO', 'Dependent', 'Valid From', 'Valid To'],
+            view: 'reports.enrollees',
+        ));
+    }
+
+    /** Attach the resolved method name to every row of a paginator. */
+    private function withMethodNames(LengthAwarePaginator $paginator): LengthAwarePaginator
+    {
+        return $paginator->through(function ($row) {
+            $row->method_name = $this->paymentMethods->name($row->payment_method ?? null);
+
+            return $row;
+        });
+    }
+
     /** @param array<string, string> $columns filter key => qualified column */
     private function applyFilters(Builder $query, ReportFilter $filter, array $columns): void
     {
@@ -629,7 +1029,24 @@ final class ReportRegistry
 
     private function paginate(Builder|\Illuminate\Database\Query\Builder $query, ReportFilter $filter): LengthAwarePaginator
     {
-        return $query->paginate(self::PER_PAGE, ['*'], 'page', $filter->page);
+        return $query->paginate($filter->perPage, ['*'], 'page', $filter->page);
+    }
+
+    /**
+     * Every row of a report, using the same query the page runs.
+     *
+     * @return Collection<int, mixed>
+     */
+    public function exportRows(string $key, ReportFilter $filter): Collection
+    {
+        $result = $this->get($key)->run($filter->forExport());
+        $rows = is_array($result) ? ($result['rows'] ?? []) : $result;
+
+        if ($rows instanceof LengthAwarePaginator) {
+            $rows = $rows->items();
+        }
+
+        return collect($rows);
     }
 
     public function register(ReportDefinition $definition): void

@@ -133,6 +133,10 @@
                     <a href="{{ route('app.reports.billing') }}" class="btn btn-danger w-100">
                         <i class="ti tabler-eye me-1"></i> View Report
                     </a>
+                    <div class="d-flex gap-2 mt-2">
+                        <a href="{{ route('app.reports.billing.cancelled') }}" class="btn btn-sm btn-label-danger flex-fill">Cancelled</a>
+                        <a href="{{ route('app.reports.billing.enrollees') }}" class="btn btn-sm btn-label-danger flex-fill">Enrollees</a>
+                    </div>
                 </div>
             </div>
         </div>

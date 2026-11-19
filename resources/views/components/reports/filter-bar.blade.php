@@ -7,6 +7,10 @@
     'fields' => [],
     'tab' => null,
     'showDates' => true,
+    'dateName' => 'start_date',
+    'showEndDate' => true,
+    'export' => null,
+    'exportCsv' => null,
 ])
 
 <div class="card mb-4">
@@ -18,13 +22,15 @@
 
             @if($showDates)
             <div class="col-md-2">
-                <label class="form-label">Start Date</label>
-                <input type="date" name="start_date" class="form-control" value="{{ $filter->start->toDateString() }}">
+                <label class="form-label">{{ $dateName === 'date' ? 'Date' : 'Start Date' }}</label>
+                <input type="date" name="{{ $dateName }}" class="form-control" value="{{ $filter->start->toDateString() }}">
             </div>
+            @if($showEndDate)
             <div class="col-md-2">
                 <label class="form-label">End Date</label>
                 <input type="date" name="end_date" class="form-control" value="{{ $filter->end->toDateString() }}">
             </div>
+            @endif
             @endif
 
             @if($showBranch)
@@ -59,6 +65,16 @@
                 <button type="button" class="btn btn-label-secondary" onclick="window.print()">
                     <i class="ti tabler-printer me-1"></i> Print
                 </button>
+                @endif
+                @if($export)
+                <a href="{{ $export }}" class="btn btn-success">
+                    <i class="ti tabler-file-spreadsheet me-1"></i> Excel
+                </a>
+                @endif
+                @if($exportCsv)
+                <a href="{{ $exportCsv }}" class="btn btn-label-success">
+                    <i class="ti tabler-file-text me-1"></i> CSV
+                </a>
                 @endif
             </div>
         </form>

@@ -41,9 +41,14 @@ final class ReportFilter
         'diagnosis_id',
         'doctor_id',
         'priority',
+        // Phase 3 financial/enrollee filters.
+        'dependent',
     ];
 
     public const PER_PAGE = 15;
+
+    /** A page size large enough to stream every row of a report for export. */
+    public const EXPORT_PER_PAGE = 100000;
 
     /** @param array<string, mixed> $filters */
     public function __construct(
@@ -52,6 +57,7 @@ final class ReportFilter
         public readonly ?int $branchId = null,
         public readonly array $filters = [],
         public readonly int $page = 1,
+        public readonly int $perPage = self::PER_PAGE,
     ) {}
 
     public static function fromRequest(
@@ -107,6 +113,38 @@ final class ReportFilter
             $branchId,
             $filters,
             max(1, (int) $page),
+        );
+    }
+
+    /**
+     * Build a single-day filter from a lone `date` input while keeping every
+     * other filter intact. Used by cashier end-of-day, whose URL has always
+     * been `?date=YYYY-MM-DD`.
+     */
+    public static function fromDateRequest(Request $request, string $key = 'date'): self
+    {
+        return self::fromRequest(
+            $request,
+            Carbon::today()->startOfDay(),
+            Carbon::today()->endOfDay(),
+            $key,
+            $key,
+        );
+    }
+
+    /**
+     * The same filters with every row on one page, so an export can reuse the
+     * exact query that produced the on-screen table.
+     */
+    public function forExport(): self
+    {
+        return new self(
+            $this->start,
+            $this->end,
+            $this->branchId,
+            $this->filters,
+            1,
+            self::EXPORT_PER_PAGE,
         );
     }
 

@@ -287,6 +287,31 @@ class DepartmentalReportsTest extends TestCase
         $this->assertSame(2, $registry->get('pharmacy.low_stock')->run($onlyA)->total() + $registry->get('pharmacy.expired')->run($onlyA)->total());
     }
 
+    public function test_departmental_exports_use_the_same_rows_as_the_pages(): void
+    {
+        $this->seedRequests($this->branchA);
+        $this->seedRequests($this->branchB);
+
+        $this->actingAs($this->branchUser);
+        session(['active_branch_id' => $this->branchA->id]);
+
+        $registry = app(ReportRegistry::class);
+
+        foreach (['laboratory', 'radiology', 'pharmacy'] as $report) {
+            $filter = ReportFilter::fromRequest(Request::create('/', 'GET'));
+            $rows = $registry->exportRows($report, $filter);
+
+            $response = $this->get(route('app.reports.export', ['report' => $report]));
+            $response->assertOk();
+            $this->assertStringContainsString('spreadsheetml', $response->headers->get('content-type'));
+            $this->assertSame($registry->get($report)->run($filter)['rows']->total(), $rows->count());
+            $this->assertSame(2, $rows->count());
+        }
+
+        $this->get(route('app.reports.export', ['report' => 'pharmacy.stock', 'store_id' => $this->storeA->id]))
+            ->assertOk();
+    }
+
     public function test_department_pages_render_detail_tables_without_cdn_chart_js(): void
     {
         $this->seedRequests($this->branchA);

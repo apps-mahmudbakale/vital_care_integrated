@@ -89,4 +89,34 @@ class ReportFilterTest extends TestCase
         $this->assertStringContainsString('"patients"."branch_id" = ?', $query->toSql());
         $this->assertContains(42, $query->getBindings());
     }
+
+    public function test_cashier_date_input_builds_a_single_full_day(): void
+    {
+        $filter = ReportFilter::fromDateRequest(Request::create('/', 'GET', ['date' => '2026-11-18']));
+
+        $this->assertSame('2026-11-18 00:00:00', $filter->start->toDateTimeString());
+        $this->assertSame('2026-11-18 23:59:59', $filter->end->toDateTimeString());
+    }
+
+    public function test_export_filter_keeps_every_filter_and_uses_one_large_page(): void
+    {
+        $filter = ReportFilter::fromRequest(Request::create('/', 'GET', [
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'branch_id' => '7',
+            'cashpoint_id' => '2',
+            'dependent' => 'Yes',
+            'page' => '4',
+        ]));
+
+        $export = $filter->forExport();
+
+        $this->assertSame($filter->start->toDateTimeString(), $export->start->toDateTimeString());
+        $this->assertSame($filter->end->toDateTimeString(), $export->end->toDateTimeString());
+        $this->assertSame(7, $export->branchId);
+        $this->assertSame($filter->filters, $export->filters);
+        $this->assertSame(1, $export->page);
+        $this->assertSame(ReportFilter::EXPORT_PER_PAGE, $export->perPage);
+        $this->assertSame(15, $filter->perPage);
+    }
 }

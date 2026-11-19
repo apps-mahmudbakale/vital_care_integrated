@@ -32,6 +32,9 @@
                             @case('datetime')
                                 {{ $value ? \Carbon\Carbon::parse($value)->format('Y-m-d H:i') : '—' }}
                                 @break
+                            @case('time')
+                                {{ $value ? \Carbon\Carbon::parse($value)->format('h:i A') : '—' }}
+                                @break
                             @case('number')
                                 {{ number_format((float) ($value ?? 0)) }}
                                 @break

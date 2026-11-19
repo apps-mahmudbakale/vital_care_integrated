@@ -21,6 +21,7 @@
         :fields="$filterFields"
         :tab="$tab"
         :print="true"
+        :export="route('app.reports.export', array_merge(['report' => 'general.'.$tab], request()->query()))"
     />
 
     <!-- Summary Cards -->

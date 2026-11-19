@@ -239,8 +239,13 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('/revenue', [\App\Http\Controllers\ReportController::class, 'revenue'])->name('revenue');
         Route::get('/cashpoint-revenue', [\App\Http\Controllers\ReportController::class, 'cashpointRevenue'])->name('cashpoint-revenue');
         Route::get('/cashier-end-of-day', [\App\Http\Controllers\ReportController::class, 'cashierEndOfDay'])->name('cashier-end-of-day');
+        Route::get('/billing/cancelled', [\App\Http\Controllers\ReportController::class, 'cancelledBills'])->name('billing.cancelled');
+        Route::get('/billing/cancelled/{billing}', [\App\Http\Controllers\ReportController::class, 'cancelledBillDetails'])->name('billing.cancelled.details');
+        Route::get('/billing/cancelled/{billing}/print', [\App\Http\Controllers\ReportController::class, 'cancelledBillPrint'])->name('billing.cancelled.print');
+        Route::get('/billing/enrollees', [\App\Http\Controllers\ReportController::class, 'enrollees'])->name('billing.enrollees');
         Route::get('/revenue/export', [\App\Http\Controllers\ReportController::class, 'exportRevenue'])->name('revenue.export');
         Route::get('/cashier-end-of-day/export', [\App\Http\Controllers\ReportController::class, 'exportCashierEndOfDay'])->name('cashier-end-of-day.export');
+        Route::get('/{report}/excel', [\App\Http\Controllers\ReportController::class, 'exportReport'])->name('export');
     });
 
     // Radiologists Routes
