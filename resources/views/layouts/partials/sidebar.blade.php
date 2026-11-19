@@ -272,7 +272,7 @@
                         <div>Billing</div>
                     </a>
                 </li>
-                <li class="menu-item {{ request()->is('app/insurance*') || request()->is('app/insurance') ? 'active' : '' }}">
+                <li class="menu-item {{ request()->is('app/insurance') || request()->is('app/insurance/bills') || request()->is('app/insurance/awaiting-review') ? 'active' : '' }}">
                     <a href="{{ route('app.insurance.bills') }}" class="menu-link">
                         <i class="icon-base ti tabler-file-invoice icon-22px me-3"></i>
                         <div>Insurance Bills</div>
@@ -282,6 +282,12 @@
                         @if($reviewQueue > 0)
                             <span class="badge bg-warning rounded-pill ms-auto">{{ $reviewQueue }}</span>
                         @endif
+                    </a>
+                </li>
+                <li class="menu-item {{ request()->is('app/insurance/debtors') ? 'active' : '' }}">
+                    <a href="{{ route('app.insurance.debtors') }}" class="menu-link">
+                        <i class="icon-base ti tabler-scale icon-22px me-3"></i>
+                        <div>Insurance Debtors</div>
                     </a>
                 </li>
                 <li class="menu-item {{ request()->is('app/billing/sponsors*') ? 'active' : '' }}">

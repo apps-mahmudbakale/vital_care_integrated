@@ -139,6 +139,24 @@ class BillingService
         return (float) ($serviceable->price ?? 0);
     }
 
+    /**
+     * The plan's nursing component for a bed, or 0 when the plan leaves it unset.
+     * Unlike the generic price path this never falls back to the full bed rate.
+     */
+    public function nursingFeeFor(Model $bed, ?Patient $patient): float
+    {
+        $item = $this->serviceItemFor($bed);
+        $plan = $this->activePlanFor($patient);
+
+        if (!$item || !$plan) {
+            return 0.0;
+        }
+
+        $cost = ServiceItemCost::coveredFor($item, $plan);
+
+        return $cost ? (float) $cost->other : 0.0;
+    }
+
     public function serviceItemFor(?Model $serviceable): ?ServiceItem
     {
         if (!$serviceable) {
@@ -181,6 +199,7 @@ class BillingService
             'is_insurance_bill' => $breakdown->anyCovered(),
             'payer_id'          => $patient->id,
             'plan_id'           => $breakdown->planId,
+            'admission_id'      => $options['admission_id'] ?? null,
             'bill_ref'          => $billRef,
             'status'            => $breakdown->fullyCovered() ? Billing::STATUS_PAID : Billing::STATUS_UNPAID,
             'branch_id'         => $options['branch_id'] ?? $patient->branch_id ?? session('active_branch_id'),

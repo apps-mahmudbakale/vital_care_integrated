@@ -19,11 +19,12 @@ class SponsorBillingController extends Controller
         private SponsorSettlementService $settlement,
         private BillQueryService $bills,
     ) {
-        abort_unless(auth()->user()->can('read-billing'), 403);
     }
 
     public function index(Request $request)
     {
+        $this->authorizeBilling();
+
         $plans = HmoPlan::insurance()
             ->orderBy('name')
             ->get()
@@ -180,6 +181,8 @@ class SponsorBillingController extends Controller
 
     public function paymentReceipt(HmoPlan $plan, SponsorPayment $payment)
     {
+        $this->authorizeBilling();
+
         abort_unless($payment->plan_id === $plan->id, 404);
 
         $payment->load(['plan', 'allocations.billing.patient.user', 'paymentMethod', 'receiver']);
@@ -189,9 +192,16 @@ class SponsorBillingController extends Controller
 
     public function showInvoice(Invoice $invoice)
     {
+        $this->authorizeBilling();
+
         $invoice->load(['plan', 'lines.billing.patient.user', 'issuer']);
 
         return view('billing.sponsor-invoice', compact('invoice'));
+    }
+
+    private function authorizeBilling(): void
+    {
+        abort_unless(auth()->user()?->can('read-billing'), 403);
     }
 
     private function respond(Request $request, string $message, array $extra = [])

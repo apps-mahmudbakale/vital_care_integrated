@@ -71,6 +71,14 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('patients/{patient}/wallet/settle-credit', [\App\Http\Controllers\WalletController::class, 'settleCredit'])->name('patients.wallet.settle-credit');
     Route::get('patients/{patient}/wallet/transactions', [\App\Http\Controllers\WalletController::class, 'transactions'])->name('patients.wallet.transactions');
     Route::get('admissions/create/{patient}', [\App\Http\Controllers\AdmissionController::class, 'create'])->name('admissions.create');
+    Route::get('admissions/beds', [\App\Http\Controllers\AdmissionController::class, 'beds'])->name('admissions.beds');
+    Route::get('admissions/{admission}/assign-bed', [\App\Http\Controllers\AdmissionController::class, 'assignBedForm'])->name('admissions.assign-bed.form');
+    Route::post('admissions/{admission}/assign-bed', [\App\Http\Controllers\AdmissionController::class, 'assignBed'])->name('admissions.assign-bed');
+    Route::get('admissions/{admission}/history', [\App\Http\Controllers\AdmissionController::class, 'history'])->name('admissions.history');
+    Route::get('admissions/{admission}/certificate', [\App\Http\Controllers\AdmissionController::class, 'certificate'])->name('admissions.certificate');
+    Route::get('admissions/{admission}/discharge', [\App\Http\Controllers\AdmissionController::class, 'dischargeForm'])->name('admissions.discharge.form');
+    Route::post('admissions/{admission}/discharge', [\App\Http\Controllers\AdmissionController::class, 'discharge'])->name('admissions.discharge');
+    Route::post('admissions/{admission}/critical', [\App\Http\Controllers\AdmissionController::class, 'setCritical'])->name('admissions.critical');
     Route::resource('admissions', \App\Http\Controllers\AdmissionController::class)->except(['create']);
     Route::get('procedure-orders/create/{patient}', [\App\Http\Controllers\ProcedureOrderController::class, 'create'])->name('procedure-orders.create');
     Route::resource('procedure-orders', \App\Http\Controllers\ProcedureOrderController::class)->except(['create']);
