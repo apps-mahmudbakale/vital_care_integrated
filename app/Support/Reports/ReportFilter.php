@@ -43,6 +43,12 @@ final class ReportFilter
         'priority',
         // Phase 3 financial/enrollee filters.
         'dependent',
+        // Phase 5 specialty report filters.
+        'package_id',
+        'enrollment_id',
+        'station_id',
+        'machine_id',
+        'procedure_id',
     ];
 
     public const PER_PAGE = 15;

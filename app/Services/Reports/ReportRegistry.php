@@ -3,15 +3,24 @@
 namespace App\Services\Reports;
 
 use App\Models\Admission;
+use App\Models\AntenatalEnrollment;
+use App\Models\AntenatalVisit;
 use App\Models\Billing;
 use App\Models\CheckIn;
+use App\Models\DentalProcedurePerformed;
+use App\Models\DentalRecord;
 use App\Models\Diagnosis;
 use App\Models\DrugBatch;
 use App\Models\DrugRequest;
+use App\Models\DialysisSession;
 use App\Models\LabRequest;
+use App\Models\OphthalmologyProcedurePerformed;
+use App\Models\OphthalmologyRecord;
 use App\Models\OnlineConsultation;
 use App\Models\Patient;
 use App\Models\Payment;
+use App\Models\RadiologistEarning;
+use App\Models\RadiologistProfile;
 use App\Models\RadiologyRequest;
 use App\Models\VitalReading;
 use App\Support\Reports\PaymentMethodResolver;
@@ -42,6 +51,7 @@ final class ReportRegistry
         $this->registerRadiology();
         $this->registerPharmacy();
         $this->registerFinancial();
+        $this->registerPhase5();
     }
 
     private function registerDashboard(): void
@@ -1007,6 +1017,600 @@ final class ReportRegistry
         ));
     }
 
+    private function registerPhase5(): void
+    {
+        $this->registerDental();
+        $this->registerOphthalmology();
+        $this->registerAntenatal();
+        $this->registerDialysis();
+        $this->registerRadiologists();
+    }
+
+    private function registerRadiologists(): void
+    {
+        $this->register(new ReportDefinition(
+            key: 'radiologists',
+            label: 'Radiologists report',
+            query: function (ReportFilter $filter): array {
+                [$start, $end] = $filter->dateRange();
+
+                $earnings = RadiologistEarning::query()
+                    ->whereBetween('radiologist_earnings.created_at', [$start, $end]);
+
+                $rows = (clone $earnings)
+                    ->leftJoin('radiologist_profiles', 'radiologist_earnings.radiologist_profile_id', '=', 'radiologist_profiles.id')
+                    ->leftJoin('users', 'radiologist_profiles.user_id', '=', 'users.id')
+                    ->select([
+                        'radiologist_earnings.id as id',
+                        'radiologist_earnings.created_at',
+                        'radiologist_earnings.amount',
+                        'radiologist_earnings.status',
+                        'users.firstname',
+                        'users.lastname',
+                    ])
+                    ->orderByDesc('radiologist_earnings.created_at');
+
+                return [
+                    'total_radiologists' => RadiologistProfile::where('is_active', true)->count(),
+                    'total_reports' => (clone $earnings)->count(),
+                    'total_earnings' => (clone $earnings)->sum('radiologist_earnings.amount'),
+                    'paid_earnings' => (clone $earnings)->where('radiologist_earnings.status', 'paid')->sum('radiologist_earnings.amount'),
+                    'pending_earnings' => (clone $earnings)->where('radiologist_earnings.status', 'pending')->sum('radiologist_earnings.amount'),
+                    'radiologists_performance' => RadiologistProfile::with(['user', 'earnings' => function ($query) use ($start, $end) {
+                        $query->whereBetween('created_at', [$start, $end]);
+                    }])
+                        ->get()
+                        ->map(function (RadiologistProfile $radiologist) {
+                            return [
+                                'name' => trim(($radiologist->user?->firstname ?? '').' '.($radiologist->user?->lastname ?? '')) ?: 'Unknown',
+                                'reports_count' => $radiologist->earnings->count(),
+                                'total_earnings' => (float) $radiologist->earnings->sum('amount'),
+                                'paid_earnings' => (float) $radiologist->earnings->where('status', 'paid')->sum('amount'),
+                                'pending_earnings' => (float) $radiologist->earnings->where('status', 'pending')->sum('amount'),
+                            ];
+                        })
+                        ->values(),
+                    'earnings_by_status' => (clone $earnings)
+                        ->selectRaw('radiologist_earnings.status, COUNT(*) as count, SUM(radiologist_earnings.amount) as total')
+                        ->groupBy('radiologist_earnings.status')
+                        ->get(),
+                    'daily_reports' => (clone $earnings)
+                        ->selectRaw('DATE(radiologist_earnings.created_at) as date, COUNT(*) as count, SUM(radiologist_earnings.amount) as total')
+                        ->groupBy('date')
+                        ->orderBy('date')
+                        ->get(),
+                    'rows' => $this->paginate($rows, $filter),
+                ];
+            },
+            columns: ['Recorded', 'Radiologist', 'Amount', 'Status'],
+            view: 'reports.radiologists',
+        ));
+    }
+
+    private function registerDental(): void
+    {
+        $this->register(new ReportDefinition(
+            key: 'dental',
+            label: 'Dental report',
+            query: function (ReportFilter $filter): array {
+                $base = $this->dentalBase($filter);
+                $procedures = (clone $base)->leftJoin(
+                    'dental_procedures_performed as dpp',
+                    'dpp.dental_record_id',
+                    '=',
+                    'dental_records.id'
+                );
+
+                return [
+                    'total_records' => (clone $base)->count('dental_records.id'),
+                    'unique_patients' => (clone $base)->distinct()->count('dental_records.patient_id'),
+                    'total_procedures' => (clone $procedures)->count('dpp.id'),
+                    'records_by_diagnosis' => (clone $base)
+                        ->selectRaw("COALESCE(dental_records.diagnosis, 'Not recorded') as label, COUNT(*) as count")
+                        ->groupBy('label')
+                        ->orderByDesc('count')
+                        ->get(),
+                    'daily_records' => (clone $base)
+                        ->selectRaw('DATE(dental_records.visit_date) as date, COUNT(*) as count')
+                        ->groupBy('date')
+                        ->orderBy('date')
+                        ->get(),
+                    'rows' => $this->paginate(
+                        (clone $base)->select($this->dentalColumns())->orderByDesc('dental_records.visit_date'),
+                        $filter
+                    ),
+                ];
+            },
+            columns: ['Visit Date', 'Patient', 'Hospital No', 'Clinician', 'Diagnosis', 'Treatment Plan'],
+            view: 'reports.dental',
+        ));
+
+        $this->register(new ReportDefinition(
+            key: 'dental.procedures',
+            label: 'Dental procedures',
+            query: function (ReportFilter $filter): LengthAwarePaginator {
+                [$start, $end] = $filter->dateRange();
+
+                $query = DentalProcedurePerformed::query()
+                    ->join('dental_records', 'dental_procedures_performed.dental_record_id', '=', 'dental_records.id')
+                    ->join('patients', 'dental_records.patient_id', '=', 'patients.id')
+                    ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+                    ->leftJoin('dental_procedures', 'dental_procedures_performed.procedure_id', '=', 'dental_procedures.id')
+                    ->whereNull('dental_records.deleted_at')
+                    ->whereBetween('dental_records.visit_date', [$start, $end])
+                    ->select([
+                        'dental_procedures_performed.id as id',
+                        'dental_records.visit_date',
+                        'patients.hospital_no',
+                        'users.firstname',
+                        'users.lastname',
+                        'dental_procedures.name as procedure_name',
+                        'dental_procedures_performed.tooth_number',
+                        'dental_procedures_performed.status',
+                        'dental_procedures_performed.notes',
+                    ]);
+
+                // The joined child tables do not carry a branch, so scope by
+                // the parent dental record exactly like the page-level report.
+                $filter->applyBranchScope($query, 'dental_records.branch_id');
+                $this->applyFilters($query, $filter, [
+                    'procedure_id' => 'dental_procedures_performed.procedure_id',
+                ]);
+                $this->applyStatusFilter($query, $filter, 'dental_procedures_performed.status');
+
+                return $this->paginate($query->orderByDesc('dental_records.visit_date'), $filter);
+            },
+            columns: ['Visit Date', 'Patient', 'Hospital No', 'Procedure', 'Tooth', 'Status', 'Notes'],
+        ));
+    }
+
+    private function registerOphthalmology(): void
+    {
+        $this->register(new ReportDefinition(
+            key: 'ophthalmology',
+            label: 'Ophthalmology report',
+            query: function (ReportFilter $filter): array {
+                $base = $this->ophthalmologyBase($filter);
+                $procedures = (clone $base)->leftJoin(
+                    'ophthalmology_procedures_performed as opp',
+                    'opp.ophthalmology_record_id',
+                    '=',
+                    'ophthalmology_records.id'
+                );
+
+                return [
+                    'total_records' => (clone $base)->count('ophthalmology_records.id'),
+                    'unique_patients' => (clone $base)->distinct()->count('ophthalmology_records.patient_id'),
+                    'total_procedures' => (clone $procedures)->count('opp.id'),
+                    'records_by_diagnosis' => (clone $base)
+                        ->selectRaw("COALESCE(ophthalmology_records.diagnosis, 'Not recorded') as label, COUNT(*) as count")
+                        ->groupBy('label')
+                        ->orderByDesc('count')
+                        ->get(),
+                    'daily_records' => (clone $base)
+                        ->selectRaw('DATE(ophthalmology_records.visit_date) as date, COUNT(*) as count')
+                        ->groupBy('date')
+                        ->orderBy('date')
+                        ->get(),
+                    'rows' => $this->paginate(
+                        (clone $base)->select($this->ophthalmologyColumns())->orderByDesc('ophthalmology_records.visit_date'),
+                        $filter
+                    ),
+                ];
+            },
+            columns: ['Visit Date', 'Patient', 'Hospital No', 'Clinician', 'Diagnosis', 'Treatment Plan'],
+            view: 'reports.ophthalmology',
+        ));
+
+        $this->register(new ReportDefinition(
+            key: 'ophthalmology.procedures',
+            label: 'Ophthalmology procedures',
+            query: function (ReportFilter $filter): LengthAwarePaginator {
+                [$start, $end] = $filter->dateRange();
+
+                $query = OphthalmologyProcedurePerformed::query()
+                    ->join('ophthalmology_records', 'ophthalmology_procedures_performed.ophthalmology_record_id', '=', 'ophthalmology_records.id')
+                    ->join('patients', 'ophthalmology_records.patient_id', '=', 'patients.id')
+                    ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+                    ->leftJoin('ophthalmology_procedures', 'ophthalmology_procedures_performed.procedure_id', '=', 'ophthalmology_procedures.id')
+                    ->whereNull('ophthalmology_records.deleted_at')
+                    ->whereBetween('ophthalmology_records.visit_date', [$start, $end])
+                    ->select([
+                        'ophthalmology_procedures_performed.id as id',
+                        'ophthalmology_records.visit_date',
+                        'patients.hospital_no',
+                        'users.firstname',
+                        'users.lastname',
+                        'ophthalmology_procedures.name as procedure_name',
+                        'ophthalmology_procedures_performed.status',
+                        'ophthalmology_procedures_performed.notes',
+                    ]);
+
+                $filter->applyBranchScope($query, 'ophthalmology_records.branch_id');
+                $this->applyFilters($query, $filter, [
+                    'procedure_id' => 'ophthalmology_procedures_performed.procedure_id',
+                ]);
+                $this->applyStatusFilter($query, $filter, 'ophthalmology_procedures_performed.status');
+
+                return $this->paginate($query->orderByDesc('ophthalmology_records.visit_date'), $filter);
+            },
+            columns: ['Visit Date', 'Patient', 'Hospital No', 'Procedure', 'Status', 'Notes'],
+        ));
+    }
+
+    private function registerAntenatal(): void
+    {
+        $this->register(new ReportDefinition(
+            key: 'antenatal',
+            label: 'Antenatal register',
+            query: function (ReportFilter $filter): array {
+                $base = $this->antenatalBase($filter);
+
+                return [
+                    'total_enrollments' => (clone $base)->count('antenatal_enrollments.id'),
+                    'active_enrollments' => (clone $base)->where('antenatal_enrollments.is_active', true)->count('antenatal_enrollments.id'),
+                    'completed_enrollments' => (clone $base)->where('antenatal_enrollments.is_active', false)->count('antenatal_enrollments.id'),
+                    'unique_patients' => (clone $base)->distinct()->count('antenatal_enrollments.patient_id'),
+                    'enrollments_by_package' => (clone $base)
+                        ->selectRaw('COALESCE(antenatal_packages.name, ?) as label, COUNT(*) as count', ['No package'])
+                        ->groupBy('label')
+                        ->orderByDesc('count')
+                        ->get(),
+                    'daily_enrollments' => (clone $base)
+                        ->selectRaw('DATE(antenatal_enrollments.start_date) as date, COUNT(*) as count')
+                        ->groupBy('date')
+                        ->orderBy('date')
+                        ->get(),
+                    'rows' => $this->paginate(
+                        (clone $base)->select($this->antenatalColumns())->orderByDesc('antenatal_enrollments.start_date'),
+                        $filter
+                    ),
+                ];
+            },
+            columns: ['Enrolled', 'Enrollment No', 'Patient', 'Hospital No', 'Package', 'LMP', 'EDD', 'Status'],
+            view: 'reports.antenatal',
+        ));
+
+        $this->register(new ReportDefinition(
+            key: 'antenatal.visits',
+            label: 'Antenatal visits',
+            query: function (ReportFilter $filter): LengthAwarePaginator {
+                [$start, $end] = $filter->dateRange();
+
+                $query = AntenatalVisit::query()
+                    ->join('antenatal_enrollments', 'antenatal_visits.antenatal_enrollment_id', '=', 'antenatal_enrollments.id')
+                    ->join('patients', 'antenatal_visits.patient_id', '=', 'patients.id')
+                    ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+                    ->leftJoin('users as authors', 'antenatal_visits.user_id', '=', 'authors.id')
+                    ->leftJoin('antenatal_packages', 'antenatal_enrollments.antenatal_package_id', '=', 'antenatal_packages.id')
+                    ->whereNull('antenatal_visits.deleted_at')
+                    ->whereBetween('antenatal_visits.visit_date', [$start, $end])
+                    ->select([
+                        'antenatal_visits.id as id',
+                        'antenatal_visits.visit_date',
+                        'antenatal_visits.visit_no',
+                        'antenatal_visits.status',
+                        'antenatal_visits.weight_kg',
+                        'antenatal_visits.systolic',
+                        'antenatal_visits.diastolic',
+                        'antenatal_visits.pulse',
+                        'antenatal_enrollments.enrollment_no',
+                        'patients.hospital_no',
+                        'users.firstname',
+                        'users.lastname',
+                        'authors.firstname as author_firstname',
+                        'authors.lastname as author_lastname',
+                        'antenatal_packages.name as package_name',
+                    ]);
+
+                $filter->applyBranchScope($query, 'antenatal_visits.branch_id');
+                $this->applyFilters($query, $filter, [
+                    'enrollment_id' => 'antenatal_visits.antenatal_enrollment_id',
+                    'package_id' => 'antenatal_enrollments.antenatal_package_id',
+                ]);
+                $this->applyStatusFilter($query, $filter, 'antenatal_visits.status');
+
+                return $this->paginate($query->orderByDesc('antenatal_visits.visit_date'), $filter);
+            },
+            columns: ['Visit', 'Enrollment', 'Patient', 'Hospital No', 'Package', 'Weight', 'BP', 'Pulse', 'Author', 'Status'],
+        ));
+    }
+
+    private function registerDialysis(): void
+    {
+        $this->register(new ReportDefinition(
+            key: 'dialysis',
+            label: 'Dialysis register',
+            query: function (ReportFilter $filter): array {
+                $base = $this->dialysisBase($filter);
+                $utilisation = $this->dialysisUtilisation($filter);
+
+                return array_merge($utilisation, [
+                    'rows' => $this->paginate(
+                        (clone $base)->select($this->dialysisColumns())->orderByDesc('dialysis_sessions.scheduled_at'),
+                        $filter
+                    ),
+                ]);
+            },
+            columns: ['Scheduled', 'Session No', 'Patient', 'Hospital No', 'Station', 'Machine', 'Status', 'Outcome', 'Amount'],
+            view: 'reports.dialysis',
+        ));
+
+        $this->register(new ReportDefinition(
+            key: 'dialysis.utilisation',
+            label: 'Dialysis utilisation',
+            query: function (ReportFilter $filter): array {
+                return $this->dialysisUtilisation($filter);
+            },
+            columns: ['Type', 'Resource', 'Sessions', 'Completed', 'Cancelled', 'Hours'],
+            view: 'reports.dialysis',
+        ));
+    }
+
+    /** Shared filtered query for the dental page and its procedure tab. */
+    private function dentalBase(ReportFilter $filter): Builder
+    {
+        [$start, $end] = $filter->dateRange();
+
+        $query = DentalRecord::query()
+            ->leftJoin('patients', 'dental_records.patient_id', '=', 'patients.id')
+            ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+            ->leftJoin('users as clinicians', 'dental_records.user_id', '=', 'clinicians.id')
+            ->leftJoin('branches', 'dental_records.branch_id', '=', 'branches.id')
+            ->whereBetween('dental_records.visit_date', [$start, $end]);
+
+        $filter->applyBranchScope($query, 'dental_records.branch_id');
+        $this->applyFilters($query, $filter, ['user_id' => 'dental_records.user_id']);
+
+        if ($filter->has('procedure_id')) {
+            $query->whereHas('proceduresPerformed', function ($procedure) use ($filter) {
+                $procedure->where('procedure_id', $filter->get('procedure_id'));
+            });
+        }
+
+        return $query;
+    }
+
+    /** @return array<int, string> */
+    private function dentalColumns(): array
+    {
+        return [
+            'dental_records.id as id',
+            'dental_records.visit_date',
+            'patients.hospital_no',
+            'users.firstname',
+            'users.lastname',
+            'clinicians.firstname as clinician_firstname',
+            'clinicians.lastname as clinician_lastname',
+            'dental_records.diagnosis',
+            'dental_records.treatment_plan',
+            'branches.name as branch_name',
+        ];
+    }
+
+    /** Shared filtered query for the ophthalmology page and its procedure tab. */
+    private function ophthalmologyBase(ReportFilter $filter): Builder
+    {
+        [$start, $end] = $filter->dateRange();
+
+        $query = OphthalmologyRecord::query()
+            ->leftJoin('patients', 'ophthalmology_records.patient_id', '=', 'patients.id')
+            ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+            ->leftJoin('users as clinicians', 'ophthalmology_records.user_id', '=', 'clinicians.id')
+            ->leftJoin('branches', 'ophthalmology_records.branch_id', '=', 'branches.id')
+            ->whereBetween('ophthalmology_records.visit_date', [$start, $end]);
+
+        $filter->applyBranchScope($query, 'ophthalmology_records.branch_id');
+        $this->applyFilters($query, $filter, ['user_id' => 'ophthalmology_records.user_id']);
+
+        if ($filter->has('procedure_id')) {
+            $query->whereHas('proceduresPerformed', function ($procedure) use ($filter) {
+                $procedure->where('procedure_id', $filter->get('procedure_id'));
+            });
+        }
+
+        return $query;
+    }
+
+    /** @return array<int, string> */
+    private function ophthalmologyColumns(): array
+    {
+        return [
+            'ophthalmology_records.id as id',
+            'ophthalmology_records.visit_date',
+            'patients.hospital_no',
+            'users.firstname',
+            'users.lastname',
+            'clinicians.firstname as clinician_firstname',
+            'clinicians.lastname as clinician_lastname',
+            'ophthalmology_records.diagnosis',
+            'ophthalmology_records.treatment_plan',
+            'branches.name as branch_name',
+        ];
+    }
+
+    /** Shared filtered query for the ANC register and visit tab. */
+    private function antenatalBase(ReportFilter $filter): Builder
+    {
+        [$start, $end] = $filter->dateRange();
+
+        $query = AntenatalEnrollment::query()
+            ->leftJoin('patients', 'antenatal_enrollments.patient_id', '=', 'patients.id')
+            ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+            ->leftJoin('antenatal_packages', 'antenatal_enrollments.antenatal_package_id', '=', 'antenatal_packages.id')
+            ->leftJoin('branches', 'antenatal_enrollments.branch_id', '=', 'branches.id')
+            ->whereBetween('antenatal_enrollments.start_date', [$start, $end]);
+
+        $filter->applyBranchScope($query, 'antenatal_enrollments.branch_id');
+        $this->applyFilters($query, $filter, ['package_id' => 'antenatal_enrollments.antenatal_package_id']);
+        $this->applyStatusFilter($query, $filter, 'antenatal_enrollments.is_active', true);
+
+        return $query;
+    }
+
+    /** @return array<int, string> */
+    private function antenatalColumns(): array
+    {
+        return [
+            'antenatal_enrollments.id as id',
+            'antenatal_enrollments.start_date',
+            'antenatal_enrollments.enrollment_no',
+            'patients.hospital_no',
+            'users.firstname',
+            'users.lastname',
+            'antenatal_packages.name as package_name',
+            'antenatal_enrollments.lmp',
+            DB::raw("CASE WHEN antenatal_enrollments.is_active = 1 THEN 'Active' ELSE 'Completed' END as status"),
+            'branches.name as branch_name',
+        ];
+    }
+
+    /** Shared filtered query for the dialysis register and utilisation tab. */
+    private function dialysisBase(ReportFilter $filter): Builder
+    {
+        [$start, $end] = $filter->dateRange();
+
+        $query = DialysisSession::query()
+            ->join('patients', 'dialysis_sessions.patient_id', '=', 'patients.id')
+            ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+            ->leftJoin('dialysis_stations', 'dialysis_sessions.station_id', '=', 'dialysis_stations.id')
+            ->leftJoin('dialysis_machines', 'dialysis_sessions.machine_id', '=', 'dialysis_machines.id')
+            ->leftJoin('branches', 'dialysis_sessions.branch_id', '=', 'branches.id')
+            ->whereBetween('dialysis_sessions.scheduled_at', [$start, $end]);
+
+        $filter->applyBranchScope($query, 'dialysis_sessions.branch_id');
+        $this->applyFilters($query, $filter, [
+            'station_id' => 'dialysis_sessions.station_id',
+            'machine_id' => 'dialysis_sessions.machine_id',
+        ]);
+        $this->applyStatusFilter($query, $filter, 'dialysis_sessions.status');
+
+        return $query;
+    }
+
+    /** @return array<int, string> */
+    private function dialysisColumns(): array
+    {
+        return [
+            'dialysis_sessions.id as id',
+            'dialysis_sessions.scheduled_at',
+            'dialysis_sessions.session_no',
+            'patients.hospital_no',
+            'users.firstname',
+            'users.lastname',
+            'dialysis_stations.name as station_name',
+            'dialysis_machines.serial_no as machine_serial',
+            'dialysis_sessions.status',
+            'dialysis_sessions.outcome',
+            'dialysis_sessions.amount_billed',
+            'dialysis_sessions.bill_ref',
+            'branches.name as branch_name',
+        ];
+    }
+
+    /**
+     * Utilisation is derived from the same filtered sessions as the register,
+     * so resource totals can never disagree with the detail table.
+     *
+     * @return array<string, mixed>
+     */
+    private function dialysisUtilisation(ReportFilter $filter): array
+    {
+        $sessions = (clone $this->dialysisBase($filter))
+            ->select([
+                'dialysis_sessions.id as id',
+                'dialysis_sessions.station_id',
+                'dialysis_sessions.machine_id',
+                'dialysis_sessions.started_at',
+                'dialysis_sessions.ended_at',
+                'dialysis_sessions.status',
+                'dialysis_sessions.outcome',
+                'dialysis_stations.name as station_name',
+                'dialysis_machines.serial_no as machine_serial',
+            ])
+            ->get();
+
+        $byStation = $sessions->groupBy(fn ($session) => $session->station_name ?: 'Unassigned')
+            ->map(fn (Collection $group) => [
+                'label' => $group->first()->station_name ?: 'Unassigned',
+                'sessions' => $group->count(),
+                'completed' => $group->where('status', DialysisSession::STATUS_COMPLETED)->count(),
+                'cancelled' => $group->where('status', DialysisSession::STATUS_CANCELLED)->count(),
+                'hours' => $this->sessionHours($group),
+            ])
+            ->sortByDesc('sessions')
+            ->values();
+
+        $byMachine = $sessions->groupBy(fn ($session) => $session->machine_serial ?: 'Unassigned')
+            ->map(fn (Collection $group) => [
+                'label' => $group->first()->machine_serial ?: 'Unassigned',
+                'sessions' => $group->count(),
+                'completed' => $group->where('status', DialysisSession::STATUS_COMPLETED)->count(),
+                'cancelled' => $group->where('status', DialysisSession::STATUS_CANCELLED)->count(),
+                'hours' => $this->sessionHours($group),
+            ])
+            ->sortByDesc('sessions')
+            ->values();
+
+        $outcomes = $sessions->groupBy(fn ($session) => $session->outcome ?: 'Not recorded')
+            ->map(fn (Collection $group, string $outcome) => [
+                'label' => $outcome,
+                'count' => $group->count(),
+            ])
+            ->sortByDesc('count')
+            ->values();
+
+        $rows = $byStation->map(fn (array $row) => ['type' => 'Station'] + $row)
+            ->concat($byMachine->map(fn (array $row) => ['type' => 'Machine'] + $row))
+            ->values();
+
+        return [
+            'sessions' => $sessions->count(),
+            'completed' => $sessions->where('status', DialysisSession::STATUS_COMPLETED)->count(),
+            'cancelled' => $sessions->where('status', DialysisSession::STATUS_CANCELLED)->count(),
+            'hours' => $this->sessionHours($sessions),
+            'by_station' => $byStation,
+            'by_machine' => $byMachine,
+            'outcomes' => $outcomes,
+            'rows' => $rows,
+        ];
+    }
+
+    /** @param Collection<int, mixed> $sessions */
+    private function sessionHours(Collection $sessions): float
+    {
+        return round($sessions->sum(function ($session) {
+            if (!$session->started_at || !$session->ended_at) {
+                return 0;
+            }
+
+            return max(0, $session->started_at->diffInMinutes($session->ended_at)) / 60;
+        }), 1);
+    }
+
+    /**
+     * `status=all` is the module reports' "no filter" value; boolean columns
+     * also accept the legacy 1/0 and active/completed wording.
+     */
+    private function applyStatusFilter(Builder $query, ReportFilter $filter, string $column, bool $boolean = false): void
+    {
+        if (!$filter->has('status') || $filter->get('status') === 'all') {
+            return;
+        }
+
+        $value = $filter->get('status');
+
+        if ($boolean) {
+            $truthy = ['1', 'true', 'active', 'completed'];
+
+            $query->where($column, in_array(strtolower((string) $value), $truthy, true));
+
+            return;
+        }
+
+        $query->where($column, $value);
+    }
+
     /** Attach the resolved method name to every row of a paginator. */
     private function withMethodNames(LengthAwarePaginator $paginator): LengthAwarePaginator
     {
@@ -1068,9 +1672,4 @@ final class ReportRegistry
         return $this->definitions[$key];
     }
 
-    /** @return Collection<int, ReportDefinition> */
-    public function all(): Collection
-    {
-        return collect(array_values($this->definitions));
-    }
 }

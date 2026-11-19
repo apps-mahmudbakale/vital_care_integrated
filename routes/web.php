@@ -243,6 +243,12 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('/billing/cancelled/{billing}', [\App\Http\Controllers\ReportController::class, 'cancelledBillDetails'])->name('billing.cancelled.details');
         Route::get('/billing/cancelled/{billing}/print', [\App\Http\Controllers\ReportController::class, 'cancelledBillPrint'])->name('billing.cancelled.print');
         Route::get('/billing/enrollees', [\App\Http\Controllers\ReportController::class, 'enrollees'])->name('billing.enrollees');
+        // Phase 5 specialty reports still require the owning module permission
+        // in addition to read-report; the controller repeats the gate.
+        Route::get('/dental', [\App\Http\Controllers\ReportController::class, 'dental'])->name('dental')->middleware('permission:read-dental');
+        Route::get('/ophthalmology', [\App\Http\Controllers\ReportController::class, 'ophthalmology'])->name('ophthalmology')->middleware('permission:read-ophthalmology');
+        Route::get('/antenatal', [\App\Http\Controllers\ReportController::class, 'antenatal'])->name('antenatal')->middleware('permission:read-antenatal');
+        Route::get('/dialysis', [\App\Http\Controllers\ReportController::class, 'dialysis'])->name('dialysis')->middleware('permission:read-dialysis');
         Route::get('/revenue/export', [\App\Http\Controllers\ReportController::class, 'exportRevenue'])->name('revenue.export');
         Route::get('/cashier-end-of-day/export', [\App\Http\Controllers\ReportController::class, 'exportCashierEndOfDay'])->name('cashier-end-of-day.export');
         Route::get('/{report}/excel', [\App\Http\Controllers\ReportController::class, 'exportReport'])->name('export');

@@ -20,7 +20,6 @@ final class ReportDefinition
         public readonly string $label,
         public readonly Closure $query,
         public readonly array $columns = [],
-        public readonly ?string $exportClass = null,
         public readonly ?string $view = null,
     ) {}
 

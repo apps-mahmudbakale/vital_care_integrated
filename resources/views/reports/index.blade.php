@@ -183,11 +183,93 @@
                         </div>
                     </div>
                     <p class="text-muted small mb-3">
-                        Antenatal register with payment state, visit summary export, printable visits and bill/order reconciliation.
+                        Antenatal enrollments and visits with package, status and branch filters, plus Excel exports.
                     </p>
                     <div class="d-flex gap-2">
-                        <a href="{{ route('app.antenatal.reports.register') }}" class="btn btn-info">Register</a>
-                        <a href="{{ route('app.antenatal.reports.visits') }}" class="btn btn-label-info">Visits</a>
+                        <a href="{{ route('app.reports.antenatal') }}" class="btn btn-info">Register</a>
+                        <a href="{{ route('app.reports.antenatal', ['tab' => 'visits']) }}" class="btn btn-label-info">Visits</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endcan
+
+        <!-- Dental Report -->
+        @can('read-dental')
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-primary">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="avatar avatar-lg me-3">
+                            <span class="avatar-initial rounded bg-label-primary">
+                                <i class="ti tabler-smile icon-lg"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h5 class="mb-0">Dental Report</h5>
+                            <small class="text-muted">Visits &amp; procedures</small>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        Dental visits, diagnoses and performed procedures with branch and clinician filters.
+                    </p>
+                    <a href="{{ route('app.reports.dental') }}" class="btn btn-primary w-100">
+                        <i class="ti tabler-eye me-1"></i> View Report
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endcan
+
+        <!-- Ophthalmology Report -->
+        @can('read-ophthalmology')
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-primary">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="avatar avatar-lg me-3">
+                            <span class="avatar-initial rounded bg-label-primary">
+                                <i class="ti tabler-eye icon-lg"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h5 class="mb-0">Ophthalmology Report</h5>
+                            <small class="text-muted">Eye clinic &amp; procedures</small>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        Eye clinic visits, diagnoses and performed procedures with Excel export.
+                    </p>
+                    <a href="{{ route('app.reports.ophthalmology') }}" class="btn btn-primary w-100">
+                        <i class="ti tabler-eye me-1"></i> View Report
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endcan
+
+        <!-- Dialysis Report -->
+        @can('read-dialysis')
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-warning">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="avatar avatar-lg me-3">
+                            <span class="avatar-initial rounded bg-label-warning">
+                                <i class="ti tabler-activity icon-lg"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h5 class="mb-0">Dialysis Report</h5>
+                            <small class="text-muted">Sessions &amp; utilisation</small>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        Session register, treatment hours and station/machine utilisation with export.
+                    </p>
+                    <div class="d-flex gap-2">
+                        <a href="{{ route('app.reports.dialysis') }}" class="btn btn-warning">Register</a>
+                        <a href="{{ route('app.reports.dialysis', ['tab' => 'utilisation']) }}" class="btn btn-label-warning">Utilisation</a>
                     </div>
                 </div>
             </div>

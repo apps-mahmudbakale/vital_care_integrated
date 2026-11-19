@@ -79,6 +79,28 @@ class ReportFilterTest extends TestCase
         $this->assertCount(14, $filter->filters);
     }
 
+    public function test_phase_five_specialty_filters_are_whitelisted(): void
+    {
+        $filter = ReportFilter::fromRequest(Request::create('/', 'GET', [
+            'package_id' => 2,
+            'enrollment_id' => 3,
+            'station_id' => 4,
+            'machine_id' => 5,
+            'procedure_id' => 6,
+            'status' => 'all',
+            'drop_table' => 'patients',
+        ]));
+
+        $this->assertSame(2, $filter->get('package_id'));
+        $this->assertSame(3, $filter->get('enrollment_id'));
+        $this->assertSame(4, $filter->get('station_id'));
+        $this->assertSame(5, $filter->get('machine_id'));
+        $this->assertSame(6, $filter->get('procedure_id'));
+        $this->assertSame('all', $filter->get('status'));
+        $this->assertNull($filter->get('drop_table'));
+        $this->assertCount(6, $filter->filters);
+    }
+
     public function test_branch_scope_uses_the_active_branch_for_regular_users(): void
     {
         $filter = ReportFilter::fromRequest(Request::create('/'));

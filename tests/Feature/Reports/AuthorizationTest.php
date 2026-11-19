@@ -28,6 +28,11 @@ class AuthorizationTest extends TestCase
         ['app.reports.cashier-end-of-day', []],
         ['app.reports.billing.cancelled', []],
         ['app.reports.billing.enrollees', []],
+        ['app.reports.dental', []],
+        ['app.reports.ophthalmology', []],
+        ['app.reports.antenatal', []],
+        ['app.reports.dialysis', []],
+        ['app.reports.export', ['report' => 'radiologists']],
         ['app.reports.revenue.export', []],
         ['app.reports.cashier-end-of-day.export', []],
         ['app.reports.export', ['report' => 'billing']],
@@ -41,6 +46,14 @@ class AuthorizationTest extends TestCase
         ['app.reports.export', ['report' => 'radiology']],
         ['app.reports.export', ['report' => 'pharmacy']],
         ['app.reports.export', ['report' => 'pharmacy.stock']],
+        ['app.reports.export', ['report' => 'dental']],
+        ['app.reports.export', ['report' => 'dental.procedures']],
+        ['app.reports.export', ['report' => 'ophthalmology']],
+        ['app.reports.export', ['report' => 'ophthalmology.procedures']],
+        ['app.reports.export', ['report' => 'antenatal']],
+        ['app.reports.export', ['report' => 'antenatal.visits']],
+        ['app.reports.export', ['report' => 'dialysis']],
+        ['app.reports.export', ['report' => 'dialysis.utilisation']],
     ];
 
     private Branch $branch;
@@ -52,6 +65,9 @@ class AuthorizationTest extends TestCase
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         Permission::findOrCreate('read-report', 'web');
+        foreach (['read-dental', 'read-ophthalmology', 'read-antenatal', 'read-dialysis'] as $permission) {
+            Permission::findOrCreate($permission, 'web');
+        }
 
         $this->branch = Branch::factory()->create(['is_active' => true]);
         $this->billing = Billing::factory()->create(['branch_id' => $this->branch->id]);
@@ -87,6 +103,12 @@ class AuthorizationTest extends TestCase
         $user = User::factory()->create();
         $user->branches()->attach($this->branch);
         $user->givePermissionTo(Permission::findOrCreate('read-report', 'web'));
+        $user->givePermissionTo([
+            Permission::findOrCreate('read-dental', 'web'),
+            Permission::findOrCreate('read-ophthalmology', 'web'),
+            Permission::findOrCreate('read-antenatal', 'web'),
+            Permission::findOrCreate('read-dialysis', 'web'),
+        ]);
         $this->actingAs($user);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
@@ -95,6 +117,22 @@ class AuthorizationTest extends TestCase
 
         foreach ($this->routes as [$route, $params]) {
             $this->get(route($route, $this->params($route, $params)))->assertOk();
+        }
+    }
+
+    public function test_read_report_alone_cannot_open_specialty_reports(): void
+    {
+        $user = User::factory()->create();
+        $user->branches()->attach($this->branch);
+        $user->givePermissionTo(Permission::findOrCreate('read-report', 'web'));
+        $this->actingAs($user);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->get(route('app.reports.general'))->assertOk();
+
+        foreach (['dental', 'ophthalmology', 'antenatal', 'dialysis'] as $report) {
+            $this->get(route('app.reports.'.$report))->assertForbidden();
+            $this->get(route('app.reports.export', ['report' => $report]))->assertForbidden();
         }
     }
 }

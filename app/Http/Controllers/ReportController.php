@@ -2,21 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AntenatalEnrollment;
+use App\Models\AntenatalPackage;
 use App\Models\Billing;
 use App\Models\Branch;
 use App\Models\CashPoint;
 use App\Models\CheckIn;
 use App\Models\Clinic;
+use App\Models\DentalProcedure;
 use App\Models\Diagnosis;
+use App\Models\DialysisMachine;
+use App\Models\DialysisSession;
+use App\Models\DialysisStation;
 use App\Models\HmoPlan;
 use App\Models\Icd10;
 use App\Models\LabCategory;
 use App\Models\LabRequest;
 use App\Models\LabTest;
+use App\Models\OphthalmologyProcedure;
 use App\Models\PaymentMethod;
 use App\Models\PharmacyStore;
-use App\Models\RadiologistEarning;
-use App\Models\RadiologistProfile;
 use App\Models\RadiologyCategory;
 use App\Models\RadiologyRequest;
 use App\Models\RadiologyTest;
@@ -240,6 +245,14 @@ class ReportController extends Controller
                 'cancelled' => 'Cancelled',
             ],
             'priorities' => $priorities->mapWithKeys(fn ($priority) => [$priority => $priority])->all(),
+            // Phase 5 specialty report filters.
+            'packages' => AntenatalPackage::orderBy('name')->pluck('name', 'id')->all(),
+            'enrollments' => AntenatalEnrollment::orderByDesc('start_date')->limit(200)->get()
+                ->mapWithKeys(fn ($enrollment) => [$enrollment->id => $enrollment->enrollment_no])->all(),
+            'dentalProcedures' => DentalProcedure::orderBy('name')->pluck('name', 'id')->all(),
+            'ophthalmologyProcedures' => OphthalmologyProcedure::orderBy('name')->pluck('name', 'id')->all(),
+            'stations' => DialysisStation::orderBy('name')->pluck('name', 'id')->all(),
+            'machines' => DialysisMachine::orderBy('serial_no')->pluck('serial_no', 'id')->all(),
         ];
     }
 
@@ -308,6 +321,32 @@ class ReportController extends Controller
     private function pharmacyStockFilterFields(array $options): array
     {
         return [$this->field('store_id', 'Store', $options['stores'])];
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function specialtyFilterFields(string $module, array $options): array
+    {
+        return match ($module) {
+            'dental' => [
+                $this->field('procedure_id', 'Procedure', $options['dentalProcedures']),
+                $this->field('user_id', 'Clinician', $options['doctors']),
+            ],
+            'ophthalmology' => [
+                $this->field('procedure_id', 'Procedure', $options['ophthalmologyProcedures']),
+                $this->field('user_id', 'Clinician', $options['doctors']),
+            ],
+            'antenatal' => [
+                $this->field('package_id', 'Package', $options['packages']),
+                $this->field('enrollment_id', 'Enrollment', $options['enrollments']),
+                $this->field('status', 'Status', ['all' => 'All', '1' => 'Active', '0' => 'Completed']),
+            ],
+            'dialysis' => [
+                $this->field('status', 'Status', ['all' => 'All'] + DialysisSession::STATUSES),
+                $this->field('station_id', 'Station', $options['stations']),
+                $this->field('machine_id', 'Machine', $options['machines']),
+            ],
+            default => [],
+        };
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -456,6 +495,91 @@ class ReportController extends Controller
                 ['label' => 'Valid To', 'key' => 'plan_valid_to', 'format' => 'date'],
                 ['label' => 'Branch', 'key' => 'branch_name'],
             ],
+            'dental' => [
+                ['label' => 'Visit Date', 'key' => 'visit_date', 'format' => 'date'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Hospital No', 'key' => 'hospital_no'],
+                ['label' => 'Clinician', 'format' => 'name', 'first' => 'clinician_firstname', 'last' => 'clinician_lastname'],
+                ['label' => 'Diagnosis', 'key' => 'diagnosis'],
+                ['label' => 'Treatment Plan', 'key' => 'treatment_plan'],
+                ['label' => 'Branch', 'key' => 'branch_name'],
+            ],
+            'dental.procedures' => [
+                ['label' => 'Visit Date', 'key' => 'visit_date', 'format' => 'date'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Hospital No', 'key' => 'hospital_no'],
+                ['label' => 'Procedure', 'key' => 'procedure_name'],
+                ['label' => 'Tooth', 'key' => 'tooth_number'],
+                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+                ['label' => 'Notes', 'key' => 'notes'],
+            ],
+            'ophthalmology' => [
+                ['label' => 'Visit Date', 'key' => 'visit_date', 'format' => 'date'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Hospital No', 'key' => 'hospital_no'],
+                ['label' => 'Clinician', 'format' => 'name', 'first' => 'clinician_firstname', 'last' => 'clinician_lastname'],
+                ['label' => 'Diagnosis', 'key' => 'diagnosis'],
+                ['label' => 'Treatment Plan', 'key' => 'treatment_plan'],
+                ['label' => 'Branch', 'key' => 'branch_name'],
+            ],
+            'ophthalmology.procedures' => [
+                ['label' => 'Visit Date', 'key' => 'visit_date', 'format' => 'date'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Hospital No', 'key' => 'hospital_no'],
+                ['label' => 'Procedure', 'key' => 'procedure_name'],
+                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+                ['label' => 'Notes', 'key' => 'notes'],
+            ],
+            'antenatal' => [
+                ['label' => 'Enrolled', 'key' => 'start_date', 'format' => 'date'],
+                ['label' => 'Enrollment No', 'key' => 'enrollment_no'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Hospital No', 'key' => 'hospital_no'],
+                ['label' => 'Package', 'key' => 'package_name'],
+                ['label' => 'LMP', 'key' => 'lmp', 'format' => 'date'],
+                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+                ['label' => 'Branch', 'key' => 'branch_name'],
+            ],
+            'antenatal.visits' => [
+                ['label' => 'Visit', 'key' => 'visit_date', 'format' => 'datetime'],
+                ['label' => 'Visit No', 'key' => 'visit_no', 'format' => 'number'],
+                ['label' => 'Enrollment', 'key' => 'enrollment_no'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Hospital No', 'key' => 'hospital_no'],
+                ['label' => 'Package', 'key' => 'package_name'],
+                ['label' => 'Weight (kg)', 'key' => 'weight_kg', 'format' => 'number', 'align' => 'right'],
+                ['label' => 'BP', 'key' => 'systolic', 'rangeTo' => 'diastolic'],
+                ['label' => 'Pulse', 'key' => 'pulse', 'format' => 'number', 'align' => 'right'],
+                ['label' => 'Author', 'format' => 'name', 'first' => 'author_firstname', 'last' => 'author_lastname'],
+                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+            ],
+            'dialysis' => [
+                ['label' => 'Scheduled', 'key' => 'scheduled_at', 'format' => 'datetime'],
+                ['label' => 'Session No', 'key' => 'session_no'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Hospital No', 'key' => 'hospital_no'],
+                ['label' => 'Station', 'key' => 'station_name'],
+                ['label' => 'Machine', 'key' => 'machine_serial'],
+                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+                ['label' => 'Outcome', 'key' => 'outcome', 'format' => 'badge'],
+                ['label' => 'Amount', 'key' => 'amount_billed', 'format' => 'currency', 'align' => 'right'],
+                ['label' => 'Bill Ref', 'key' => 'bill_ref'],
+                ['label' => 'Branch', 'key' => 'branch_name'],
+            ],
+            'dialysis.utilisation' => [
+                ['label' => 'Type', 'key' => 'type', 'format' => 'badge'],
+                ['label' => 'Resource', 'key' => 'label'],
+                ['label' => 'Sessions', 'key' => 'sessions', 'format' => 'number', 'align' => 'right'],
+                ['label' => 'Completed', 'key' => 'completed', 'format' => 'number', 'align' => 'right'],
+                ['label' => 'Cancelled', 'key' => 'cancelled', 'format' => 'number', 'align' => 'right'],
+                ['label' => 'Hours', 'key' => 'hours', 'format' => 'number', 'align' => 'right'],
+            ],
+            'radiologists' => [
+                ['label' => 'Recorded', 'key' => 'created_at', 'format' => 'datetime'],
+                ['label' => 'Radiologist', 'format' => 'name'],
+                ['label' => 'Amount', 'key' => 'amount', 'format' => 'currency', 'align' => 'right'],
+                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+            ],
             default => [],
         };
     }
@@ -488,6 +612,15 @@ class ReportController extends Controller
             'cashier-end-of-day',
             'billing.cancelled',
             'billing.enrollees',
+            'radiologists',
+            'dental',
+            'dental.procedures',
+            'ophthalmology',
+            'ophthalmology.procedures',
+            'antenatal',
+            'antenatal.visits',
+            'dialysis',
+            'dialysis.utilisation',
         ];
     }
 
@@ -509,44 +642,14 @@ class ReportController extends Controller
 
     public function radiologists(Request $request)
     {
-        $startDate = $request->input('start_date', Carbon::now()->startOfMonth());
-        $endDate = $request->input('end_date', Carbon::now()->endOfMonth());
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('radiologists')->run($filter);
 
-        $data = [
-            'total_radiologists' => RadiologistProfile::where('is_active', true)->count(),
-            'total_reports' => RadiologistEarning::whereBetween('created_at', [$startDate, $endDate])->count(),
-            'total_earnings' => RadiologistEarning::whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'paid_earnings' => RadiologistEarning::where('status', 'paid')
-                ->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'pending_earnings' => RadiologistEarning::where('status', 'pending')
-                ->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'radiologists_performance' => RadiologistProfile::with(['user', 'earnings' => function ($query) use ($startDate, $endDate) {
-                    $query->whereBetween('created_at', [$startDate, $endDate]);
-                }])
-                ->get()
-                ->map(function ($radiologist) {
-                    return [
-                        'name' => $radiologist->user->firstname.' '.$radiologist->user->lastname,
-                        'reports_count' => $radiologist->earnings->count(),
-                        'total_earnings' => $radiologist->earnings->sum('amount'),
-                        'paid_earnings' => $radiologist->earnings->where('status', 'paid')->sum('amount'),
-                        'pending_earnings' => $radiologist->earnings->where('status', 'pending')->sum('amount'),
-                    ];
-                }),
-            'earnings_by_status' => RadiologistEarning::selectRaw('status, COUNT(*) as count, SUM(amount) as total')
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->groupBy('status')
-                ->get(),
-            'daily_reports' => RadiologistEarning::selectRaw('DATE(created_at) as date, COUNT(*) as count, SUM(amount) as total')
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->groupBy('date')
-                ->orderBy('date')
-                ->get(),
-            'start_date' => $startDate,
-            'end_date' => $endDate,
-        ];
-
-        return view('reports.radiologists', $data);
+        return view('reports.radiologists', array_merge($data, $this->phase5Context($filter), [
+            'columns' => $this->detailColumns('radiologists'),
+            'dailyChart' => $this->barChart('Reports Over Time', $data['daily_reports'], 'date', 'count'),
+            'statusChart' => $this->donutChart('Earnings by Status', $data['earnings_by_status'], 'status', 'total'),
+        ]));
     }
 
     public function revenue(Request $request)
@@ -664,6 +767,105 @@ class ReportController extends Controller
         ]));
     }
 
+    public function dental(Request $request)
+    {
+        $this->authorize('read-dental');
+
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('dental')->run($filter);
+        $options = $this->dropdownOptions();
+
+        $tabs = ['visits' => 'Visits', 'procedures' => 'Procedures'];
+        $tab = $this->resolveTab($request, $tabs, 'visits');
+        $reportKey = $tab === 'procedures' ? 'dental.procedures' : 'dental';
+
+        return view('reports.dental', array_merge($data, $this->phase5Context($filter), [
+            'rows' => $tab === 'procedures' ? $this->reports->get($reportKey)->run($filter) : $data['rows'],
+            'columns' => $this->detailColumns($reportKey),
+            'reportKey' => $reportKey,
+            'tabs' => $tabs,
+            'tab' => $tab,
+            'filterFields' => $this->specialtyFilterFields('dental', $options),
+            'dailyChart' => $this->barChart('Daily Dental Visits', $data['daily_records'], 'date', 'count'),
+            'options' => $options,
+        ]));
+    }
+
+    public function ophthalmology(Request $request)
+    {
+        $this->authorize('read-ophthalmology');
+
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('ophthalmology')->run($filter);
+        $options = $this->dropdownOptions();
+
+        $tabs = ['visits' => 'Visits', 'procedures' => 'Procedures'];
+        $tab = $this->resolveTab($request, $tabs, 'visits');
+        $reportKey = $tab === 'procedures' ? 'ophthalmology.procedures' : 'ophthalmology';
+
+        return view('reports.ophthalmology', array_merge($data, $this->phase5Context($filter), [
+            'rows' => $tab === 'procedures' ? $this->reports->get($reportKey)->run($filter) : $data['rows'],
+            'columns' => $this->detailColumns($reportKey),
+            'reportKey' => $reportKey,
+            'tabs' => $tabs,
+            'tab' => $tab,
+            'filterFields' => $this->specialtyFilterFields('ophthalmology', $options),
+            'dailyChart' => $this->barChart('Daily Eye Visits', $data['daily_records'], 'date', 'count'),
+            'options' => $options,
+        ]));
+    }
+
+    public function antenatal(Request $request)
+    {
+        $this->authorize('read-antenatal');
+
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('antenatal')->run($filter);
+        $options = $this->dropdownOptions();
+
+        $tabs = ['register' => 'Register', 'visits' => 'Visits'];
+        $tab = $this->resolveTab($request, $tabs, 'register');
+        $reportKey = $tab === 'visits' ? 'antenatal.visits' : 'antenatal';
+
+        return view('reports.antenatal', array_merge($data, $this->phase5Context($filter), [
+            'rows' => $tab === 'visits' ? $this->reports->get($reportKey)->run($filter) : $data['rows'],
+            'columns' => $this->detailColumns($reportKey),
+            'reportKey' => $reportKey,
+            'tabs' => $tabs,
+            'tab' => $tab,
+            'filterFields' => $this->specialtyFilterFields('antenatal', $options),
+            'dailyChart' => $this->barChart('Daily Enrollments', $data['daily_enrollments'], 'date', 'count'),
+            'options' => $options,
+        ]));
+    }
+
+    public function dialysis(Request $request)
+    {
+        $this->authorize('read-dialysis');
+
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('dialysis')->run($filter);
+        $options = $this->dropdownOptions();
+
+        $tabs = ['register' => 'Register', 'utilisation' => 'Utilisation'];
+        $tab = $this->resolveTab($request, $tabs, 'register');
+        $reportKey = $tab === 'utilisation' ? 'dialysis.utilisation' : 'dialysis';
+        $utilisation = $tab === 'utilisation'
+            ? $this->reports->get($reportKey)->run($filter)
+            : $data;
+
+        return view('reports.dialysis', array_merge($data, $this->phase5Context($filter), [
+            'rows' => $utilisation['rows'],
+            'columns' => $this->detailColumns($reportKey),
+            'reportKey' => $reportKey,
+            'tabs' => $tabs,
+            'tab' => $tab,
+            'filterFields' => $this->specialtyFilterFields('dialysis', $options),
+            'utilisation' => $utilisation,
+            'options' => $options,
+        ]));
+    }
+
     /**
      * Laravel Excel export for any detailed report. It reuses the registry
      * query through ReportFilter::forExport() so the workbook contains exactly
@@ -672,6 +874,13 @@ class ReportController extends Controller
     public function exportReport(string $report, Request $request)
     {
         abort_unless(in_array($report, $this->exportableReports(), true), 404);
+
+        // Specialty reports carry clinical data; the generic export route must
+        // honour the same module permission as the page that links to it.
+        $modulePermission = $this->specialtyPermission($report);
+        if ($modulePermission !== null) {
+            $this->authorize($modulePermission);
+        }
 
         $filter = $report === 'cashier-end-of-day'
             ? ReportFilter::fromDateRequest($request)
@@ -752,6 +961,36 @@ class ReportController extends Controller
             }
             fclose($handle);
         }, 200, $headers);
+    }
+
+    private function specialtyPermission(string $report): ?string
+    {
+        if (str_starts_with($report, 'dental')) {
+            return 'read-dental';
+        }
+        if (str_starts_with($report, 'ophthalmology')) {
+            return 'read-ophthalmology';
+        }
+        if (str_starts_with($report, 'antenatal')) {
+            return 'read-antenatal';
+        }
+        if (str_starts_with($report, 'dialysis')) {
+            return 'read-dialysis';
+        }
+
+        return null;
+    }
+
+    /** @return array<string, mixed> */
+    private function phase5Context(ReportFilter $filter): array
+    {
+        return [
+            'filter' => $filter,
+            'start_date' => $filter->start,
+            'end_date' => $filter->end,
+            'branches' => $filter->isSuperAdmin() ? Branch::orderBy('name')->get() : collect(),
+            'is_super_admin' => $filter->isSuperAdmin(),
+        ];
     }
 
     /** @return array<string, mixed> */
