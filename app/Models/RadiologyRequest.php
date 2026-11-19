@@ -22,6 +22,8 @@ class RadiologyRequest extends Model
         'study_instance_uid',
         'branch_id',
         'queue_entry_id',
+        'antenatal_enrollment_id',
+        'antenatal_visit_id',
     ];
 
     public function isPaid(): bool
@@ -52,5 +54,15 @@ class RadiologyRequest extends Model
     public function queueEntry()
     {
         return $this->belongsTo(QueueEntry::class);
+    }
+
+    public function antenatalEnrollment()
+    {
+        return $this->belongsTo(AntenatalEnrollment::class, 'antenatal_enrollment_id');
+    }
+
+    public function antenatalVisit()
+    {
+        return $this->belongsTo(AntenatalVisit::class, 'antenatal_visit_id');
     }
 }

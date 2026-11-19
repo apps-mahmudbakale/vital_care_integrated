@@ -28,6 +28,7 @@
                             'show_radiology'  => 'Radiology',
                             'show_ophthalmology' => 'Ophthalmology',
                             'show_dental'     => 'Dental',
+                            'show_antenatal'  => 'Antenatal',
                         ] as $field => $label)
                         <div class="form-check form-switch mb-2">
                             <input class="form-check-input" type="checkbox" id="{{ $field }}" name="{{ $field }}"
@@ -115,7 +116,7 @@
                 @csrf
                 @method('PUT')
                 {{-- Re-submit toggle settings unchanged --}}
-                @foreach(['show_laboratory','show_pharmacy','show_radiology','show_billing','show_admission','show_appointments','auto_checkin','ris_mode_enabled','show_ophthalmology','show_dental'] as $toggle)
+                @foreach(['show_laboratory','show_pharmacy','show_radiology','show_billing','show_admission','show_appointments','auto_checkin','ris_mode_enabled','show_ophthalmology','show_dental','show_antenatal'] as $toggle)
                     <input type="hidden" name="{{ $toggle }}" value="{{ $settings->$toggle ? '1' : '0' }}">
                 @endforeach
                 <input type="hidden" name="clinic_type" value="{{ $settings->clinic_type }}">

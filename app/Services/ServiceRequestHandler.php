@@ -2,21 +2,47 @@
 
 namespace App\Services;
 
+use App\Contracts\CoverageService;
+use App\Models\AntenatalEnrollment;
+use App\Models\AntenatalPackageItem;
+use App\Models\AntenatalVisit;
 use App\Models\Billing;
 use App\Models\Patient;
 use App\Models\ServiceItem;
+use App\Services\AntenatalService;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\PriceBreakdown;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class ServiceRequestHandler
 {
-  public function __construct(private ?BillingService $billing = null)
-  {
+  public function __construct(
+    private ?BillingService $billing = null,
+    private ?CoverageService $coverage = null
+  ) {
     $this->billing ??= app(BillingService::class);
+    $this->coverage ??= app(CoverageService::class);
   }
 
-  public function handleServiceRequest($serviceName, $patientId, $serviceCategory, $billingRef, $qty, ?Model $serviceable = null)
-  {
+  /**
+   * Charge a service. When an antenatal episode is supplied, an applicable
+   * package item zero-rates the charge and records one usage ledger row.
+   *
+   * @param  bool  $onlyWhenCovered  Skip charging entirely unless the package covers it
+   *                                  (used for pharmacy lines, which are normally billed at dispense).
+   */
+  public function handleServiceRequest(
+    $serviceName,
+    $patientId,
+    $serviceCategory,
+    $billingRef,
+    $qty,
+    ?Model $serviceable = null,
+    ?AntenatalEnrollment $enrollment = null,
+    bool $onlyWhenCovered = false,
+    ?AntenatalVisit $visit = null
+  ) {
     $patient = Patient::find($patientId);
 
     if (!$patient) {
@@ -29,14 +55,64 @@ class ServiceRequestHandler
       return null;
     }
 
-    return $this->billing->createCharge(
-      $serviceable,
-      $serviceCategory,
-      $billingRef,
-      $patient,
-      (int) ($qty ?: 1),
-      ['label' => $serviceName]
-    );
+    $category = (string) $serviceCategory;
+    $quantity = (int) ($qty ?: 1);
+    $coverage = $enrollment
+      ? $this->coverage->checkCoverage((int) $patient->id, $category, (int) $serviceable->getKey())
+      : null;
+    $covered = is_array($coverage) && ($coverage['covered'] ?? false) === true;
+
+    if ($onlyWhenCovered && !$covered) {
+      return null;
+    }
+
+    $options = ['label' => $serviceName, 'branch_id' => $enrollment?->branch_id];
+
+    if ($covered) {
+      // The antenatal package, not the patient's HMO plan, pays for this line.
+      // Keep it out of the insurance approval workflow; the usage ledger is
+      // the record of the cover.
+      $price = $this->billing->priceFor($serviceable, $patient, $quantity, $options);
+      $options['breakdown'] = new PriceBreakdown(
+        gross: $price->gross,
+        covered: 0,
+        payable: 0,
+        coPay: 100,
+        serviceItemId: $price->serviceItemId,
+      );
+    }
+
+    return DB::transaction(function () use (
+      $serviceable, $category, $billingRef, $patient, $quantity, $options,
+      $coverage, $covered, $enrollment, $visit
+    ) {
+      $billing = $this->billing->createCharge(
+        $serviceable,
+        $category,
+        $billingRef,
+        $patient,
+        $quantity,
+        $options
+      );
+
+      if ($covered) {
+        $item = AntenatalPackageItem::find($coverage['package_item_id'] ?? 0);
+
+        if ($item && $enrollment) {
+          app(AntenatalService::class)->recordUsage(
+            $enrollment,
+            $item,
+            $category,
+            (int) $serviceable->getKey(),
+            $quantity,
+            $visit,
+            $billing
+          );
+        }
+      }
+
+      return $billing;
+    });
   }
 
   private function findServiceable(string $serviceName, string $category): ?Model

@@ -164,14 +164,22 @@
             @endcan
 
             {{-- Antenatal --}}
-            @can('read-antenatal')
-            <li class="menu-item {{ request()->is('app/antenatal-enrollments*') ? 'active' : '' }}">
-                <a href="{{ route('app.antenatal-enrollments.index') }}" class="menu-link">
-                    <i class="icon-base ti tabler-baby-carriage icon-22px me-3"></i>
-                    <div>Antenatal</div>
-                </a>
-            </li>
-            @endcan
+            @if($settings->show_antenatal)
+                @can('read-antenatal')
+                <li class="menu-item {{ request()->is('app/antenatal-enrollments*') ? 'active' : '' }}">
+                    <a href="{{ route('app.antenatal-enrollments.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-baby-carriage icon-22px me-3"></i>
+                        <div>Antenatal</div>
+                    </a>
+                </li>
+                <li class="menu-item {{ request()->is('app/antenatal/reports*') ? 'active' : '' }}">
+                    <a href="{{ route('app.antenatal.reports.register') }}" class="menu-link">
+                        <i class="icon-base ti tabler-report-medical icon-22px me-3"></i>
+                        <div>ANC Register</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
 
             {{-- Laboratory --}}
             @if($settings->show_laboratory)

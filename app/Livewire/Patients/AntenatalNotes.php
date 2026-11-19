@@ -35,9 +35,9 @@ class AntenatalNotes extends Component
 
     public function deleteNote($noteId)
     {
-        $note = AntenatalNote::findOrFail($noteId);
+        $note = $this->enrollment->notes()->whereKey($noteId)->firstOrFail();
 
-        if ($note->user_id === auth()->id() || auth()->user()->hasRole('Admin')) {
+        if ($note->user_id === auth()->id() || auth()->user()?->hasRole('Admin')) {
             $note->delete();
             session()->flash('success', 'Note deleted successfully.');
         }

@@ -23,6 +23,7 @@ class BranchSettingsFactory extends Factory
             'clinic_type' => 'general',
             'auto_checkin' => false,
             'ris_mode_enabled' => false,
+            'show_antenatal' => false,
         ];
     }
 }

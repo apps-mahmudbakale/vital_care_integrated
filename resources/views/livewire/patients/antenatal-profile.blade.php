@@ -157,17 +157,32 @@
                             </div>
                             <div class="col-md-3 col-6 mt-2">
                                 <label class="form-label">Gravida</label>
-                                <input type="number" class="form-control" wire:model="gravida" min="0">
+                                <select class="form-select" wire:model="gravida">
+                                    <option value="">Select...</option>
+                                    @foreach(\App\Models\AntenatalEnrollment::gravidaOptions() as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
                                 @error('gravida') <span class="text-danger small">{{ $message }}</span> @enderror
                             </div>
                             <div class="col-md-3 col-6 mt-2">
                                 <label class="form-label">Parity</label>
-                                <input type="number" class="form-control" wire:model="parity" min="0">
+                                <select class="form-select" wire:model="parity">
+                                    <option value="">Select...</option>
+                                    @foreach(\App\Models\AntenatalEnrollment::parityOptions() as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
                                 @error('parity') <span class="text-danger small">{{ $message }}</span> @enderror
                             </div>
                             <div class="col-md-6 mt-2">
                                 <label class="form-label">Current Pregnancy</label>
-                                <input type="text" class="form-control" wire:model="current_pregnancy">
+                                <select class="form-select" wire:model="current_pregnancy">
+                                    <option value="">Select...</option>
+                                    @foreach(\App\Models\AntenatalEnrollment::CURRENT_PREGNANCY_LABELS as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
                                 @error('current_pregnancy') <span class="text-danger small">{{ $message }}</span> @enderror
                             </div>
                             <div class="col-md-3 col-6 mt-2">

@@ -162,6 +162,34 @@
             </div>
         </div>
 
+        <!-- Antenatal Report -->
+        @can('read-antenatal')
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-info">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="avatar avatar-lg me-3">
+                            <span class="avatar-initial rounded bg-label-info">
+                                <i class="ti tabler-baby-carriage icon-lg"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h5 class="mb-0">Antenatal Report</h5>
+                            <small class="text-muted">ANC register &amp; visits</small>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-3">
+                        Antenatal register with payment state, visit summary export, printable visits and bill/order reconciliation.
+                    </p>
+                    <div class="d-flex gap-2">
+                        <a href="{{ route('app.antenatal.reports.register') }}" class="btn btn-info">Register</a>
+                        <a href="{{ route('app.antenatal.reports.visits') }}" class="btn btn-label-info">Visits</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endcan
+
         <!-- Quick Stats Card -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 bg-label-secondary">

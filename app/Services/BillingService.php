@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use App\Http\Livewire\Pharmacy;
-use App\Models\Antenatal;
 use App\Models\Bed;
 use App\Models\Drug;
 use App\Models\Laboratory;
+use App\Models\OphthalmologyProcedure;
 use App\Models\Procedure;
 use App\Models\Radiology;
 use App\Models\Speciality;
@@ -24,8 +24,7 @@ class BillingService
 
   function ophthicals()
   {
-    $antenatal = Antenatal::all();
-    return $antenatal;
+    return OphthalmologyProcedure::all();
   }
 
   public function laboratory()

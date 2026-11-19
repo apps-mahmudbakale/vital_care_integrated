@@ -7,6 +7,11 @@
                     <span class="input-group-text"><i class="ti tabler-search"></i></span>
                     <input type="text" class="form-control" wire:model.live="search" placeholder="Search...">
                 </div>
+                <select class="form-select" style="width: 140px;" wire:model.live="statusFilter">
+                    <option value="">All statuses</option>
+                    <option value="1">Active only</option>
+                    <option value="0">Inactive only</option>
+                </select>
                 <div class="dropdown">
                     <button class="btn btn-icon btn-text-secondary rounded-pill dropdown-toggle hide-arrow" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <i class="ti tabler-dots-vertical icon-md"></i>
@@ -30,11 +35,13 @@
                             <th>Package Name</th>
                             <th>Price</th>
                             <th>Status</th>
+                            <th>Tariff</th>
                             <th class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($packages as $package)
+                            @php $tariff = $tariffStatuses[$package->id] ?? null; @endphp
                             <tr>
                                 <td class="fw-medium text-heading">{{ $package->name }}</td>
                                 <td>{{ number_format($package->price, 2) }}</td>
@@ -43,23 +50,36 @@
                                         {{ $package->status ? 'Active' : 'Inactive' }}
                                     </span>
                                 </td>
+                                <td>
+                                    @if($tariff && $tariff['synced'])
+                                        <span class="badge bg-label-success" title="{{ $tariff['detail'] }}">Synced</span>
+                                    @else
+                                        <span class="badge bg-label-warning" title="{{ $tariff['detail'] ?? '' }}">Needs sync</span>
+                                    @endif
+                                </td>
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end gap-1">
                                         <button wire:click="manageItems({{ $package->id }})" class="btn btn-sm btn-icon btn-label-info" title="Manage Services">
                                             <i class="ti tabler-list-details"></i>
                                         </button>
-                                        <button wire:click="edit({{ $package->id }})" class="btn btn-sm btn-icon btn-label-primary">
+                                        <button wire:click="toggleStatus({{ $package->id }})" class="btn btn-sm btn-icon {{ $package->status ? 'btn-label-warning' : 'btn-label-success' }}" title="{{ $package->status ? 'Disable' : 'Enable' }} package">
+                                            <i class="ti tabler-{{ $package->status ? 'toggle-right' : 'toggle-left' }}"></i>
+                                        </button>
+                                        <button wire:click="syncTariff({{ $package->id }})" class="btn btn-sm btn-icon btn-label-secondary" title="Sync tariff">
+                                            <i class="ti tabler-refresh"></i>
+                                        </button>
+                                        <button wire:click="edit({{ $package->id }})" class="btn btn-sm btn-icon btn-label-primary" title="Edit package">
                                             <i class="ti tabler-edit"></i>
                                         </button>
-                                        <button wire:click="confirmDelete({{ $package->id }})" class="btn btn-sm btn-icon btn-label-danger" data-bs-toggle="modal" data-bs-target="#deleteAntenatalPackageModal">
+                                        <button wire:click="confirmDelete({{ $package->id }})" class="btn btn-sm btn-icon btn-label-danger" data-bs-toggle="modal" data-bs-target="#deleteAntenatalPackageModal" title="Delete package">
                                             <i class="ti tabler-trash"></i>
                                         </button>
                                     </div>
                                 </td>
                             </tr>
-@empty
+                        @empty
                             <tr>
-                                <td colspan="4" class="text-center text-muted py-4">No antenatal packages found.</td>
+                                <td colspan="5" class="text-center text-muted py-4">No antenatal packages found.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -100,7 +120,7 @@
                     <div class="modal-body">
                         <div class="mb-3">
                             <label class="form-label">Package Name</label>
-                            <input type="text" class="form-control @error('name') is-invalid @enderror" 
+                            <input type="text" class="form-control @error('name') is-invalid @enderror"
                                    wire:model="name" placeholder="e.g. Standard ANC Package">
                             @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
@@ -108,7 +128,7 @@
                             <label class="form-label">Price</label>
                             <div class="input-group">
                                 <span class="input-group-text">{{ config('app.currency', '₦') }}</span>
-                                <input type="number" step="0.01" class="form-control @error('price') is-invalid @enderror" 
+                                <input type="number" step="0.01" class="form-control @error('price') is-invalid @enderror"
                                        wire:model="price" placeholder="0.00">
                             </div>
                             @error('price') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
@@ -121,8 +141,8 @@
                         <div class="mb-3">
                             <label class="form-label">Status</label>
                             <select class="form-select @error('status') is-invalid @enderror" wire:model="status">
-                                <option value="1">Active</option>
-                                <option value="0">Inactive</option>
+                                <option value="1">Active (available for enrolment)</option>
+                                <option value="0">Inactive (hidden from enrolment)</option>
                             </select>
                             @error('status') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>

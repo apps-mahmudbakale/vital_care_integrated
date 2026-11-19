@@ -74,7 +74,47 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::resource('admissions', \App\Http\Controllers\AdmissionController::class)->except(['create']);
     Route::get('procedure-orders/create/{patient}', [\App\Http\Controllers\ProcedureOrderController::class, 'create'])->name('procedure-orders.create');
     Route::resource('procedure-orders', \App\Http\Controllers\ProcedureOrderController::class)->except(['create']);
-    Route::resource('antenatal-enrollments', \App\Http\Controllers\AntenatalEnrollmentController::class);
+    // Antenatal enrolments and structured visits. Mutating routes carry their
+    // own permission so create/update/delete cannot be reached with read only.
+    Route::middleware('permission:read-antenatal')->group(function () {
+        Route::get('antenatal-enrollments', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'index'])->name('antenatal-enrollments.index');
+        Route::get('antenatal-enrollments/create', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'create'])->name('antenatal-enrollments.create');
+        Route::get('antenatal-enrollments/{antenatal_enrollment}', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'show'])->name('antenatal-enrollments.show');
+        Route::get('antenatal-enrollments/{antenatal_enrollment}/edit', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'edit'])->name('antenatal-enrollments.edit');
+
+        Route::get('antenatal-enrollments/{antenatal_enrollment}/visits', [\App\Http\Controllers\AntenatalVisitController::class, 'index'])->name('antenatal-enrollments.visits.index');
+        Route::get('antenatal-enrollments/{antenatal_enrollment}/visits/create', [\App\Http\Controllers\AntenatalVisitController::class, 'create'])->name('antenatal-enrollments.visits.create');
+        Route::get('visits/{visit}', [\App\Http\Controllers\AntenatalVisitController::class, 'show'])->name('antenatal-enrollments.visits.show');
+        Route::get('visits/{visit}/edit', [\App\Http\Controllers\AntenatalVisitController::class, 'edit'])->name('antenatal-enrollments.visits.edit');
+    });
+
+    Route::middleware('permission:create-antenatal')->group(function () {
+        Route::post('antenatal-enrollments', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'store'])->name('antenatal-enrollments.store');
+        Route::post('antenatal-enrollments/{antenatal_enrollment}/visits', [\App\Http\Controllers\AntenatalVisitController::class, 'store'])->name('antenatal-enrollments.visits.store');
+    });
+
+    Route::middleware('permission:update-antenatal')->group(function () {
+        Route::match(['put', 'patch'], 'antenatal-enrollments/{antenatal_enrollment}', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'update'])->name('antenatal-enrollments.update');
+        Route::post('antenatal-enrollments/{antenatal_enrollment}/complete', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'complete'])->name('antenatal-enrollments.complete');
+        Route::post('antenatal-enrollments/{antenatal_enrollment}/reopen', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'reopen'])->name('antenatal-enrollments.reopen');
+        Route::match(['put', 'patch'], 'visits/{visit}', [\App\Http\Controllers\AntenatalVisitController::class, 'update'])->name('antenatal-enrollments.visits.update');
+    });
+
+    Route::middleware('permission:delete-antenatal')->group(function () {
+        Route::delete('antenatal-enrollments/{antenatal_enrollment}', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'destroy'])->name('antenatal-enrollments.destroy');
+        Route::delete('visits/{visit}', [\App\Http\Controllers\AntenatalVisitController::class, 'destroy'])->name('antenatal-enrollments.visits.destroy');
+    });
+
+    // Phase 5 ANC reports. All reads are guarded by read-antenatal; exports and
+    // prints are reads too, so no separate permission is required.
+    Route::prefix('antenatal/reports')->name('antenatal.reports.')->middleware('permission:read-antenatal')->group(function () {
+        Route::get('/', [\App\Http\Controllers\AntenatalReportController::class, 'register'])->name('register');
+        Route::get('/export-register', [\App\Http\Controllers\AntenatalReportController::class, 'exportRegister'])->name('export-register');
+        Route::get('/visits', [\App\Http\Controllers\AntenatalReportController::class, 'visits'])->name('visits');
+        Route::get('/export-visits', [\App\Http\Controllers\AntenatalReportController::class, 'exportVisits'])->name('export-visits');
+        Route::get('/reconcile/{antenatal_enrollment}', [\App\Http\Controllers\AntenatalReportController::class, 'reconcile'])->name('reconcile');
+        Route::get('/print-visit/{visit}', [\App\Http\Controllers\AntenatalReportController::class, 'printVisit'])->name('print-visit');
+    });
     Route::resource('appointments', \App\Http\Controllers\AppointmentController::class);
     Route::get('appointments-events', [\App\Http\Controllers\AppointmentController::class, 'events'])->name('appointments.events');
     Route::get('vitals/create/{patient}', [\App\Http\Controllers\VitalsController::class, 'create'])->name('vitals.create');

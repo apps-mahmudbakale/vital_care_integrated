@@ -21,7 +21,9 @@ class BranchSettings extends Model
         'ris_mode_enabled',
         'show_ophthalmology',
         'show_dental',
+        'show_antenatal',
         'billing_mode',
+        'antenatal_service_points',
     ];
 
     protected $casts = [
@@ -35,6 +37,8 @@ class BranchSettings extends Model
         'ris_mode_enabled' => 'boolean',
         'show_ophthalmology' => 'boolean',
         'show_dental'      => 'boolean',
+        'show_antenatal'   => 'boolean',
+        'antenatal_service_points' => 'array',
     ];
 
     public function branch()
