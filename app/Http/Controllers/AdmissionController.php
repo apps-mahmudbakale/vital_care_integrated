@@ -20,51 +20,81 @@ class AdmissionController extends Controller
         $search = $request->get('search', '');
         $ward_id = $request->get('ward_id', '');
 
+        // Existing admissions query
         $query = Admission::with(['patient.user', 'ward', 'bed']);
 
-        // Filter by status
+        // Filter by admission status
         if ($status === 'discharged') {
-            $query->where('status', 'discharged');
+            $query->where('status', Admission::STATUS_DISCHARGED);
         } else {
-            $query->where('status', 'admitted');
+            $query->where('status', Admission::STATUS_ADMITTED);
         }
 
-        // Search by patient name or hospital number
+        // Search active/discharged admissions by patient
         if ($search) {
-            $query->whereHas('patient', function($q) use ($search) {
-                $q->whereHas('user', function($sub) use ($search) {
+            $query->whereHas('patient', function ($q) use ($search) {
+                $q->whereHas('user', function ($sub) use ($search) {
                     $sub->where('firstname', 'like', "%{$search}%")
                         ->orWhere('lastname', 'like', "%{$search}%");
                 })->orWhere('hospital_no', 'like', "%{$search}%");
             });
         }
 
-        // Filter by ward
+        // Filter active/discharged admissions by ward
         if ($ward_id) {
             $query->where('ward_id', $ward_id);
         }
 
-        $admissions = $query->latest('admitted_at')->paginate(20);
+        $admissions = $query
+            ->latest('admitted_at')
+            ->paginate(20)
+            ->withQueryString();
+
+        // Available wards
         $wards = Ward::orderBy('name')->get();
 
+        // Inbound admission requests
         $requests = Admission::with(['patient.user', 'ward', 'bed'])
             ->where('status', Admission::STATUS_ADMITTED)
             ->whereNull('bed_id')
             ->latest('admitted_at')
             ->get();
 
-        $bedRows = $this->bedStatusRows($request->get('beds_ward_id') ? (int) $request->get('beds_ward_id') : null);
+        // -------------------------------------------------
+        // BED STATUS FILTERS
+        // -------------------------------------------------
 
-        return view('admissions.index', compact('admissions', 'wards', 'status', 'search', 'ward_id', 'requests', 'bedRows'));
+        $bedsSearch = trim($request->get('beds_search', ''));
+        $bedsWard = trim($request->get('beds_ward', ''));
+
+        $bedRows = $this->bedStatusRows(
+            null,
+            $bedsSearch,
+            $bedsWard
+        );
+
+        return view('admissions.index', compact(
+            'admissions',
+            'wards',
+            'status',
+            'search',
+            'ward_id',
+            'requests',
+            'bedRows',
+            'bedsSearch'
+        ));
     }
+
 
     public function create(Patient $patient)
     {
-        $wards = Ward::with(['beds' => function($query) {
+        $wards = Ward::with(['beds' => function ($query) {
             $query->where('status', 'available');
         }])->get();
+
         return view('admissions.create', compact('patient', 'wards'));
     }
+
 
     public function store(Request $request)
     {
@@ -76,10 +106,13 @@ class AdmissionController extends Controller
         ]);
 
         $admission = DB::transaction(function () use ($validated) {
+
             $bed = Bed::lockForUpdate()->findOrFail($validated['bed_id']);
 
             if ($bed->status !== 'available' || $this->bedIsOccupied($bed)) {
-                throw ValidationException::withMessages(['bed_id' => 'That bed is already occupied.']);
+                throw ValidationException::withMessages([
+                    'bed_id' => 'That bed is already occupied.'
+                ]);
             }
 
             $admission = Admission::create([
@@ -96,24 +129,47 @@ class AdmissionController extends Controller
             return $admission;
         });
 
-        // Charge the first day's bed fee immediately on admission
+        // Charge the first day's bed fee immediately
         $this->bedCharges()->chargeThrough($admission);
 
-        return redirect()->route('app.admissions.show', $admission->id)->with('success', 'Patient admitted successfully.');
+        return redirect()
+            ->route('app.admissions.show', $admission->id)
+            ->with('success', 'Patient admitted successfully.');
     }
+
 
     public function show(Admission $admission)
     {
-        $admission->load(['patient.user', 'patient.religion', 'patient.hmo', 'ward', 'bed', 'consultant', 'nursingTasks', 'nursingNotes.user', 'progressReports.user']);
+        $admission->load([
+            'patient.user',
+            'patient.religion',
+            'patient.hmo',
+            'ward',
+            'bed',
+            'consultant',
+            'nursingTasks',
+            'nursingNotes.user',
+            'progressReports.user'
+        ]);
+
         $patient = $admission->patient;
 
-        // Replicating patient profile data
         $outstanding_balance = $patient->payableBalance();
-        $wallet_balance = $patient->wallet ? $patient->wallet->balance : 0;
+
+        $wallet_balance = $patient->wallet
+            ? $patient->wallet->balance
+            : 0;
 
         $bills = app(\App\Services\Billing\BillQueryService::class)->profileData(
             \App\Services\Billing\BillQueryService::MODE_ADMISSION_PROFILE,
-            request()->only(['plan_id', 'category', 'status', 'start', 'stop', 'search']) + [
+            request()->only([
+                'plan_id',
+                'category',
+                'status',
+                'start',
+                'stop',
+                'search'
+            ]) + [
                 'patient_id' => $patient->user_id,
                 'admission_id' => $admission->id,
             ],
@@ -131,16 +187,25 @@ class AdmissionController extends Controller
             ->limit(10)
             ->get();
 
-        return view('admissions.show', compact('admission', 'patient', 'outstanding_balance', 'wallet_balance', 'bills', 'history'));
+        return view('admissions.show', compact(
+            'admission',
+            'patient',
+            'outstanding_balance',
+            'wallet_balance',
+            'bills',
+            'history'
+        ));
     }
+
 
     public function destroy(Admission $admission)
     {
         if ($admission->status !== Admission::STATUS_DISCHARGED) {
+
             $this->bedCharges()->chargeThrough($admission->load('bed'));
 
             $admission->update([
-                'status'        => Admission::STATUS_DISCHARGED,
+                'status' => Admission::STATUS_DISCHARGED,
                 'discharged_at' => now(),
                 'discharged_by' => auth()->id(),
             ]);
@@ -150,9 +215,14 @@ class AdmissionController extends Controller
             }
         }
 
-        return redirect()->route('app.admissions.index')
-            ->with('success', 'Patient discharged successfully. All bed fees have been billed.');
+        return redirect()
+            ->route('app.admissions.index')
+            ->with(
+                'success',
+                'Patient discharged successfully. All bed fees have been billed.'
+            );
     }
+
 
     /**
      * Discharge with outcome, optional waiver and cause of death.
@@ -160,9 +230,14 @@ class AdmissionController extends Controller
     public function dischargeForm(Admission $admission)
     {
         return view('admissions.modals.discharge', [
-            'admission' => $admission->load(['patient.user', 'ward', 'bed']),
+            'admission' => $admission->load([
+                'patient.user',
+                'ward',
+                'bed'
+            ]),
         ]);
     }
+
 
     public function discharge(Request $request, Admission $admission)
     {
@@ -175,30 +250,41 @@ class AdmissionController extends Controller
         ]);
 
         if ($admission->status === Admission::STATUS_DISCHARGED) {
-            return $this->respond($request, false, 'This patient has already been discharged.');
+            return $this->respond(
+                $request,
+                false,
+                'This patient has already been discharged.'
+            );
         }
 
         if ($data['settlement'] === 'waive' && !auth()->user()->hasRole('admin')) {
             $status = 403;
 
             if ($request->expectsJson()) {
-                return response()->json(['message' => 'Only administrators can waive an outstanding balance.'], $status);
+                return response()->json([
+                    'message' => 'Only administrators can waive an outstanding balance.'
+                ], $status);
             }
 
             abort($status);
         }
 
         DB::transaction(function () use ($admission, $data) {
+
             $this->bedCharges()->chargeThrough($admission->load('bed'));
 
-            $dischargedAt = !empty($data['discharged_at']) ? \Carbon\Carbon::parse($data['discharged_at']) : now();
+            $dischargedAt = !empty($data['discharged_at'])
+                ? \Carbon\Carbon::parse($data['discharged_at'])
+                : now();
 
             $admission->update([
                 'status' => Admission::STATUS_DISCHARGED,
                 'discharged_at' => $dischargedAt,
                 'discharged_by' => auth()->id(),
                 'outcome' => $data['outcome'],
-                'cause_of_death' => $data['outcome'] === 'died' ? ($data['cause_of_death'] ?? null) : null,
+                'cause_of_death' => $data['outcome'] === 'died'
+                    ? ($data['cause_of_death'] ?? null)
+                    : null,
                 'settlement_waiver_reason' => $data['settlement'] === 'waive'
                     ? $data['settlement_waiver_reason']
                     : null,
@@ -216,19 +302,28 @@ class AdmissionController extends Controller
         return $this->respond(
             $request,
             true,
-            'Patient discharged' . ($admission->outcome ? ' (' . Admission::OUTCOMES[$admission->outcome] . ')' : '') . '.',
+            'Patient discharged' .
+                ($admission->outcome
+                    ? ' (' . Admission::OUTCOMES[$admission->outcome] . ')'
+                    : '') . '.',
             route('app.admissions.show', $admission)
         );
     }
 
+
     public function assignBedForm(Admission $admission)
     {
         return view('admissions.modals.assign-bed', [
-            'admission' => $admission->load(['patient.user', 'ward', 'bed']),
+            'admission' => $admission->load([
+                'patient.user',
+                'ward',
+                'bed'
+            ]),
             'wards' => Ward::orderBy('name')->get(),
             'beds' => $this->freeBeds($admission->ward_id),
         ]);
     }
+
 
     public function assignBed(Request $request, Admission $admission)
     {
@@ -239,27 +334,37 @@ class AdmissionController extends Controller
         ]);
 
         if ($admission->status !== Admission::STATUS_ADMITTED) {
-            throw ValidationException::withMessages(['bed_id' => 'Only active admissions can be placed in a bed.']);
+            throw ValidationException::withMessages([
+                'bed_id' => 'Only active admissions can be placed in a bed.'
+            ]);
         }
 
         DB::transaction(function () use ($admission, $data) {
+
             $bed = Bed::lockForUpdate()->findOrFail($data['bed_id']);
 
             if ($bed->ward_id !== (int) $data['ward_id']) {
-                throw ValidationException::withMessages(['bed_id' => 'That bed does not belong to the selected ward.']);
+                throw ValidationException::withMessages([
+                    'bed_id' => 'That bed does not belong to the selected ward.'
+                ]);
             }
 
             if ($bed->status !== 'available' || $this->bedIsOccupied($bed, $admission->id)) {
-                throw ValidationException::withMessages(['bed_id' => 'That bed is already occupied.']);
+                throw ValidationException::withMessages([
+                    'bed_id' => 'That bed is already occupied.'
+                ]);
             }
 
-            $previousBed = $admission->bed_id ? Bed::find($admission->bed_id) : null;
+            $previousBed = $admission->bed_id
+                ? Bed::find($admission->bed_id)
+                : null;
 
             if ($previousBed && $previousBed->id !== $bed->id) {
                 $previousBed->update(['status' => 'available']);
             }
 
             if ($previousBed || !$admission->ward_id) {
+
                 AdmissionTransfer::create([
                     'admission_id' => $admission->id,
                     'from_ward_id' => $admission->ward_id,
@@ -280,8 +385,14 @@ class AdmissionController extends Controller
             $bed->update(['status' => 'occupied']);
         });
 
-        return $this->respond($request, true, 'Bed assigned to ' . $admission->patient->user->FullName() . '.', route('app.admissions.show', $admission));
+        return $this->respond(
+            $request,
+            true,
+            'Bed assigned to ' . $admission->patient->user->FullName() . '.',
+            route('app.admissions.show', $admission)
+        );
     }
+
 
     /**
      * JSON list of free beds, optionally scoped to one ward.
@@ -289,7 +400,11 @@ class AdmissionController extends Controller
     public function beds(Request $request)
     {
         return response()->json(
-            $this->freeBeds($request->get('ward_id') ? (int) $request->get('ward_id') : null)
+            $this->freeBeds(
+                $request->get('ward_id')
+                    ? (int) $request->get('ward_id')
+                    : null
+            )
                 ->map(fn (Bed $bed) => [
                     'id' => $bed->id,
                     'text' => $bed->name . ' (₦' . number_format((float) $bed->price, 2) . ')',
@@ -299,17 +414,23 @@ class AdmissionController extends Controller
         );
     }
 
+
     public function setCritical(Request $request, Admission $admission)
     {
-        $admission->update(['is_critical' => !$admission->is_critical]);
+        $admission->update([
+            'is_critical' => !$admission->is_critical
+        ]);
 
         return $this->respond(
             $request,
             true,
-            $admission->is_critical ? 'Admission flagged as critical.' : 'Critical flag cleared.',
+            $admission->is_critical
+                ? 'Admission flagged as critical.'
+                : 'Critical flag cleared.',
             route('app.admissions.show', $admission)
         );
     }
+
 
     public function history(Admission $admission)
     {
@@ -324,13 +445,18 @@ class AdmissionController extends Controller
         ]);
     }
 
+
     /**
-     * Printable discharge summary. Refuses while money is still owed.
+     * Printable discharge summary.
+     * Refuses while money is still owed.
      */
     public function certificate(Admission $admission)
     {
         if ($admission->status !== Admission::STATUS_DISCHARGED) {
-            return $this->refuseCertificate($admission, 'This patient has not been discharged yet.');
+            return $this->refuseCertificate(
+                $admission,
+                'This patient has not been discharged yet.'
+            );
         }
 
         $outstanding = $admission->outstandingBalance();
@@ -357,49 +483,166 @@ class AdmissionController extends Controller
         ]);
     }
 
+
     private function refuseCertificate(Admission $admission, string $message)
     {
         return response()
             ->view('admissions.certificate-blocked', [
-                'admission' => $admission->load(['patient.user', 'ward', 'bed']),
+                'admission' => $admission->load([
+                    'patient.user',
+                    'ward',
+                    'bed'
+                ]),
                 'message' => $message,
             ], 409);
     }
 
-    private function bedStatusRows(?int $wardId): array
-    {
-        return Ward::when($wardId, fn ($q) => $q->where('id', $wardId))
-            ->with(['beds' => fn ($q) => $q->with(['admissions' => fn ($a) => $a
-                ->where('status', Admission::STATUS_ADMITTED)
-                ->with('patient.user')])
-                ->orderBy('name')])
+
+    /**
+     * Bed Status rows with patient and ward search.
+     *
+     * Search filters active admissions, while preserving
+     * the original Ward -> Beds -> Admissions structure.
+     */
+    private function bedStatusRows(
+        ?int $wardId,
+        string $search = '',
+        string $wardSearch = ''
+    ): array {
+
+        return Ward::query()
+
+            // Filter by ward ID when supplied
+            ->when($wardId, function ($q) use ($wardId) {
+                $q->where('id', $wardId);
+            })
+
+            // Search ward name
+            ->when($wardSearch !== '', function ($q) use ($wardSearch) {
+                $q->where('name', 'like', "%{$wardSearch}%");
+            })
+
+            // Only include wards containing matching occupied beds
+            // when searching for a patient.
+            ->when($search !== '', function ($wardQuery) use ($search) {
+
+                $wardQuery->whereHas('beds', function ($bedQuery) use ($search) {
+
+                    $bedQuery->whereHas('admissions', function ($admissionQuery) use ($search) {
+
+                        $admissionQuery
+                            ->where('status', Admission::STATUS_ADMITTED)
+                            ->whereHas('patient', function ($patientQuery) use ($search) {
+
+                                $patientQuery->where(function ($q) use ($search) {
+
+                                    $q->where('hospital_no', 'like', "%{$search}%")
+
+                                        ->orWhereHas('user', function ($userQuery) use ($search) {
+
+                                            $userQuery
+                                                ->where('firstname', 'like', "%{$search}%")
+                                                ->orWhere('lastname', 'like', "%{$search}%");
+
+                                        });
+
+                                });
+
+                            });
+
+                    });
+
+                });
+
+            })
+
+            // Load beds and their active admissions
+            ->with([
+                'beds' => function ($bedQuery) use ($search) {
+
+                    $bedQuery
+                        ->with([
+                            'admissions' => function ($admissionQuery) use ($search) {
+
+                                $admissionQuery
+                                    ->where('status', Admission::STATUS_ADMITTED)
+
+                                    // Filter displayed admissions by patient
+                                    ->when($search !== '', function ($q) use ($search) {
+
+                                        $q->whereHas('patient', function ($patientQuery) use ($search) {
+
+                                            $patientQuery->where(function ($subQuery) use ($search) {
+
+                                                $subQuery
+                                                    ->where('hospital_no', 'like', "%{$search}%")
+
+                                                    ->orWhereHas('user', function ($userQuery) use ($search) {
+
+                                                        $userQuery
+                                                            ->where('firstname', 'like', "%{$search}%")
+                                                            ->orWhere('lastname', 'like', "%{$search}%");
+
+                                                    });
+
+                                            });
+
+                                        });
+
+                                    })
+
+                                    ->with('patient.user');
+                            }
+                        ])
+                        ->orderBy('name');
+                }
+            ])
+
             ->orderBy('name')
             ->get()
             ->all();
     }
 
+
+    /**
+     * Get free beds.
+     */
     private function freeBeds(?int $wardId)
     {
         return Bed::query()
             ->where('status', 'available')
-            ->whereDoesntHave('admissions', fn ($q) => $q->where('status', Admission::STATUS_ADMITTED))
+            ->whereDoesntHave('admissions', function ($q) {
+                $q->where('status', Admission::STATUS_ADMITTED);
+            })
             ->when($wardId, fn ($q) => $q->where('ward_id', $wardId))
             ->orderBy('name')
             ->get();
     }
 
-    private function bedIsOccupied(Bed $bed, ?int $exceptAdmissionId = null): bool
-    {
+
+    /**
+     * Check whether a bed already has an active admission.
+     */
+    private function bedIsOccupied(
+        Bed $bed,
+        ?int $exceptAdmissionId = null
+    ): bool {
+
         return Admission::where('bed_id', $bed->id)
             ->where('status', Admission::STATUS_ADMITTED)
-            ->when($exceptAdmissionId, fn ($q) => $q->where('id', '!=', $exceptAdmissionId))
+            ->when(
+                $exceptAdmissionId,
+                fn ($q) => $q->where('id', '!=', $exceptAdmissionId)
+            )
             ->exists();
     }
+
 
     private function bedCharges(): \App\Services\Billing\BedChargeService
     {
         return app(\App\Services\Billing\BedChargeService::class);
     }
+
 
     /**
      * Write off whatever the patient still owes on this admission's bills.
@@ -407,30 +650,49 @@ class AdmissionController extends Controller
     private function waiveOutstanding(Admission $admission): void
     {
         $admission->billings()->unsettled()->get()->each(function (Billing $bill) {
+
             if ($bill->status === Billing::STATUS_VOID) {
                 return;
             }
 
             $bill->update([
-                'written_off_amount' => round((float) $bill->written_off_amount + $bill->outstanding(), 2),
+                'written_off_amount' => round(
+                    (float) $bill->written_off_amount + $bill->outstanding(),
+                    2
+                ),
                 'cancelled_reason' => 'Waived on discharge',
                 'status' => Billing::STATUS_VOID,
             ]);
         });
     }
 
-    private function respond(Request $request, bool $ok, string $message, ?string $redirect = null)
-    {
+
+    private function respond(
+        Request $request,
+        bool $ok,
+        string $message,
+        ?string $redirect = null
+    ) {
+
         if ($request->expectsJson()) {
+
             return response()->json(
                 array_filter([
-                    'notify' => ['type' => $ok ? 'success' : 'error', 'message' => $message],
+                    'notify' => [
+                        'type' => $ok ? 'success' : 'error',
+                        'message' => $message
+                    ],
                     'redirect' => $redirect,
                 ]),
                 $ok ? 200 : 422
             );
         }
 
-        return redirect($redirect ?? back()->getTargetUrl())->with($ok ? 'success' : 'error', $message);
+        return redirect(
+            $redirect ?? back()->getTargetUrl()
+        )->with(
+            $ok ? 'success' : 'error',
+            $message
+        );
     }
 }
