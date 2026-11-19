@@ -190,38 +190,29 @@
         </div>
         @endcan
 
-        <!-- Quick Stats Card -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 bg-label-secondary">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-dark">
-                                <i class="ti tabler-calendar-stats icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">Quick Stats</h5>
-                            <small class="text-muted">Today's overview</small>
-                        </div>
-                    </div>
-                    <div class="mt-3">
-                        <div class="d-flex justify-content-between mb-2">
-                            <span class="text-muted">Today's Check-ins:</span>
-                            <span class="fw-bold">{{ \App\Models\CheckIn::whereDate('check_in_date', today())->count() }}</span>
-                        </div>
-                        <div class="d-flex justify-content-between mb-2">
-                            <span class="text-muted">Today's Revenue:</span>
-                            <span class="fw-bold">₦{{ number_format(\App\Models\Payment::whereDate('created_at', today())->sum('paying_amount'), 2) }}</span>
-                        </div>
-                        <div class="d-flex justify-content-between">
-                            <span class="text-muted">Total Patients:</span>
-                            <span class="fw-bold">{{ \App\Models\Patient::count() }}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <!-- Quick Stats (computed by the dashboard registry query, never in Blade) -->
+        <x-reports.summary-card
+            label="Today's Check-ins"
+            :value="number_format($quickStats['check_ins_today'])"
+            icon="tabler-calendar-check"
+            color="success"
+            col="col-md-6 col-lg-4"
+        />
+        <x-reports.summary-card
+            label="Today's Revenue"
+            :value="number_format($quickStats['revenue_today'], 2)"
+            prefix="₦"
+            icon="tabler-currency-naira"
+            color="info"
+            col="col-md-6 col-lg-4"
+        />
+        <x-reports.summary-card
+            label="Total Patients"
+            :value="number_format($quickStats['total_patients'])"
+            icon="tabler-users"
+            color="primary"
+            col="col-md-6 col-lg-4"
+        />
     </div>
 </div>
 @endsection

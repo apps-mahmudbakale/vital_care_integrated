@@ -14,55 +14,57 @@ use App\Models\RadiologistEarning;
 use App\Models\CashPoint;
 use App\Models\PaymentMethod;
 use App\Models\Branch;
+use App\Services\Reports\ReportRegistry;
+use App\Support\Reports\ReportFilter;
+use ArielMejiaDev\LarapexCharts\Facades\LarapexChart;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 
 class ReportController extends Controller
 {
-    public function index()
+    public function __construct(private ReportRegistry $reports) {}
+
+    public function index(Request $request)
     {
-        $branches = auth()->user()->hasRole('super-admin')
-            ? \App\Models\Branch::orderBy('name')->get()
-            : collect();
-        return view('reports.index', compact('branches'));
+        // The dashboard is "today by default", but accepts the same validated
+        // date parameters as every other report so the numbers stay comparable.
+        $filter = ReportFilter::fromRequest($request, Carbon::today(), Carbon::today()->endOfDay());
+
+        return view('reports.index', [
+            'quickStats' => $this->reports->get('dashboard')->run($filter),
+            'filter' => $filter,
+        ]);
     }
 
     public function general(Request $request)
     {
-        $startDate = $request->input('start_date', Carbon::now()->startOfMonth());
-        $endDate = $request->input('end_date', Carbon::now()->endOfMonth());
-        $branchId = $request->input('branch_id');
-        $isSuperAdmin = auth()->user()->hasRole('super-admin');
+        $filter = ReportFilter::fromRequest($request);
+        $data = $this->reports->get('general')->run($filter);
 
-        $scope = function ($model) use ($branchId, $isSuperAdmin) {
-            if ($isSuperAdmin && $branchId) {
-                return $model->withoutGlobalScopes()->where('branch_id', $branchId);
-            }
-            return $model;
-        };
+        $gender = $data['patients_by_gender']
+            ->mapWithKeys(fn ($row) => [$row->gender ?: 'Not recorded' => (int) $row->count])
+            ->all();
+        $genderChart = LarapexChart::pieChart()
+            ->setTitle('Patients by Gender')
+            ->setLabels(array_keys($gender))
+            ->setDataset(array_values($gender));
 
-        $data = [
-            'total_patients' => $scope(Patient::query())->whereBetween('created_at', [$startDate, $endDate])->count(),
-            'total_check_ins' => $scope(CheckIn::query())->whereBetween('check_in_date', [$startDate, $endDate])->count(),
-            'total_revenue' => Payment::whereBetween('created_at', [$startDate, $endDate])->sum('paying_amount'),
-            'total_billings' => $scope(Billing::query())->whereBetween('created_at', [$startDate, $endDate])->sum('amount'),
-            'outstanding_balance' => $scope(Billing::query())->unsettled()->sum('amount'),
-            'patients_by_gender' => $scope(Patient::query())->selectRaw('gender, COUNT(*) as count')
-                ->whereBetween('created_at', [$startDate, $endDate])
-                ->groupBy('gender')
-                ->get(),
-            'daily_check_ins' => $scope(CheckIn::query())->selectRaw('DATE(check_in_date) as date, COUNT(*) as count')
-                ->whereBetween('check_in_date', [$startDate, $endDate])
-                ->groupBy('date')
-                ->orderBy('date')
-                ->get(),
-            'start_date' => $startDate,
-            'end_date' => $endDate,
-            'branches' => $isSuperAdmin ? \App\Models\Branch::orderBy('name')->get() : collect(),
-            'selected_branch_id' => $branchId,
-        ];
+        $daily = $data['daily_check_ins'];
+        $checkInsChart = LarapexChart::lineChart()
+            ->setTitle('Daily Check-ins')
+            ->addLine('Check-ins', $daily->pluck('count')->map(fn ($count) => (int) $count)->all())
+            ->setXAxis($daily->pluck('date')->all());
 
-        return view('reports.general', $data);
+        return view('reports.general', array_merge($data, [
+            'filter' => $filter,
+            'start_date' => $filter->start,
+            'end_date' => $filter->end,
+            'branches' => $filter->isSuperAdmin() ? Branch::orderBy('name')->get() : collect(),
+            'selected_branch_id' => $filter->branchId,
+            'is_super_admin' => $filter->isSuperAdmin(),
+            'genderChart' => $genderChart,
+            'checkInsChart' => $checkInsChart,
+        ]));
     }
 
     public function radiology(Request $request)
