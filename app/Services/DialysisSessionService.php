@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use App\Models\Dialysis;
 use App\Models\DialysisSession;
 use App\Models\DialysisStation;
+use App\Models\DialysisTask;
 use App\Models\Patient;
 use App\Models\ServiceItem;
 use App\Models\ServiceItemCost;
@@ -92,7 +93,9 @@ class DialysisSessionService
                 'concluded_by_id' => auth()->id(),
             ]);
 
-            return $session;
+            $this->finishTasks($session, DialysisTask::STATUS_COMPLETED);
+
+            return $session->load('tasks');
         });
     }
 
@@ -107,10 +110,29 @@ class DialysisSessionService
                 'cancelled_by_id' => auth()->id(),
             ]);
 
+            $this->finishTasks($session, DialysisTask::STATUS_CANCELLED);
             $this->voidBills($session);
 
-            return $session;
+            return $session->load('tasks');
         });
+    }
+
+    /**
+     * Close every still-open nursing task when the session concludes.
+     *
+     * Kept inside the session's transaction so a task can never be left open
+     * for a completed or cancelled treatment.
+     */
+    private function finishTasks(DialysisSession $session, string $status): void
+    {
+        $session->tasks()
+            ->where('status', DialysisTask::STATUS_PENDING)
+            ->update([
+                'status' => $status,
+                'processed_by_id' => auth()->id(),
+                'processed_at' => now(),
+                'updated_at' => now(),
+            ]);
     }
 
     /**
@@ -128,6 +150,7 @@ class DialysisSessionService
         $station = DialysisStation::findOrFail($data['station_id']);
         $start = $data['scheduled_start'] ?? null;
         $end = $data['scheduled_end'] ?? null;
+        $machineId = $data['machine_id'] ?? null;
 
         if (!$start || !$end) {
             throw new InvalidArgumentException('A start and end time are required.');
@@ -140,7 +163,7 @@ class DialysisSessionService
             throw new InvalidArgumentException('The session end time must be after its start time.');
         }
 
-        return DB::transaction(function () use ($session, $station, $start, $end) {
+        return DB::transaction(function () use ($session, $station, $start, $end, $machineId) {
             $conflict = DialysisSession::where('station_id', $station->id)
                 ->whereKeyNot($session->id)
                 ->whereNotIn('status', [
@@ -162,7 +185,7 @@ class DialysisSessionService
                 'station_id' => $station->id,
                 'scheduled_start' => $start,
                 'scheduled_end' => $end,
-                'machine_id' => $data['machine_id'] ?? null,
+                'machine_id' => $machineId,
             ]);
 
             return $session->load('station', 'machine');

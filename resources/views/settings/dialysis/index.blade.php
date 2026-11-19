@@ -13,4 +13,8 @@
 </div>
 
 <livewire:settings.dialysis-manager />
+
+<div class="mt-6">
+    <livewire:settings.dialysis-operations-manager />
+</div>
 @endsection

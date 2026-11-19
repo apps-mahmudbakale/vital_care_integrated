@@ -248,6 +248,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     // carries its own permission so read-only users cannot change a session.
     Route::middleware('permission:read-dialysis')->group(function () {
         Route::get('dialysis', [\App\Http\Controllers\DialysisSessionController::class, 'index'])->name('dialysis.index');
+        Route::get('dialysis/{dialysisSession}/consent/{consent}/print', [\App\Http\Controllers\DialysisSessionController::class, 'printConsent'])->name('dialysis.consent.print');
         Route::get('dialysis/{dialysisSession}', [\App\Http\Controllers\DialysisSessionController::class, 'show'])->name('dialysis.show');
     });
 

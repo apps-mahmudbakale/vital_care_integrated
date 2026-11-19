@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Billing;
+use App\Models\DialysisConsent;
 use App\Models\DialysisSession;
 use App\Services\DialysisSessionService;
 use Illuminate\Http\Request;
@@ -39,6 +40,23 @@ class DialysisSessionController extends Controller
             'wallet_balance',
             'outstanding_balance'
         ));
+    }
+
+    public function printConsent(DialysisSession $dialysisSession, DialysisConsent $consent)
+    {
+        $this->authorize('read-dialysis');
+
+        // Route-model binding resolves the consent independently, so scope it
+        // to this session to prevent printing another session's record.
+        abort_unless((int) $consent->dialysis_session_id === (int) $dialysisSession->id, 404);
+
+        $dialysisSession->load(['patient.user', 'dialysis', 'user']);
+
+        return view('dialysis.consent-print', [
+            'consent' => $consent,
+            'dialysisSession' => $dialysisSession,
+            'settings' => app(\App\Settings\SystemSettings::class),
+        ]);
     }
 
     public function store(Request $request)

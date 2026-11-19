@@ -169,6 +169,36 @@ class DialysisSession extends Model
         return $this->hasMany(DialysisMeasurement::class, 'dialysis_session_id');
     }
 
+    public function checklistItems(): HasMany
+    {
+        return $this->hasMany(DialysisChecklistItem::class, 'dialysis_session_id');
+    }
+
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(DialysisTask::class, 'dialysis_session_id');
+    }
+
+    public function fluidEntries(): HasMany
+    {
+        return $this->hasMany(DialysisFluidEntry::class, 'dialysis_session_id');
+    }
+
+    public function consumableUses(): HasMany
+    {
+        return $this->hasMany(DialysisConsumableUse::class, 'dialysis_session_id');
+    }
+
+    public function consumableRequests(): HasMany
+    {
+        return $this->hasMany(ConsumableRequest::class, 'dialysis_session_id');
+    }
+
+    public function consents(): HasMany
+    {
+        return $this->hasMany(DialysisConsent::class, 'dialysis_session_id');
+    }
+
     public function canTransitionTo(string $status): bool
     {
         return in_array($status, self::TRANSITIONS[$this->status] ?? [], true);

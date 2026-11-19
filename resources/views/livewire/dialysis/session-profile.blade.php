@@ -65,6 +65,10 @@
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ds-labs" type="button" role="tab"><i class="ti tabler-flask me-1"></i> Labs</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ds-meds" type="button" role="tab"><i class="ti tabler-pill me-1"></i> Medications</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ds-measurements" type="button" role="tab"><i class="ti tabler-ruler me-1"></i> Measurements</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ds-checklist" type="button" role="tab"><i class="ti tabler-list-check me-1"></i> Checklist</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ds-tasks" type="button" role="tab"><i class="ti tabler-checklist me-1"></i> Nursing Tasks</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ds-fluid" type="button" role="tab"><i class="ti tabler-droplet me-1"></i> Fluid Chart</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ds-consumables" type="button" role="tab"><i class="ti tabler-package me-1"></i> Consumables</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ds-bills" type="button" role="tab"><i class="ti tabler-receipt me-1"></i> Bills</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ds-notes" type="button" role="tab"><i class="ti tabler-notes me-1"></i> Notes</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ds-consent" type="button" role="tab"><i class="ti tabler-signature me-1"></i> Consent</button></li>
@@ -121,6 +125,18 @@
             <div class="tab-pane fade" id="ds-measurements" role="tabpanel">
                 <livewire:dialysis.measurements :dialysisSession="$dialysisSession" />
             </div>
+            <div class="tab-pane fade" id="ds-checklist" role="tabpanel">
+                <livewire:dialysis.checklist :dialysisSession="$dialysisSession" />
+            </div>
+            <div class="tab-pane fade" id="ds-tasks" role="tabpanel">
+                <livewire:dialysis.nursing-tasks :dialysisSession="$dialysisSession" />
+            </div>
+            <div class="tab-pane fade" id="ds-fluid" role="tabpanel">
+                <livewire:dialysis.fluid-chart :dialysisSession="$dialysisSession" />
+            </div>
+            <div class="tab-pane fade" id="ds-consumables" role="tabpanel">
+                <livewire:dialysis.consumables :dialysisSession="$dialysisSession" />
+            </div>
             <div class="tab-pane fade" id="ds-bills" role="tabpanel">
                 <div class="card">
                     <div class="card-header"><h5 class="card-title mb-0">Session Bills</h5></div>
@@ -151,13 +167,7 @@
                 <livewire:dialysis.notes :dialysisSession="$dialysisSession" />
             </div>
             <div class="tab-pane fade" id="ds-consent" role="tabpanel">
-                <div class="card">
-                    <div class="card-body text-center text-muted py-5">
-                        <i class="ti tabler-signature fs-1 d-block mb-3"></i>
-                        <p class="mb-1 fw-semibold">Consent capture is planned for a later release.</p>
-                        <p class="mb-0 small">Clinical data and billing for this session are fully available now.</p>
-                    </div>
-                </div>
+                <livewire:dialysis.consent :dialysisSession="$dialysisSession" />
             </div>
         </div>
     </div>
