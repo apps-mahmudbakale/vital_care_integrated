@@ -26,7 +26,24 @@ final class ReportFilter
         'payment_method_id',
         'status',
         'user_id',
+        // Phase 2 detail-table filters.
+        'clinic_id',
+        'specialty_id',
+        'gender',
+        'ward_id',
+        'outcome',
+        'plan_id',
+        'category',
+        'test_id',
+        'store_id',
+        'vital_reference_id',
+        'abnormal',
+        'diagnosis_id',
+        'doctor_id',
+        'priority',
     ];
+
+    public const PER_PAGE = 15;
 
     /** @param array<string, mixed> $filters */
     public function __construct(
@@ -34,6 +51,7 @@ final class ReportFilter
         public readonly Carbon $end,
         public readonly ?int $branchId = null,
         public readonly array $filters = [],
+        public readonly int $page = 1,
     ) {}
 
     public static function fromRequest(
@@ -81,7 +99,15 @@ final class ReportFilter
             }
         }
 
-        return new self($start, $end, $branchId, $filters);
+        $page = $request->input('page');
+
+        return new self(
+            $start,
+            $end,
+            $branchId,
+            $filters,
+            max(1, (int) $page),
+        );
     }
 
     /** @return array{0: Carbon, 1: Carbon} */
@@ -93,6 +119,13 @@ final class ReportFilter
     public function get(string $key, mixed $default = null): mixed
     {
         return $this->filters[$key] ?? $default;
+    }
+
+    public function has(string $key): bool
+    {
+        $value = $this->get($key);
+
+        return $value !== null && $value !== '';
     }
 
     /**

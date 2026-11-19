@@ -18,6 +18,8 @@
         :filter="$filter"
         :branches="$branches"
         :show-branch="$is_super_admin"
+        :fields="$filterFields"
+        :tab="$tab"
         :print="true"
     />
 
@@ -52,9 +54,20 @@
     </div>
 
     <!-- Charts (Larapex/ApexCharts; ApexCharts is already loaded by the layout) -->
-    <div class="row g-4">
+    <div class="row g-4 mb-4">
         <x-reports.chart-card :chart="$genderChart" title="Patients by Gender" />
         <x-reports.chart-card :chart="$checkInsChart" title="Daily Check-ins" />
+    </div>
+
+    <!-- Detail tabs -->
+    <x-reports.tab-nav :tabs="$tabs" :active="$tab" />
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0">{{ $tabs[$tab] }}</h5>
+            <span class="badge bg-label-primary">{{ $rows->total() }} records</span>
+        </div>
+        <x-reports.report-table :columns="$columns" :rows="$rows" />
     </div>
 </div>
 @endsection
