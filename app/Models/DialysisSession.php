@@ -199,6 +199,11 @@ class DialysisSession extends Model
         return $this->hasMany(DialysisConsent::class, 'dialysis_session_id');
     }
 
+    public function disinfectionLogs(): HasMany
+    {
+        return $this->hasMany(DialysisDisinfectionLog::class, 'dialysis_session_id');
+    }
+
     public function canTransitionTo(string $status): bool
     {
         return in_array($status, self::TRANSITIONS[$this->status] ?? [], true);

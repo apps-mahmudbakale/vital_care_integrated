@@ -10,6 +10,7 @@ class DialysisManager extends Component
     public $dialysisList = [];
     public $name = '';
     public $price = '';
+    public $registrationFee = 0;
     public $description = '';
     public $editingId = null;
     public $showForm = false;
@@ -28,7 +29,7 @@ class DialysisManager extends Component
     public function openCreate()
     {
         $this->authorize('update-settings');
-        $this->reset(['name', 'price', 'description', 'editingId']);
+        $this->reset(['name', 'price', 'registrationFee', 'description', 'editingId']);
         $this->showForm = true;
     }
 
@@ -39,6 +40,7 @@ class DialysisManager extends Component
         $this->editingId = $item->id;
         $this->name = $item->name;
         $this->price = $item->price;
+        $this->registrationFee = $item->registration_fee ?? 0;
         $this->description = $item->description;
         $this->showForm = true;
     }
@@ -49,26 +51,29 @@ class DialysisManager extends Component
         $this->validate([
             'name'  => 'required|string|max:255',
             'price' => 'required|numeric|min:0',
+            'registrationFee' => 'nullable|numeric|min:0',
             'description' => 'nullable|string|max:500',
         ]);
 
         if ($this->editingId) {
             Dialysis::findOrFail($this->editingId)->update([
-                'name'        => $this->name,
-                'price'       => $this->price,
-                'description' => $this->description,
+                'name'             => $this->name,
+                'price'            => $this->price,
+                'registration_fee' => $this->registrationFee ?: 0,
+                'description'      => $this->description,
             ]);
             $msg = 'Dialysis type updated.';
         } else {
             Dialysis::create([
-                'name'        => $this->name,
-                'price'       => $this->price,
-                'description' => $this->description,
+                'name'             => $this->name,
+                'price'            => $this->price,
+                'registration_fee' => $this->registrationFee ?: 0,
+                'description'      => $this->description,
             ]);
             $msg = 'Dialysis type added.';
         }
 
-        $this->reset(['name', 'price', 'description', 'editingId', 'showForm']);
+        $this->reset(['name', 'price', 'registrationFee', 'description', 'editingId', 'showForm']);
         $this->loadList();
         $this->dispatch('notify', ['type' => 'success', 'message' => $msg]);
     }
@@ -97,7 +102,7 @@ class DialysisManager extends Component
 
     public function cancel()
     {
-        $this->reset(['name', 'price', 'description', 'editingId', 'showForm']);
+        $this->reset(['name', 'price', 'registrationFee', 'description', 'editingId', 'showForm']);
     }
 
     public function render()

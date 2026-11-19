@@ -16,7 +16,13 @@ class Dialysis extends Model
     protected $fillable = [
         'name',
         'price',
+        'registration_fee',
         'description',
+    ];
+
+    protected $casts = [
+        'price' => 'decimal:2',
+        'registration_fee' => 'decimal:2',
     ];
 
     public function serviceItem(): MorphOne

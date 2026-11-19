@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Settings;
 
+use App\Models\DialysisDisinfectionType;
 use App\Models\DialysisMachine;
 use App\Models\DialysisStation;
 use Livewire\Component;
@@ -15,6 +16,7 @@ class DialysisOperationsManager extends Component
 {
     public array $stations = [];
     public array $machines = [];
+    public array $disinfectionTypes = [];
 
     public array $stationForm = [
         'id' => null,
@@ -30,8 +32,15 @@ class DialysisOperationsManager extends Component
         'status' => 'active',
     ];
 
+    public array $typeForm = [
+        'id' => null,
+        'name' => '',
+        'active' => true,
+    ];
+
     public bool $showStationForm = false;
     public bool $showMachineForm = false;
+    public bool $showTypeForm = false;
 
     public const MACHINE_STATUSES = [
         'active' => 'Active',
@@ -49,6 +58,7 @@ class DialysisOperationsManager extends Component
     {
         $this->stations = DialysisStation::orderBy('name')->get()->toArray();
         $this->machines = DialysisMachine::orderBy('serial_no')->get()->toArray();
+        $this->disinfectionTypes = DialysisDisinfectionType::orderBy('name')->get()->toArray();
     }
 
     // -- Stations ---------------------------------------------------------
@@ -202,6 +212,75 @@ class DialysisOperationsManager extends Component
     public function cancelMachine(): void
     {
         $this->showMachineForm = false;
+    }
+
+    // -- Disinfection types ----------------------------------------------
+
+    public function openTypeCreate(): void
+    {
+        $this->authorize('update-settings');
+        $this->typeForm = ['id' => null, 'name' => '', 'active' => true];
+        $this->showTypeForm = true;
+    }
+
+    public function editType(int $id): void
+    {
+        $this->authorize('update-settings');
+        $type = DialysisDisinfectionType::findOrFail($id);
+        $this->typeForm = [
+            'id' => $type->id,
+            'name' => $type->name,
+            'active' => (bool) $type->active,
+        ];
+        $this->showTypeForm = true;
+    }
+
+    public function saveType(): void
+    {
+        $this->authorize('update-settings');
+
+        $this->validate([
+            'typeForm.name' => ['required', 'string', 'max:255'],
+            'typeForm.active' => ['boolean'],
+        ]);
+
+        $data = ['name' => $this->typeForm['name'], 'active' => $this->typeForm['active']];
+
+        if ($this->typeForm['id']) {
+            DialysisDisinfectionType::findOrFail($this->typeForm['id'])->update($data);
+            $message = 'Disinfection type updated.';
+        } else {
+            DialysisDisinfectionType::create($data);
+            $message = 'Disinfection type added.';
+        }
+
+        $this->showTypeForm = false;
+        $this->loadLists();
+        $this->dispatch('notify', ['type' => 'success', 'message' => $message]);
+    }
+
+    public function deleteType(int $id): void
+    {
+        $this->authorize('update-settings');
+
+        $type = DialysisDisinfectionType::findOrFail($id);
+        if ($type->logs()->exists()) {
+            $this->dispatch('notify', [
+                'type' => 'error',
+                'message' => 'This disinfection type is used by log records and cannot be deleted.',
+            ]);
+
+            return;
+        }
+
+        $type->delete();
+        $this->loadLists();
+        $this->dispatch('notify', ['type' => 'success', 'message' => 'Disinfection type deleted.']);
+    }
+
+    public function cancelType(): void
+    {
+        $this->showTypeForm = false;
     }
 
     public function render()

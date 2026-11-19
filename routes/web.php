@@ -248,6 +248,14 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     // carries its own permission so read-only users cannot change a session.
     Route::middleware('permission:read-dialysis')->group(function () {
         Route::get('dialysis', [\App\Http\Controllers\DialysisSessionController::class, 'index'])->name('dialysis.index');
+        Route::get('dialysis/maintenance', [\App\Http\Controllers\DialysisSessionController::class, 'maintenance'])->name('dialysis.maintenance');
+        Route::prefix('dialysis/reports')->name('dialysis.reports.')->group(function () {
+            Route::get('register', [\App\Http\Controllers\DialysisReportController::class, 'register'])->name('register');
+            Route::get('register/export', [\App\Http\Controllers\DialysisReportController::class, 'exportRegister'])->name('register.export');
+            Route::get('utilisation', [\App\Http\Controllers\DialysisReportController::class, 'utilisation'])->name('utilisation');
+            Route::get('{dialysisSession}/summary', [\App\Http\Controllers\DialysisReportController::class, 'summary'])->name('summary');
+            Route::get('{dialysisSession}/export', [\App\Http\Controllers\DialysisReportController::class, 'exportSession'])->name('export');
+        });
         Route::get('dialysis/{dialysisSession}/consent/{consent}/print', [\App\Http\Controllers\DialysisSessionController::class, 'printConsent'])->name('dialysis.consent.print');
         Route::get('dialysis/{dialysisSession}', [\App\Http\Controllers\DialysisSessionController::class, 'show'])->name('dialysis.show');
     });

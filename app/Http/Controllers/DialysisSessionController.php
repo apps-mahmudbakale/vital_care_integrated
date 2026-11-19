@@ -20,6 +20,13 @@ class DialysisSessionController extends Controller
         return view('dialysis.index');
     }
 
+    public function maintenance()
+    {
+        $this->authorize('read-dialysis');
+
+        return view('dialysis.maintenance');
+    }
+
     public function show(DialysisSession $dialysisSession)
     {
         $this->authorize('read-dialysis');
