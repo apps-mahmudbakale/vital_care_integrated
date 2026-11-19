@@ -239,6 +239,18 @@
                 @endcan
             @endif
 
+            {{-- Medical Reports --}}
+            @if($settings->show_medical_reports)
+                @can('read-medical-report')
+                <li class="menu-item {{ request()->is('app/medical-reports*') ? 'active' : '' }}">
+                    <a href="{{ route('app.medical-reports.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-file-text icon-22px me-3"></i>
+                        <div>Medical Reports</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
+
             {{-- Ophthalmology --}}
             @if($settings->show_ophthalmology)
                 @can('read-ophthalmology')

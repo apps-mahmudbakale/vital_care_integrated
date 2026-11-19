@@ -23,6 +23,7 @@ class BranchSettings extends Model
         'show_dental',
         'show_antenatal',
         'show_dialysis',
+        'show_medical_reports',
         'billing_mode',
         'antenatal_service_points',
     ];
@@ -40,6 +41,7 @@ class BranchSettings extends Model
         'show_dental'      => 'boolean',
         'show_antenatal'   => 'boolean',
         'show_dialysis'    => 'boolean',
+        'show_medical_reports' => 'boolean',
         'antenatal_service_points' => 'array',
     ];
 

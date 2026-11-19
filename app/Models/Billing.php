@@ -39,6 +39,7 @@ class Billing extends Model
         'plan_id',
         'admission_id',
         'dialysis_session_id',
+        'patient_medical_report_id',
         'status',
         'bill_ref',
         'branch_id',
@@ -85,6 +86,11 @@ class Billing extends Model
     public function dialysisSession(): BelongsTo
     {
         return $this->belongsTo(DialysisSession::class, 'dialysis_session_id');
+    }
+
+    public function patientMedicalReport(): BelongsTo
+    {
+        return $this->belongsTo(PatientMedicalReport::class, 'patient_medical_report_id');
     }
 
     public function sponsorAllocations(): HasMany

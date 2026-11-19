@@ -31,7 +31,8 @@ class BranchSettingsService
         $overridable = [
             'show_laboratory', 'show_pharmacy', 'show_radiology',
             'show_billing', 'show_admission', 'show_appointments',
-            'show_antenatal', 'show_dialysis', 'clinic_type', 'auto_checkin', 'billing_mode',
+            'show_antenatal', 'show_dialysis', 'show_medical_reports',
+            'clinic_type', 'auto_checkin', 'billing_mode',
         ];
 
         foreach ($overridable as $key) {

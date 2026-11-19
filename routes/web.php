@@ -248,6 +248,18 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('/{report}/excel', [\App\Http\Controllers\ReportController::class, 'exportReport'])->name('export');
     });
 
+    // Medical report workflow. Every page requires read-medical-report;
+    // mutations are authorised inside the Livewire components with their own
+    // create/update/approve/cancel permissions.
+    Route::prefix('medical-reports')->name('medical-reports.')->middleware('permission:read-medical-report')->group(function () {
+        Route::get('/', [\App\Http\Controllers\MedicalReportController::class, 'index'])->name('index');
+        Route::get('settings', [\App\Http\Controllers\MedicalReportController::class, 'settings'])
+            ->middleware('permission:read-settings')
+            ->name('settings');
+        Route::get('{patientMedicalReport}', [\App\Http\Controllers\MedicalReportController::class, 'show'])->name('show');
+        Route::get('{patientMedicalReport}/print', [\App\Http\Controllers\MedicalReportController::class, 'print'])->name('print');
+    });
+
     // Radiologists Routes
     Route::resource('radiologists', \App\Http\Controllers\RadiologistController::class);
     Route::post('radiologists/{radiologist}/pay-earnings', [\App\Http\Controllers\RadiologistController::class, 'payEarnings'])->name('radiologists.pay-earnings');

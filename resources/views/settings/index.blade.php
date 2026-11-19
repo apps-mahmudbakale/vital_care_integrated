@@ -147,6 +147,10 @@
                                                 <input class="form-check-input" type="checkbox" id="show_dialysis" name="show_dialysis" value="1" {{ $settings->show_dialysis ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
                                                 <label class="form-check-label" for="show_dialysis">Dialysis</label>
                                             </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_medical_reports" name="show_medical_reports" value="1" {{ $settings->show_medical_reports ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_medical_reports">Medical Reports</label>
+                                            </div>
                                         </div>
 
                                         <!-- Patient Management -->
