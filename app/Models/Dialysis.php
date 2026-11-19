@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use App\Traits\HasHmoPricing;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 class Dialysis extends Model
 {
-    use HasHmoPricing;
+    use HasHmoPricing, HasFactory;
 
     protected $table = 'dialysis';
 
@@ -21,6 +22,11 @@ class Dialysis extends Model
     public function serviceItem(): MorphOne
     {
         return $this->morphOne(ServiceItem::class, 'serviceable');
+    }
+
+    public function sessions()
+    {
+        return $this->hasMany(DialysisSession::class);
     }
 
     protected static function booted(): void

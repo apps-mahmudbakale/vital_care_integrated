@@ -22,6 +22,7 @@ class BranchSettings extends Model
         'show_ophthalmology',
         'show_dental',
         'show_antenatal',
+        'show_dialysis',
         'billing_mode',
         'antenatal_service_points',
     ];
@@ -38,6 +39,7 @@ class BranchSettings extends Model
         'show_ophthalmology' => 'boolean',
         'show_dental'      => 'boolean',
         'show_antenatal'   => 'boolean',
+        'show_dialysis'    => 'boolean',
         'antenatal_service_points' => 'array',
     ];
 

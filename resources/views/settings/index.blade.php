@@ -143,6 +143,10 @@
                                                 <input class="form-check-input" type="checkbox" id="show_antenatal" name="show_antenatal" value="1" {{ $settings->show_antenatal ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
                                                 <label class="form-check-label" for="show_antenatal">Antenatal</label>
                                             </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_dialysis" name="show_dialysis" value="1" {{ $settings->show_dialysis ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_dialysis">Dialysis</label>
+                                            </div>
                                         </div>
 
                                         <!-- Patient Management -->

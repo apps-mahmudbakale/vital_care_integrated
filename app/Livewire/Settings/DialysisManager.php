@@ -16,6 +16,7 @@ class DialysisManager extends Component
 
     public function mount()
     {
+        $this->authorize('read-settings');
         $this->loadList();
     }
 
@@ -26,12 +27,14 @@ class DialysisManager extends Component
 
     public function openCreate()
     {
+        $this->authorize('update-settings');
         $this->reset(['name', 'price', 'description', 'editingId']);
         $this->showForm = true;
     }
 
     public function edit($id)
     {
+        $this->authorize('update-settings');
         $item = Dialysis::findOrFail($id);
         $this->editingId = $item->id;
         $this->name = $item->name;
@@ -42,6 +45,7 @@ class DialysisManager extends Component
 
     public function save()
     {
+        $this->authorize('update-settings');
         $this->validate([
             'name'  => 'required|string|max:255',
             'price' => 'required|numeric|min:0',
@@ -71,7 +75,22 @@ class DialysisManager extends Component
 
     public function delete($id)
     {
-        Dialysis::findOrFail($id)->delete();
+        $this->authorize('update-settings');
+
+        $item = Dialysis::findOrFail($id);
+
+        // Hard deletion cascades to every session and note for this type.
+        // Keep historical treatment records intact instead.
+        if ($item->sessions()->exists()) {
+            $this->dispatch('notify', [
+                'type' => 'error',
+                'message' => 'This type has dialysis sessions and cannot be deleted.',
+            ]);
+
+            return;
+        }
+
+        $item->delete();
         $this->loadList();
         $this->dispatch('notify', ['type' => 'success', 'message' => 'Dialysis type deleted.']);
     }

@@ -244,11 +244,27 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('consumable-requests/{consumableRequest}/fill', [\App\Http\Controllers\ConsumableRequestController::class, 'fill'])->name('consumable-requests.fill');
     Route::post('consumable-requests/{consumableRequest}/dispense', [\App\Http\Controllers\ConsumableRequestController::class, 'dispense'])->name('consumable-requests.dispense');
 
-    // Dialysis
-    Route::get('dialysis', function () {
-        return view('dialysis.index');
-    })->name('dialysis.index');
-    Route::get('dialysis/{dialysisSession}', [\App\Http\Controllers\DialysisSessionController::class, 'show'])->name('dialysis.show');
+    // Dialysis sessions. Reads are guarded by read-dialysis; each mutation
+    // carries its own permission so read-only users cannot change a session.
+    Route::middleware('permission:read-dialysis')->group(function () {
+        Route::get('dialysis', [\App\Http\Controllers\DialysisSessionController::class, 'index'])->name('dialysis.index');
+        Route::get('dialysis/{dialysisSession}', [\App\Http\Controllers\DialysisSessionController::class, 'show'])->name('dialysis.show');
+    });
+
+    Route::middleware('permission:create-dialysis')->group(function () {
+        Route::post('dialysis', [\App\Http\Controllers\DialysisSessionController::class, 'store'])->name('dialysis.store');
+    });
+
+    Route::middleware('permission:update-dialysis')->group(function () {
+        Route::post('dialysis/{dialysisSession}/start', [\App\Http\Controllers\DialysisSessionController::class, 'start'])->name('dialysis.start');
+        Route::post('dialysis/{dialysisSession}/complete', [\App\Http\Controllers\DialysisSessionController::class, 'complete'])->name('dialysis.complete');
+        Route::post('dialysis/{dialysisSession}/cancel', [\App\Http\Controllers\DialysisSessionController::class, 'cancel'])->name('dialysis.cancel');
+        Route::post('dialysis/{dialysisSession}/room', [\App\Http\Controllers\DialysisSessionController::class, 'scheduleRoom'])->name('dialysis.room');
+    });
+
+    Route::middleware('permission:delete-dialysis')->group(function () {
+        Route::delete('dialysis/{dialysisSession}', [\App\Http\Controllers\DialysisSessionController::class, 'destroy'])->name('dialysis.destroy');
+    });
 
     // Dental Module
     Route::resource('dental', \App\Http\Controllers\DentalController::class);

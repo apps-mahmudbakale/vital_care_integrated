@@ -228,14 +228,16 @@
             @endcan
 
             {{-- Dialysis --}}
-            @can('read-dialysis')
-            <li class="menu-item {{ request()->is('app/dialysis*') ? 'active' : '' }}">
-                <a href="{{ route('app.dialysis.index') }}" class="menu-link">
-                    <i class="icon-base ti tabler-droplet icon-22px me-3"></i>
-                    <div>Dialysis</div>
-                </a>
-            </li>
-            @endcan
+            @if($settings->show_dialysis)
+                @can('read-dialysis')
+                <li class="menu-item {{ request()->is('app/dialysis*') ? 'active' : '' }}">
+                    <a href="{{ route('app.dialysis.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-droplet icon-22px me-3"></i>
+                        <div>Dialysis</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
 
             {{-- Ophthalmology --}}
             @if($settings->show_ophthalmology)

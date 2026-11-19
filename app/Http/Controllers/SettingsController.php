@@ -48,6 +48,7 @@ class SettingsController extends Controller
             $settings->show_ophthalmology = $request->boolean('show_ophthalmology');
             $settings->show_dental = $request->boolean('show_dental');
             $settings->show_antenatal = $request->boolean('show_antenatal');
+            $settings->show_dialysis = $request->boolean('show_dialysis');
             $settings->ris_mode_enabled = $request->boolean('ris_mode_enabled');
             $settings->show_hr = $request->boolean('show_hr');
             $settings->show_branches = $request->boolean('show_branches');

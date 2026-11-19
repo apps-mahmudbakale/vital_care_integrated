@@ -3,5 +3,5 @@
 @section('title', 'Dialysis')
 
 @section('content')
-<livewire:dialysis-sessions />
+<livewire:dialysis.session-list />
 @endsection
