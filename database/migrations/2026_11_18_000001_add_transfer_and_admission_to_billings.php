@@ -28,21 +28,35 @@ return new class extends Migration
         });
 
         // Existing bed charges were written as "BED-CHARGE-{admission}-{Ymd}"; link them to their admission.
+        // The referenced admission can be missing on long-lived databases (for
+        // example after an admissions cleanup), so skip orphans instead of
+        // violating the new foreign key and aborting the migration.
         DB::table('billings')
             ->where('bill_ref', 'like', 'BED-CHARGE-%')
             ->orderBy('id')
             ->chunkById(200, function ($rows) {
                 foreach ($rows as $row) {
                     $parts = explode('-', (string) $row->bill_ref);
-                    if (isset($parts[2]) && ctype_digit($parts[2])) {
-                        DB::table('billings')->where('id', $row->id)->update(['admission_id' => (int) $parts[2]]);
+                    if (!isset($parts[2]) || !ctype_digit($parts[2])) {
+                        continue;
                     }
+
+                    $admissionId = (int) $parts[2];
+                    if (!DB::table('admissions')->where('id', $admissionId)->exists()) {
+                        continue;
+                    }
+
+                    DB::table('billings')->where('id', $row->id)->update(['admission_id' => $admissionId]);
                 }
             });
 
         Schema::table('billings', function (Blueprint $table) {
-            $table->index(['is_insurance_bill', 'is_approved', 'status'], 'billings_insurance_review_idx');
-            $table->index(['admission_id', 'status'], 'billings_admission_status_idx');
+            if (!Schema::hasIndex('billings', 'billings_insurance_review_idx')) {
+                $table->index(['is_insurance_bill', 'is_approved', 'status'], 'billings_insurance_review_idx');
+            }
+            if (!Schema::hasIndex('billings', 'billings_admission_status_idx')) {
+                $table->index(['admission_id', 'status'], 'billings_admission_status_idx');
+            }
         });
     }
 
