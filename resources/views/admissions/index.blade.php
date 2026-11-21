@@ -20,67 +20,8 @@
                 <h5 class="card-title mb-0">Admissions</h5>
             </div>
 
-            {{-- Tabs --}}
-            <ul class="nav nav-tabs" role="tablist">
-
-                <li class="nav-item">
-                    <a class="nav-link {{ $tab === 'requests' ? 'active' : '' }}"
-                       href="{{ route('app.admissions.index', ['tab' => 'requests']) }}">
-
-                        <i class="ti tabler-clock me-1"></i>
-                        Requests (Inbound)
-
-                        @if(($requests ?? collect())->isNotEmpty())
-                            <span class="badge bg-label-warning ms-1">
-                                {{ $requests->count() }}
-                            </span>
-                        @endif
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link {{ $tab === 'list' && $status !== 'discharged' ? 'active' : '' }}"
-                       href="{{ route('app.admissions.index', ['status' => 'admitted']) }}">
-
-                        <i class="ti tabler-user-check me-1"></i>
-                        Active Admissions
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link {{ $tab === 'list' && $status === 'discharged' ? 'active' : '' }}"
-                       href="{{ route('app.admissions.index', ['status' => 'discharged']) }}">
-
-                        <i class="ti tabler-user-x me-1"></i>
-                        Discharged
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link {{ $tab === 'beds' ? 'active' : '' }}"
-                       href="{{ route('app.admissions.index', ['tab' => 'beds']) }}">
-
-                        <i class="ti tabler-bed me-1"></i>
-                        Bed Status
-                    </a>
-                </li>
-
-            </ul>
         </div>
 
-
-        {{-- INBOUND REQUESTS --}}
-        @if($tab === 'requests')
-
-            <div class="card-body" id="requests-table">
-                @include('admissions.partials.requests', [
-                    'requests' => $requests
-                ])
-            </div>
-
-
-        {{-- BED STATUS --}}
-        @elseif($tab === 'beds')
 
             <div class="card-body">
 
