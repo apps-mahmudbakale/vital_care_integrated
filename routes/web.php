@@ -71,10 +71,58 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('patients/{patient}/wallet/settle-credit', [\App\Http\Controllers\WalletController::class, 'settleCredit'])->name('patients.wallet.settle-credit');
     Route::get('patients/{patient}/wallet/transactions', [\App\Http\Controllers\WalletController::class, 'transactions'])->name('patients.wallet.transactions');
     Route::get('admissions/create/{patient}', [\App\Http\Controllers\AdmissionController::class, 'create'])->name('admissions.create');
+    Route::get('admissions/beds', [\App\Http\Controllers\AdmissionController::class, 'beds'])->name('admissions.beds');
+    Route::get('admissions/{admission}/assign-bed', [\App\Http\Controllers\AdmissionController::class, 'assignBedForm'])->name('admissions.assign-bed.form');
+    Route::post('admissions/{admission}/assign-bed', [\App\Http\Controllers\AdmissionController::class, 'assignBed'])->name('admissions.assign-bed');
+    Route::get('admissions/{admission}/history', [\App\Http\Controllers\AdmissionController::class, 'history'])->name('admissions.history');
+    Route::get('admissions/{admission}/certificate', [\App\Http\Controllers\AdmissionController::class, 'certificate'])->name('admissions.certificate');
+    Route::get('admissions/{admission}/discharge', [\App\Http\Controllers\AdmissionController::class, 'dischargeForm'])->name('admissions.discharge.form');
+    Route::post('admissions/{admission}/discharge', [\App\Http\Controllers\AdmissionController::class, 'discharge'])->name('admissions.discharge');
+    Route::post('admissions/{admission}/critical', [\App\Http\Controllers\AdmissionController::class, 'setCritical'])->name('admissions.critical');
     Route::resource('admissions', \App\Http\Controllers\AdmissionController::class)->except(['create']);
     Route::get('procedure-orders/create/{patient}', [\App\Http\Controllers\ProcedureOrderController::class, 'create'])->name('procedure-orders.create');
     Route::resource('procedure-orders', \App\Http\Controllers\ProcedureOrderController::class)->except(['create']);
-    Route::resource('antenatal-enrollments', \App\Http\Controllers\AntenatalEnrollmentController::class);
+    // Antenatal enrolments and structured visits. Mutating routes carry their
+    // own permission so create/update/delete cannot be reached with read only.
+    Route::middleware('permission:read-antenatal')->group(function () {
+        Route::get('antenatal-enrollments', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'index'])->name('antenatal-enrollments.index');
+        Route::get('antenatal-enrollments/create', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'create'])->name('antenatal-enrollments.create');
+        Route::get('antenatal-enrollments/{antenatal_enrollment}', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'show'])->name('antenatal-enrollments.show');
+        Route::get('antenatal-enrollments/{antenatal_enrollment}/edit', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'edit'])->name('antenatal-enrollments.edit');
+
+        Route::get('antenatal-enrollments/{antenatal_enrollment}/visits', [\App\Http\Controllers\AntenatalVisitController::class, 'index'])->name('antenatal-enrollments.visits.index');
+        Route::get('antenatal-enrollments/{antenatal_enrollment}/visits/create', [\App\Http\Controllers\AntenatalVisitController::class, 'create'])->name('antenatal-enrollments.visits.create');
+        Route::get('visits/{visit}', [\App\Http\Controllers\AntenatalVisitController::class, 'show'])->name('antenatal-enrollments.visits.show');
+        Route::get('visits/{visit}/edit', [\App\Http\Controllers\AntenatalVisitController::class, 'edit'])->name('antenatal-enrollments.visits.edit');
+    });
+
+    Route::middleware('permission:create-antenatal')->group(function () {
+        Route::post('antenatal-enrollments', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'store'])->name('antenatal-enrollments.store');
+        Route::post('antenatal-enrollments/{antenatal_enrollment}/visits', [\App\Http\Controllers\AntenatalVisitController::class, 'store'])->name('antenatal-enrollments.visits.store');
+    });
+
+    Route::middleware('permission:update-antenatal')->group(function () {
+        Route::match(['put', 'patch'], 'antenatal-enrollments/{antenatal_enrollment}', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'update'])->name('antenatal-enrollments.update');
+        Route::post('antenatal-enrollments/{antenatal_enrollment}/complete', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'complete'])->name('antenatal-enrollments.complete');
+        Route::post('antenatal-enrollments/{antenatal_enrollment}/reopen', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'reopen'])->name('antenatal-enrollments.reopen');
+        Route::match(['put', 'patch'], 'visits/{visit}', [\App\Http\Controllers\AntenatalVisitController::class, 'update'])->name('antenatal-enrollments.visits.update');
+    });
+
+    Route::middleware('permission:delete-antenatal')->group(function () {
+        Route::delete('antenatal-enrollments/{antenatal_enrollment}', [\App\Http\Controllers\AntenatalEnrollmentController::class, 'destroy'])->name('antenatal-enrollments.destroy');
+        Route::delete('visits/{visit}', [\App\Http\Controllers\AntenatalVisitController::class, 'destroy'])->name('antenatal-enrollments.visits.destroy');
+    });
+
+    // Phase 5 ANC reports. All reads are guarded by read-antenatal; exports and
+    // prints are reads too, so no separate permission is required.
+    Route::prefix('antenatal/reports')->name('antenatal.reports.')->middleware('permission:read-antenatal')->group(function () {
+        Route::get('/', [\App\Http\Controllers\AntenatalReportController::class, 'register'])->name('register');
+        Route::get('/export-register', [\App\Http\Controllers\AntenatalReportController::class, 'exportRegister'])->name('export-register');
+        Route::get('/visits', [\App\Http\Controllers\AntenatalReportController::class, 'visits'])->name('visits');
+        Route::get('/export-visits', [\App\Http\Controllers\AntenatalReportController::class, 'exportVisits'])->name('export-visits');
+        Route::get('/reconcile/{antenatal_enrollment}', [\App\Http\Controllers\AntenatalReportController::class, 'reconcile'])->name('reconcile');
+        Route::get('/print-visit/{visit}', [\App\Http\Controllers\AntenatalReportController::class, 'printVisit'])->name('print-visit');
+    });
     Route::resource('appointments', \App\Http\Controllers\AppointmentController::class);
     Route::get('appointments-events', [\App\Http\Controllers\AppointmentController::class, 'events'])->name('appointments.events');
     Route::get('vitals/create/{patient}', [\App\Http\Controllers\VitalsController::class, 'create'])->name('vitals.create');
@@ -180,7 +228,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('notifications/read-all', [\App\Http\Controllers\NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 
     // Reports Routes
-    Route::prefix('reports')->name('reports.')->group(function () {
+    Route::prefix('reports')->name('reports.')->middleware('permission:read-report')->group(function () {
         Route::get('/', [\App\Http\Controllers\ReportController::class, 'index'])->name('index');
         Route::get('/general', [\App\Http\Controllers\ReportController::class, 'general'])->name('general');
         Route::get('/radiology', [\App\Http\Controllers\ReportController::class, 'radiology'])->name('radiology');
@@ -191,8 +239,31 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('/revenue', [\App\Http\Controllers\ReportController::class, 'revenue'])->name('revenue');
         Route::get('/cashpoint-revenue', [\App\Http\Controllers\ReportController::class, 'cashpointRevenue'])->name('cashpoint-revenue');
         Route::get('/cashier-end-of-day', [\App\Http\Controllers\ReportController::class, 'cashierEndOfDay'])->name('cashier-end-of-day');
+        Route::get('/billing/cancelled', [\App\Http\Controllers\ReportController::class, 'cancelledBills'])->name('billing.cancelled');
+        Route::get('/billing/cancelled/{billing}', [\App\Http\Controllers\ReportController::class, 'cancelledBillDetails'])->name('billing.cancelled.details');
+        Route::get('/billing/cancelled/{billing}/print', [\App\Http\Controllers\ReportController::class, 'cancelledBillPrint'])->name('billing.cancelled.print');
+        Route::get('/billing/enrollees', [\App\Http\Controllers\ReportController::class, 'enrollees'])->name('billing.enrollees');
+        // Phase 5 specialty reports still require the owning module permission
+        // in addition to read-report; the controller repeats the gate.
+        Route::get('/dental', [\App\Http\Controllers\ReportController::class, 'dental'])->name('dental')->middleware('permission:read-dental');
+        Route::get('/ophthalmology', [\App\Http\Controllers\ReportController::class, 'ophthalmology'])->name('ophthalmology')->middleware('permission:read-ophthalmology');
+        Route::get('/antenatal', [\App\Http\Controllers\ReportController::class, 'antenatal'])->name('antenatal')->middleware('permission:read-antenatal');
+        Route::get('/dialysis', [\App\Http\Controllers\ReportController::class, 'dialysis'])->name('dialysis')->middleware('permission:read-dialysis');
         Route::get('/revenue/export', [\App\Http\Controllers\ReportController::class, 'exportRevenue'])->name('revenue.export');
         Route::get('/cashier-end-of-day/export', [\App\Http\Controllers\ReportController::class, 'exportCashierEndOfDay'])->name('cashier-end-of-day.export');
+        Route::get('/{report}/excel', [\App\Http\Controllers\ReportController::class, 'exportReport'])->name('export');
+    });
+
+    // Medical report workflow. Every page requires read-medical-report;
+    // mutations are authorised inside the Livewire components with their own
+    // create/update/approve/cancel permissions.
+    Route::prefix('medical-reports')->name('medical-reports.')->middleware('permission:read-medical-report')->group(function () {
+        Route::get('/', [\App\Http\Controllers\MedicalReportController::class, 'index'])->name('index');
+        Route::get('settings', [\App\Http\Controllers\MedicalReportController::class, 'settings'])
+            ->middleware('permission:read-settings')
+            ->name('settings');
+        Route::get('{patientMedicalReport}', [\App\Http\Controllers\MedicalReportController::class, 'show'])->name('show');
+        Route::get('{patientMedicalReport}/print', [\App\Http\Controllers\MedicalReportController::class, 'print'])->name('print');
     });
 
     // Radiologists Routes
@@ -204,11 +275,36 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('consumable-requests/{consumableRequest}/fill', [\App\Http\Controllers\ConsumableRequestController::class, 'fill'])->name('consumable-requests.fill');
     Route::post('consumable-requests/{consumableRequest}/dispense', [\App\Http\Controllers\ConsumableRequestController::class, 'dispense'])->name('consumable-requests.dispense');
 
-    // Dialysis
-    Route::get('dialysis', function () {
-        return view('dialysis.index');
-    })->name('dialysis.index');
-    Route::get('dialysis/{dialysisSession}', [\App\Http\Controllers\DialysisSessionController::class, 'show'])->name('dialysis.show');
+    // Dialysis sessions. Reads are guarded by read-dialysis; each mutation
+    // carries its own permission so read-only users cannot change a session.
+    Route::middleware('permission:read-dialysis')->group(function () {
+        Route::get('dialysis', [\App\Http\Controllers\DialysisSessionController::class, 'index'])->name('dialysis.index');
+        Route::get('dialysis/maintenance', [\App\Http\Controllers\DialysisSessionController::class, 'maintenance'])->name('dialysis.maintenance');
+        Route::prefix('dialysis/reports')->name('dialysis.reports.')->group(function () {
+            Route::get('register', [\App\Http\Controllers\DialysisReportController::class, 'register'])->name('register');
+            Route::get('register/export', [\App\Http\Controllers\DialysisReportController::class, 'exportRegister'])->name('register.export');
+            Route::get('utilisation', [\App\Http\Controllers\DialysisReportController::class, 'utilisation'])->name('utilisation');
+            Route::get('{dialysisSession}/summary', [\App\Http\Controllers\DialysisReportController::class, 'summary'])->name('summary');
+            Route::get('{dialysisSession}/export', [\App\Http\Controllers\DialysisReportController::class, 'exportSession'])->name('export');
+        });
+        Route::get('dialysis/{dialysisSession}/consent/{consent}/print', [\App\Http\Controllers\DialysisSessionController::class, 'printConsent'])->name('dialysis.consent.print');
+        Route::get('dialysis/{dialysisSession}', [\App\Http\Controllers\DialysisSessionController::class, 'show'])->name('dialysis.show');
+    });
+
+    Route::middleware('permission:create-dialysis')->group(function () {
+        Route::post('dialysis', [\App\Http\Controllers\DialysisSessionController::class, 'store'])->name('dialysis.store');
+    });
+
+    Route::middleware('permission:update-dialysis')->group(function () {
+        Route::post('dialysis/{dialysisSession}/start', [\App\Http\Controllers\DialysisSessionController::class, 'start'])->name('dialysis.start');
+        Route::post('dialysis/{dialysisSession}/complete', [\App\Http\Controllers\DialysisSessionController::class, 'complete'])->name('dialysis.complete');
+        Route::post('dialysis/{dialysisSession}/cancel', [\App\Http\Controllers\DialysisSessionController::class, 'cancel'])->name('dialysis.cancel');
+        Route::post('dialysis/{dialysisSession}/room', [\App\Http\Controllers\DialysisSessionController::class, 'scheduleRoom'])->name('dialysis.room');
+    });
+
+    Route::middleware('permission:delete-dialysis')->group(function () {
+        Route::delete('dialysis/{dialysisSession}', [\App\Http\Controllers\DialysisSessionController::class, 'destroy'])->name('dialysis.destroy');
+    });
 
     // Dental Module
     Route::resource('dental', \App\Http\Controllers\DentalController::class);

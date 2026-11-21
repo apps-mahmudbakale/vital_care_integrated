@@ -13,7 +13,10 @@ class VitalReading extends Model
         'patient_id',
         'vital_reference_id',
         'value',
+        'check_in_id',
         'user_id',
+        'antenatal_enrollment_id',
+        'antenatal_visit_id',
     ];
 
     public function patient()
@@ -29,5 +32,15 @@ class VitalReading extends Model
     public function reference()
     {
         return $this->belongsTo(VitalReference::class, 'vital_reference_id');
+    }
+
+    public function antenatalEnrollment()
+    {
+        return $this->belongsTo(AntenatalEnrollment::class, 'antenatal_enrollment_id');
+    }
+
+    public function antenatalVisit()
+    {
+        return $this->belongsTo(AntenatalVisit::class, 'antenatal_visit_id');
     }
 }

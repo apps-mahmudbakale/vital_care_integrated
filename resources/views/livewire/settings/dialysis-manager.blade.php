@@ -19,7 +19,12 @@
                 <input type="number" step="0.01" wire:model="price" class="form-control @error('price') is-invalid @enderror" placeholder="0.00">
                 @error('price') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
-            <div class="col-md-5">
+            <div class="col-md-2">
+                <label class="form-label">Reg. Fee (₦)</label>
+                <input type="number" step="0.01" wire:model="registrationFee" class="form-control @error('registrationFee') is-invalid @enderror" placeholder="0.00">
+                @error('registrationFee') <div class="invalid-feedback">{{ $message }}</div> @enderror
+            </div>
+            <div class="col-md-3">
                 <label class="form-label">Description</label>
                 <input type="text" wire:model="description" class="form-control" placeholder="Optional description">
             </div>
@@ -40,6 +45,7 @@
                     <tr>
                         <th>Name</th>
                         <th>Price (₦)</th>
+                        <th>Reg. Fee (₦)</th>
                         <th>Description</th>
                         <th class="text-end">Actions</th>
                     </tr>
@@ -49,6 +55,7 @@
                     <tr>
                         <td>{{ $item['name'] }}</td>
                         <td>₦{{ number_format($item['price'], 2) }}</td>
+                        <td>₦{{ number_format($item['registration_fee'] ?? 0, 2) }}</td>
                         <td>{{ $item['description'] ?? '—' }}</td>
                         <td class="text-end">
                             <button class="btn btn-sm btn-icon btn-label-primary" wire:click="edit({{ $item['id'] }})">
@@ -62,7 +69,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="4" class="text-center text-muted py-4">No dialysis types added yet.</td>
+                        <td colspan="5" class="text-center text-muted py-4">No dialysis types added yet.</td>
                     </tr>
                     @endforelse
                 </tbody>

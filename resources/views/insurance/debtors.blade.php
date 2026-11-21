@@ -86,6 +86,14 @@
                                             <a class="dropdown-item" href="{{ route('app.billing.sponsors') }}#plan-{{ $row['plan_id'] }}">
                                                 <i class="ti tabler-file-invoice me-1"></i> Sponsor statement
                                             </a>
+                                            <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#global-modal"
+                                               data-size="xl" data-url="{{ route('app.billing.sponsors.invoices', $row['plan_id']) }}">
+                                                <i class="ti tabler-receipt me-1"></i> Invoices
+                                            </a>
+                                            <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#global-modal"
+                                               data-size="lg" data-url="{{ route('app.billing.sponsors.payment', $row['plan_id']) }}">
+                                                <i class="ti tabler-cash me-1"></i> Record payment
+                                            </a>
                                         </div>
                                     </div>
                                 </td>

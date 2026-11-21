@@ -62,7 +62,7 @@
 
         <div class="col-xl-8 col-lg-7 col-md-7 order-0 order-md-1">
              <!-- Enrollment Profile component -->
-             @livewire('patients.antenatal-profile', ['patientId' => $patient_record->id])
+             @livewire('antenatal.enrollment-profile', ['enrollment' => $enrollment])
         </div>
     </div>
 </div>

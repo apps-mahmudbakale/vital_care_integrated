@@ -14,6 +14,15 @@ class Admission extends Model
     public const STATUS_ADMITTED = 'admitted';
     public const STATUS_DISCHARGED = 'discharged';
 
+    /** Discharge outcomes offered on the discharge form. */
+    public const OUTCOMES = [
+        'recovered' => 'Recovered',
+        'referred'  => 'Referred',
+        'absconded' => 'Absconded',
+        'died'      => 'Died',
+        'lama'      => 'Left Against Medical Advice',
+    ];
+
     protected $fillable = [
         'admission_no',
         'patient_id',
@@ -106,9 +115,25 @@ class Admission extends Model
         return $this->hasMany(ProgressReport::class);
     }
 
+    public function fluidEntries(): HasMany
+    {
+        return $this->hasMany(FluidEntry::class);
+    }
+
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ADMITTED;
+    }
+
+    /**
+     * Unsettled patient-bearing charges raised during this stay.
+     */
+    public function outstandingBalance(): float
+    {
+        return (float) $this->billings()
+            ->unsettled()
+            ->get()
+            ->sum(fn (Billing $billing) => $billing->outstanding());
     }
 
     public function lengthOfStay(): int

@@ -17,6 +17,9 @@ class SystemSettings extends Settings
     public bool $show_opticals;
     public bool $show_ophthalmology;
     public bool $show_dental;
+    public bool $show_antenatal;
+    public bool $show_dialysis;
+    public bool $show_medical_reports;
     public bool $ris_mode_enabled;
     public bool $show_hr;
     public bool $show_branches;

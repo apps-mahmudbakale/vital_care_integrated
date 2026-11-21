@@ -27,6 +27,8 @@ class DrugRequest extends Model
         'store_id',
         'queue_entry_id',
         'branch_id',
+        'antenatal_enrollment_id',
+        'antenatal_visit_id',
     ];
 
     protected $casts = [
@@ -71,6 +73,16 @@ class DrugRequest extends Model
     public function checkIn()
     {
         return $this->belongsTo(CheckIn::class);
+    }
+
+    public function antenatalEnrollment()
+    {
+        return $this->belongsTo(AntenatalEnrollment::class, 'antenatal_enrollment_id');
+    }
+
+    public function antenatalVisit()
+    {
+        return $this->belongsTo(AntenatalVisit::class, 'antenatal_visit_id');
     }
 
     public function batches()

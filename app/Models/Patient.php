@@ -190,12 +190,17 @@ class Patient extends Model
 
     public function antenatalEnrollments()
     {
-        return $this->hasMany(AntenatalEnrollment::class, 'user_id');
+        return $this->hasMany(AntenatalEnrollment::class);
     }
 
     public function activeAntenatalEnrollment()
     {
-        return $this->hasOne(AntenatalEnrollment::class, 'user_id')->where('is_active', true)->latest();
+        return $this->hasOne(AntenatalEnrollment::class)->where('is_active', true)->latest();
+    }
+
+    public function antenatalVisits()
+    {
+        return $this->hasMany(AntenatalVisit::class);
     }
 
     public function activePlan(): ?HmoPlan

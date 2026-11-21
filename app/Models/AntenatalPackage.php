@@ -2,18 +2,21 @@
 
 namespace App\Models;
 
+use App\Traits\RecordsAntenatalAudit;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class AntenatalPackage extends Model
 {
-    use HasFactory;
+    use HasFactory, RecordsAntenatalAudit;
 
     protected $fillable = [
         'name',
         'price',
         'description',
         'status',
+        'created_by_id',
+        'updated_by_id',
     ];
 
     protected $casts = [

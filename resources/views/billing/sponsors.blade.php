@@ -8,55 +8,67 @@
 
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Sponsor / HMO Statements</h5>
-            <a href="{{ route('app.billing.index') }}" class="btn btn-label-secondary">
-                <i class="ti tabler-arrow-left me-1"></i> Back to Billing
-            </a>
+            <div>
+                <h5 class="mb-0">Sponsor / HMO Statements</h5>
+                <small class="text-muted">Draft invoices from unbilled charges, then record what each sponsor pays.</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ route('app.insurance.debtors') }}" class="btn btn-label-info">
+                    <i class="ti tabler-building-bank me-1"></i> Insurance Debtors
+                </a>
+                <a href="{{ route('app.billing.index') }}" class="btn btn-label-secondary">
+                    <i class="ti tabler-arrow-left me-1"></i> Back to Billing
+                </a>
+            </div>
         </div>
         <div class="table-responsive">
             <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>Plan</th>
-                        <th class="text-end">Total Covered</th>
-                        <th class="text-end">Unbilled Lines</th>
-                        <th>Generate Invoice</th>
+                        <th class="text-end">Covered</th>
+                        <th class="text-end">Received</th>
+                        <th class="text-end">Balance</th>
+                        <th class="text-end">Unbilled</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($plans as $plan)
-                    <tr>
+                    @php
+                        $row = collect($summary)->firstWhere('plan_id', $plan->id) ?? ['covered' => 0, 'paid' => 0, 'balance' => 0];
+                    @endphp
+                    <tr id="plan-{{ $plan->id }}">
                         <td>
                             <span class="fw-semibold">{{ $plan->name }}</span>
                             @if($plan->code)
                                 <small class="text-muted d-block">{{ $plan->code }}</small>
                             @endif
                         </td>
-                        <td class="text-end">₦ {{ number_format($plan->covered_total, 2) }}</td>
+                        <td class="text-end">₦ {{ number_format($row['covered'], 2) }}</td>
+                        <td class="text-end text-success">₦ {{ number_format($row['paid'], 2) }}</td>
+                        <td class="text-end fw-semibold">₦ {{ number_format($row['balance'], 2) }}</td>
                         <td class="text-end">
                             <span class="badge bg-label-{{ $plan->open_lines ? 'warning' : 'secondary' }}">{{ $plan->open_lines }}</span>
                         </td>
                         <td>
-                            <form method="POST" action="{{ route('app.billing.sponsors.invoice') }}" class="d-flex gap-2 align-items-end flex-wrap">
-                                @csrf
-                                <input type="hidden" name="plan_id" value="{{ $plan->id }}">
-                                <div>
-                                    <label class="form-label mb-0 small">From</label>
-                                    <input type="date" name="period_start" class="form-control form-control-sm">
-                                </div>
-                                <div>
-                                    <label class="form-label mb-0 small">To</label>
-                                    <input type="date" name="period_end" class="form-control form-control-sm">
-                                </div>
-                                <button type="submit" class="btn btn-sm btn-primary" @disabled(!$plan->open_lines)>
-                                    <i class="ti tabler-file-invoice me-1"></i> Invoice
-                                </button>
-                            </form>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <a href="javascript:void(0);" class="btn btn-sm btn-label-primary"
+                                   data-bs-toggle="modal" data-bs-target="#global-modal" data-size="xl"
+                                   data-url="{{ route('app.billing.sponsors.invoices', $plan) }}">
+                                    <i class="ti tabler-files me-1"></i> Invoices ({{ $plan->invoices_count }})
+                                </a>
+                                <a href="javascript:void(0);" class="btn btn-sm btn-outline-primary"
+                                   data-bs-toggle="modal" data-bs-target="#global-modal" data-size="lg"
+                                   data-url="{{ route('app.billing.sponsors.payment', $plan) }}">
+                                    <i class="ti tabler-cash me-1"></i> Fee For Service
+                                </a>
+                            </div>
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="4" class="text-center text-muted py-4">No insurance plans configured.</td>
+                        <td colspan="6" class="text-center text-muted py-4">No insurance plans configured.</td>
                     </tr>
                     @endforelse
                 </tbody>

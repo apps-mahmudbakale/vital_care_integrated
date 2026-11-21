@@ -18,7 +18,18 @@
                     <div class="flex-grow-1 mt-3 mt-lg-5">
                         <div class="d-flex align-items-md-end align-items-sm-start align-items-center justify-content-md-between justify-content-start mx-5 flex-md-row flex-column gap-4">
                             <div class="user-profile-info">
-                                <h4 class="mb-2 mt-lg-6">{{ $patient->user->FullName() }} <span class="badge bg-label-info ms-2">Inpatient</span></h4>
+                                <h4 class="mb-2 mt-lg-6">{{ $patient->user->FullName() }}
+                                    @if($admission->isActive())
+                                        <span class="badge bg-label-primary ms-2">Inpatient</span>
+                                    @else
+                                        <span class="badge bg-label-secondary ms-2">
+                                            {{ $admission->outcome ? (\App\Models\Admission::OUTCOMES[$admission->outcome] ?? 'Discharged') : 'Discharged' }}
+                                        </span>
+                                    @endif
+                                    @if($admission->is_critical)
+                                        <span class="badge bg-danger ms-1"><i class="ti tabler-alert-triangle me-1"></i>Critical</span>
+                                    @endif
+                                </h4>
                                 <ul class="list-inline mb-0 d-flex align-items-center flex-wrap justify-content-sm-start justify-content-center gap-4 my-2">
                                     <li class="list-inline-item d-flex gap-2 align-items-center">
                                         <i class="icon-base ti tabler-gender-female icon-lg"></i><span class="fw-medium">{{ $patient->gender }}</span>
@@ -27,26 +38,74 @@
                                         <i class="icon-base ti tabler-id-badge icon-lg"></i><span class="fw-medium">{{ $patient->hospital_no }}</span>
                                     </li>
                                     <li class="list-inline-item d-flex gap-2 align-items-center">
-                                        <i class="icon-base ti tabler-home icon-lg"></i><span class="fw-medium">{{ $admission->ward->name }} - Bed {{ $admission->bed->name }}</span>
+                                        <i class="icon-base ti tabler-hash icon-lg"></i><span class="fw-medium">{{ $admission->admission_no }}</span>
+                                    </li>
+                                    <li class="list-inline-item d-flex gap-2 align-items-center">
+                                        <i class="icon-base ti tabler-home icon-lg"></i><span class="fw-medium">{{ $admission->ward?->name ?? '—' }} - Bed {{ $admission->bed?->name ?? '—' }}</span>
                                     </li>
                                     <li class="list-inline-item d-flex gap-2 align-items-center">
                                         <i class="icon-base ti tabler-calendar icon-lg"></i><span class="fw-medium"> Admitted {{ $admission->admitted_at->format('d M Y H:i') }}</span>
                                     </li>
+                                    @if($admission->discharged_at)
+                                    <li class="list-inline-item d-flex gap-2 align-items-center">
+                                        <i class="icon-base ti tabler-logout icon-lg"></i><span class="fw-medium">Discharged {{ $admission->discharged_at->format('d M Y H:i') }}</span>
+                                    </li>
+                                    @endif
+                                    @if($admission->consultant)
+                                    <li class="list-inline-item d-flex gap-2 align-items-center">
+                                        <i class="icon-base ti tabler-user-heart icon-lg"></i><span class="fw-medium">{{ $admission->consultant->FullName() }}</span>
+                                    </li>
+                                    @endif
                                     @if($admission->reason)
                                     <li class="list-inline-item d-flex gap-2 align-items-center w-100 mt-2">
                                         <i class="icon-base ti tabler-notes icon-lg"></i><span class="fw-medium text-muted">Reason: {{ $admission->reason }}</span>
                                     </li>
                                     @endif
+                                    @if($admission->outcome === 'died' && $admission->cause_of_death)
+                                    <li class="list-inline-item d-flex gap-2 align-items-center w-100">
+                                        <i class="icon-base ti tabler-heart-broken icon-lg"></i><span class="fw-medium text-danger">Cause of death: {{ $admission->cause_of_death }}</span>
+                                    </li>
+                                    @endif
                                 </ul>
                             </div>
-                            <div class="d-flex flex-wrap gap-2 mb-1">
-                                <form action="{{ route('app.admissions.destroy', $admission->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to discharge this patient?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <a href="{{ route('app.admissions.index') }}" class="btn btn-label-secondary">
+                                    <i class="icon-base ti tabler-arrow-left icon-xs me-1"></i> Admissions
+                                </a>
+                                @if($admission->isActive())
+                                    <div class="dropdown">
+                                        <button type="button" class="btn btn-icon btn-label-secondary dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-label="More actions">
+                                            <i class="icon-base ti tabler-dots-vertical icon-md"></i>
+                                        </button>
+                                        <div class="dropdown-menu dropdown-menu-end">
+                                            <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#global-modal"
+                                               data-url="{{ route('app.admissions.assign-bed.form', $admission) }}" data-size="lg">
+                                                <i class="icon-base ti tabler-bed icon-xs me-2"></i> Change Bed
+                                            </a>
+                                            <form action="{{ route('app.admissions.critical', $admission) }}" method="POST">
+                                                @csrf
+                                                <button type="submit" class="dropdown-item">
+                                                    <i class="icon-base ti tabler-alert-triangle icon-xs me-2"></i>
+                                                    {{ $admission->is_critical ? 'Clear Critical Flag' : 'Set Critical' }}
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                    <a href="#" class="btn btn-danger"
+                                       data-bs-toggle="modal" data-bs-target="#global-modal"
+                                       data-url="{{ route('app.admissions.discharge.form', $admission) }}" data-size="lg">
                                         <i class="icon-base ti tabler-logout icon-xs me-2"></i>Discharge
-                                    </button>
-                                </form>
+                                    </a>
+                                @else
+                                    <a href="{{ route('app.admissions.certificate', $admission) }}" target="_blank" class="btn btn-success">
+                                        <i class="icon-base ti tabler-certificate icon-xs me-2"></i>Print Certificate
+                                    </a>
+                                @endif
+                                <a href="#" class="btn btn-label-primary"
+                                   data-bs-toggle="modal" data-bs-target="#global-modal"
+                                   data-url="{{ route('app.admissions.history', $admission) }}" data-size="xl">
+                                    <i class="icon-base ti tabler-history icon-xs me-2"></i>Admission History
+                                </a>
                             </div>
                         </div>
                     </div>
@@ -97,7 +156,7 @@
                                 <i class="icon-base ti tabler-bed icon-lg"></i>
                             </span>
                         </div>
-                        <h4 class="mb-0">{{ $admission->ward->name }}</h4>
+                        <h4 class="mb-0">{{ $admission->ward?->name ?? '—' }}</h4>
                     </div>
                     <p class="mb-0">Ward / Unit</p>
                 </div>
@@ -139,6 +198,11 @@
                     <li class="nav-item">
                         <button class="nav-link" id="progress-reports-tab" data-bs-toggle="tab" data-bs-target="#progress-reports" type="button" role="tab" aria-controls="progress-reports" aria-selected="false">
                             <i class="icon-base ti tabler-report-medical icon-sm me-1_5"></i> Progress Reports
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="fluid-chart-tab" data-bs-toggle="tab" data-bs-target="#fluid-chart" type="button" role="tab" aria-controls="fluid-chart" aria-selected="false">
+                            <i class="icon-base ti tabler-droplet icon-sm me-1_5"></i> Fluid Chart
                         </button>
                     </li>
                     <li class="nav-item">
@@ -203,6 +267,12 @@
                     <div class="tab-pane fade" id="progress-reports" role="tabpanel" aria-labelledby="progress-reports-tab">
                         <livewire:admissions.progress-reports :admission="$admission" />
                     </div>
+
+        <!-- Fluid Chart Tab -->
+        <div class="tab-pane fade" id="fluid-chart" role="tabpanel" aria-labelledby="fluid-chart-tab">
+            <livewire:admissions.fluid-chart :admission="$admission" />
+        </div>
+        <!-- /Fluid Chart Tab -->
 
         <!-- History Tab -->
         <div class="tab-pane fade" id="history" role="tabpanel" aria-labelledby="history-tab">

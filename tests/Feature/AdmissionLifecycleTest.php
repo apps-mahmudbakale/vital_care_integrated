@@ -1,0 +1,298 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Admission;
+use App\Models\AdmissionTransfer;
+use App\Models\Bed;
+use App\Models\Billing;
+use App\Models\Branch;
+use App\Models\Patient;
+use App\Models\User;
+use App\Models\Ward;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class AdmissionLifecycleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+    private Branch $branch;
+    private Ward $ward;
+    private Ward $icu;
+    private Bed $bed;
+    private Bed $icuBed;
+    private Patient $patient;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->branch = Branch::factory()->create(['is_active' => true]);
+        $this->user = User::factory()->create();
+        $this->user->branches()->attach($this->branch->id);
+
+        $this->ward = Ward::create(['name' => 'General Ward']);
+        $this->icu = Ward::create(['name' => 'ICU']);
+        $this->bed = Bed::create(['ward_id' => $this->ward->id, 'name' => 'G-01', 'price' => 5000, 'status' => 'available']);
+        $this->icuBed = Bed::create(['ward_id' => $this->icu->id, 'name' => 'I-01', 'price' => 15000, 'status' => 'available']);
+        $this->patient = Patient::factory()->create(['branch_id' => $this->branch->id]);
+    }
+
+    private function admit(array $attrs = []): Admission
+    {
+        $admission = Admission::create(array_merge([
+            'patient_id' => $this->patient->id,
+            'ward_id' => $this->ward->id,
+            'bed_id' => $this->bed->id,
+            'status' => Admission::STATUS_ADMITTED,
+            'admitted_at' => now(),
+            'branch_id' => $this->branch->id,
+        ], $attrs));
+
+        $this->bed->fresh()->update(['status' => 'occupied']);
+
+        return $admission;
+    }
+
+    private function act(?User $user = null)
+    {
+        return $this->actingAs($user ?? $this->user)
+            ->withSession(['active_branch_id' => $this->branch->id]);
+    }
+
+    public function test_index_renders_every_tab(): void
+    {
+        $this->admit();
+
+        $this->act()->get(route('app.admissions.index'))->assertOk()->assertSee('Active Admissions');
+        $this->act()->get(route('app.admissions.index', ['tab' => 'requests']))->assertOk()->assertSee('Requests (Inbound)');
+        $this->act()->get(route('app.admissions.index', ['tab' => 'beds']))->assertOk()->assertSee('Available only');
+        $this->act()->get(route('app.admissions.index', ['status' => 'discharged']))->assertOk();
+    }
+
+    public function test_requests_tab_lists_admissions_without_a_bed(): void
+    {
+        $this->admit(['bed_id' => null, 'ward_id' => null, 'reason' => 'Chest pain']);
+
+        $this->act()->get(route('app.admissions.index', ['tab' => 'requests']))
+            ->assertOk()
+            ->assertSee('Chest pain')
+            ->assertSee('Unassigned');
+    }
+
+    public function test_bed_status_shows_occupied_and_free_tiles(): void
+    {
+        $this->admit();
+
+        $this->act()->get(route('app.admissions.index', ['tab' => 'beds']))
+            ->assertOk()
+            ->assertSee('Occupied')
+            ->assertSee('Free')
+            ->assertSee('G-01')
+            ->assertSee('I-01')
+            ->assertSee($this->patient->user->FullName());
+    }
+
+    public function test_beds_endpoint_returns_only_free_beds_for_a_ward(): void
+    {
+        $this->admit();
+
+        $response = $this->act()->getJson(route('app.admissions.beds', ['ward_id' => $this->icu->id]));
+
+        $response->assertOk();
+        $ids = collect($response->json())->pluck('id')->all();
+        $this->assertContains($this->icuBed->id, $ids);
+        $this->assertNotContains($this->bed->id, $ids);
+    }
+
+    public function test_assigning_a_bed_logs_a_transfer_and_frees_the_old_bed(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->postJson(route('app.admissions.assign-bed', $admission), [
+            'ward_id' => $this->icu->id,
+            'bed_id' => $this->icuBed->id,
+            'reason' => 'Needs monitoring',
+        ])->assertOk();
+
+        $admission->refresh();
+        $this->assertSame($this->icu->id, $admission->ward_id);
+        $this->assertSame($this->icuBed->id, $admission->bed_id);
+        $this->assertSame('available', $this->bed->fresh()->status);
+        $this->assertSame('occupied', $this->icuBed->fresh()->status);
+
+        $transfer = AdmissionTransfer::first();
+        $this->assertNotNull($transfer);
+        $this->assertSame($this->bed->id, $transfer->from_bed_id);
+        $this->assertSame($this->icuBed->id, $transfer->to_bed_id);
+        $this->assertSame('Needs monitoring', $transfer->reason);
+    }
+
+    public function test_assigning_an_occupied_bed_is_rejected(): void
+    {
+        $first = $this->admit();
+        $other = Patient::factory()->create(['branch_id' => $this->branch->id]);
+        $second = Admission::create([
+            'patient_id' => $other->id,
+            'ward_id' => $this->icu->id,
+            'bed_id' => null,
+            'status' => Admission::STATUS_ADMITTED,
+            'admitted_at' => now(),
+            'branch_id' => $this->branch->id,
+        ]);
+
+        $this->act()->postJson(route('app.admissions.assign-bed', $second), [
+            'ward_id' => $this->ward->id,
+            'bed_id' => $this->bed->id,
+        ])->assertStatus(422)->assertJsonValidationErrors('bed_id');
+
+        $this->assertSame($this->bed->id, $first->fresh()->bed_id);
+        $this->assertNull($second->fresh()->bed_id);
+    }
+
+    public function test_assigning_a_bed_from_another_ward_is_rejected(): void
+    {
+        $admission = $this->admit(['bed_id' => null, 'ward_id' => null]);
+
+        $this->act()->postJson(route('app.admissions.assign-bed', $admission), [
+            'ward_id' => $this->icu->id,
+            'bed_id' => $this->bed->id,
+        ])->assertStatus(422)->assertJsonValidationErrors('bed_id');
+    }
+
+    public function test_assignment_modal_renders(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->get(route('app.admissions.assign-bed.form', $admission))
+            ->assertOk()
+            ->assertSee('Assign Bed');
+    }
+
+    public function test_discharge_records_outcome_and_frees_the_bed(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->postJson(route('app.admissions.discharge', $admission), [
+            'outcome' => 'recovered',
+            'settlement' => 'bill',
+        ])->assertOk();
+
+        $admission->refresh();
+        $this->assertSame(Admission::STATUS_DISCHARGED, $admission->status);
+        $this->assertSame('recovered', $admission->outcome);
+        $this->assertSame($this->user->id, $admission->discharged_by);
+        $this->assertSame('available', $this->bed->fresh()->status);
+    }
+
+    public function test_discharge_as_died_requires_a_cause(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->postJson(route('app.admissions.discharge', $admission), [
+            'outcome' => 'died',
+            'settlement' => 'bill',
+        ])->assertStatus(422)->assertJsonValidationErrors('cause_of_death');
+
+        $this->act()->postJson(route('app.admissions.discharge', $admission), [
+            'outcome' => 'died',
+            'cause_of_death' => 'Cardiac arrest',
+            'settlement' => 'bill',
+        ])->assertOk();
+
+        $this->assertSame('Cardiac arrest', $admission->fresh()->cause_of_death);
+    }
+
+    public function test_discharging_twice_is_rejected(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->postJson(route('app.admissions.discharge', $admission), [
+            'outcome' => 'recovered', 'settlement' => 'bill',
+        ])->assertOk();
+
+        $this->act()->postJson(route('app.admissions.discharge', $admission), [
+            'outcome' => 'recovered', 'settlement' => 'bill',
+        ])->assertStatus(422);
+    }
+
+    public function test_waiving_is_admin_only_and_voids_outstanding_bills(): void
+    {
+        $admission = $this->admit();
+        $bill = Billing::factory()->create([
+            'user_id' => $this->patient->user_id,
+            'payer_id' => $this->patient->user_id,
+            'branch_id' => $this->branch->id,
+            'admission_id' => $admission->id,
+            'gross_amount' => 5000,
+            'payable_amount' => 5000,
+            'amount' => 5000,
+            'status' => Billing::STATUS_UNPAID,
+        ]);
+
+        $this->act()->postJson(route('app.admissions.discharge', $admission), [
+            'outcome' => 'recovered',
+            'settlement' => 'waive',
+            'settlement_waiver_reason' => 'Hardship',
+        ])->assertForbidden();
+
+        $this->assertSame(Admission::STATUS_ADMITTED, $admission->fresh()->status);
+
+        $admin = User::factory()->create();
+        $admin->branches()->attach($this->branch->id);
+        Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+        $admin->assignRole('admin');
+
+        $this->act($admin)->postJson(route('app.admissions.discharge', $admission), [
+            'outcome' => 'recovered',
+            'settlement' => 'waive',
+            'settlement_waiver_reason' => 'Hardship',
+        ])->assertOk();
+
+        $this->assertSame('Hardship', $admission->fresh()->settlement_waiver_reason);
+        $this->assertSame(Billing::STATUS_VOID, $bill->fresh()->status);
+        $this->assertSame(5000.0, (float) $bill->fresh()->written_off_amount);
+    }
+
+    public function test_critical_flag_toggles(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->postJson(route('app.admissions.critical', $admission))->assertOk();
+        $this->assertTrue($admission->fresh()->is_critical);
+
+        $this->act()->postJson(route('app.admissions.critical', $admission))->assertOk();
+        $this->assertFalse($admission->fresh()->is_critical);
+    }
+
+    public function test_history_modal_lists_all_stays(): void
+    {
+        $old = $this->admit([
+            'status' => Admission::STATUS_DISCHARGED,
+            'admitted_at' => now()->subMonths(3),
+            'discharged_at' => now()->subMonths(3)->addDays(4),
+            'outcome' => 'referred',
+            'bed_id' => null,
+        ]);
+        $current = $this->admit();
+
+        $response = $this->act()->get(route('app.admissions.history', $current));
+
+        $response->assertOk()->assertSee('Admission History')->assertSee('Referred');
+        $this->assertSame(2, $response->viewData('rows')->count());
+    }
+
+    public function test_profile_shows_discharge_and_history_actions(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->get(route('app.admissions.show', $admission))
+            ->assertOk()
+            ->assertSee('Discharge')
+            ->assertSee('Admission History')
+            ->assertSee($admission->admission_no);
+    }
+}

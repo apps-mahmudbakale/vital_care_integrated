@@ -30,11 +30,13 @@ class QueueService
         'pharmacy'     => 'Pharmacy',
         'consumables'  => 'Stores',
         'procedure'    => 'Procedures',
+        'medical_report' => 'Medical Reports',
     ];
 
     public const SERVICE_TYPES = [
         'consultation', 'nursing', 'billing', 'laboratory', 'pharmacy',
         'radiology', 'consumables', 'vaccination', 'procedure', 'pathology',
+        'medical_report',
     ];
 
     /**

@@ -164,14 +164,22 @@
             @endcan
 
             {{-- Antenatal --}}
-            @can('read-antenatal')
-            <li class="menu-item {{ request()->is('app/antenatal-enrollments*') ? 'active' : '' }}">
-                <a href="{{ route('app.antenatal-enrollments.index') }}" class="menu-link">
-                    <i class="icon-base ti tabler-baby-carriage icon-22px me-3"></i>
-                    <div>Antenatal</div>
-                </a>
-            </li>
-            @endcan
+            @if($settings->show_antenatal)
+                @can('read-antenatal')
+                <li class="menu-item {{ request()->is('app/antenatal-enrollments*') ? 'active' : '' }}">
+                    <a href="{{ route('app.antenatal-enrollments.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-baby-carriage icon-22px me-3"></i>
+                        <div>Antenatal</div>
+                    </a>
+                </li>
+                <li class="menu-item {{ request()->is('app/antenatal/reports*') ? 'active' : '' }}">
+                    <a href="{{ route('app.antenatal.reports.register') }}" class="menu-link">
+                        <i class="icon-base ti tabler-report-medical icon-22px me-3"></i>
+                        <div>ANC Register</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
 
             {{-- Laboratory --}}
             @if($settings->show_laboratory)
@@ -220,14 +228,28 @@
             @endcan
 
             {{-- Dialysis --}}
-            @can('read-dialysis')
-            <li class="menu-item {{ request()->is('app/dialysis*') ? 'active' : '' }}">
-                <a href="{{ route('app.dialysis.index') }}" class="menu-link">
-                    <i class="icon-base ti tabler-droplet icon-22px me-3"></i>
-                    <div>Dialysis</div>
-                </a>
-            </li>
-            @endcan
+            @if($settings->show_dialysis)
+                @can('read-dialysis')
+                <li class="menu-item {{ request()->is('app/dialysis*') ? 'active' : '' }}">
+                    <a href="{{ route('app.dialysis.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-droplet icon-22px me-3"></i>
+                        <div>Dialysis</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
+
+            {{-- Medical Reports --}}
+            @if($settings->show_medical_reports)
+                @can('read-medical-report')
+                <li class="menu-item {{ request()->is('app/medical-reports*') ? 'active' : '' }}">
+                    <a href="{{ route('app.medical-reports.index') }}" class="menu-link">
+                        <i class="icon-base ti tabler-file-text icon-22px me-3"></i>
+                        <div>Medical Reports</div>
+                    </a>
+                </li>
+                @endcan
+            @endif
 
             {{-- Ophthalmology --}}
             @if($settings->show_ophthalmology)
@@ -262,7 +284,7 @@
                         <div>Billing</div>
                     </a>
                 </li>
-                <li class="menu-item {{ request()->is('app/insurance*') || request()->is('app/insurance') ? 'active' : '' }}">
+                <li class="menu-item {{ request()->is('app/insurance') || request()->is('app/insurance/bills') || request()->is('app/insurance/awaiting-review') ? 'active' : '' }}">
                     <a href="{{ route('app.insurance.bills') }}" class="menu-link">
                         <i class="icon-base ti tabler-file-invoice icon-22px me-3"></i>
                         <div>Insurance Bills</div>
@@ -272,6 +294,12 @@
                         @if($reviewQueue > 0)
                             <span class="badge bg-warning rounded-pill ms-auto">{{ $reviewQueue }}</span>
                         @endif
+                    </a>
+                </li>
+                <li class="menu-item {{ request()->is('app/insurance/debtors') ? 'active' : '' }}">
+                    <a href="{{ route('app.insurance.debtors') }}" class="menu-link">
+                        <i class="icon-base ti tabler-scale icon-22px me-3"></i>
+                        <div>Insurance Debtors</div>
                     </a>
                 </li>
                 <li class="menu-item {{ request()->is('app/billing/sponsors*') ? 'active' : '' }}">

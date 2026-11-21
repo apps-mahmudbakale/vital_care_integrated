@@ -53,6 +53,7 @@ class RolesAndPermissionsSeeder extends Seeder
       'antenatal',
       'consumable-requests',
       'dialysis',
+      'medical-report',
       'ophthalmology',
       'dental',
       'online-consultations',
@@ -72,6 +73,10 @@ class RolesAndPermissionsSeeder extends Seeder
 
     // Queue permissions
     Permission::firstOrCreate(['name' => 'view-queue']);
+
+    // Medical report workflow permissions (findings/approval are doctor-only)
+    Permission::firstOrCreate(['name' => 'approve-medical-report']);
+    Permission::firstOrCreate(['name' => 'cancel-medical-report']);
 
     // Create roles
     foreach ($roles as $roleName) {

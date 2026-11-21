@@ -567,14 +567,17 @@ Testing is embedded in each phase; see §5.
 - Medical reports auto-charge through `BillingService`; cancellation voids the bill.
 - Saved/scheduled reports and custom report builder are deferred (out of scope for now).
 
-**Still open (settle before the relevant phase):**
-1. **Q5 — Detail-table scope in Phase 2:** include vaccination/surgical-register detail reports
-   now, or only general + lab + radiology + pharmacy (the datasets Cynox reports on first)?
-2. **Q6 — Queue integration:** does EMR have a generic queue/notification model that medical
-   report requests should create, or should `MedicalReportService` only notify assigned doctors?
-   (Needed before Phase 4.)
-3. **Q7 — Print branding:** use the existing invoice/print header partial, or add a dedicated
-   clinical-report print layout? (Needed before Phase 4.)
+**Decided (owner, 2026-11-19):**
+- **Q5 — Detail-table scope in Phase 2:** general + lab + radiology + pharmacy only; the
+  vaccination/surgical-register reports stay in Phase 5 (completed in Phase 2 commit).
+- **Q6 — Queue integration:** reuse the existing patient-facing queue (`QueueEntry` via
+  `QueueService::queueServiceRequest()`) with a new `medical_report` service type, and send a
+  Laravel **database** notification (`MedicalReportNotification`) to users who hold the
+  `approve-medical-report` permission. The queue line is closed/cancelled when the report is
+  approved or cancelled. No new generic queue/notification system is introduced.
+- **Q7 — Print branding:** add a dedicated clinical-report print layout
+  (`resources/views/medical-reports/print.blade.php`) with the hospital logo/name/address from
+  `SystemSettings`, rather than reusing `billing/invoice.blade.php`.
 
 ---
 

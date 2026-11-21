@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Admission;
-use App\Models\Billing;
+use App\Services\Billing\BedChargeService;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 
 class ChargeDailyBedFees extends Command
 {
@@ -14,57 +14,47 @@ class ChargeDailyBedFees extends Command
      *
      * @var string
      */
-    protected $signature = 'app:charge-daily-bed-fees';
+    protected $signature = 'app:charge-daily-bed-fees
+                            {--date= : Bill up to this date (Y-m-d) instead of today}';
 
     /**
      * The description of the console command.
      *
      * @var string
      */
-    protected $description = 'Automatically charge daily bed fees for admitted patients';
+    protected $description = 'Automatically charge daily bed and nursing fees for admitted patients';
 
-    /**
-     * Execute the console command.
-     */
-    public function handle()
+    public function handle(BedChargeService $charges): int
     {
-        $today = Carbon::today();
-        $admissions = Admission::where('status', 'admitted')->with(['bed', 'patient'])->get();
+        $through = $this->option('date')
+            ? Carbon::parse($this->option('date'))->startOfDay()
+            : Carbon::today();
 
-        $this->info("Found " . $admissions->count() . " active admissions.");
+        $admissions = Admission::where('status', Admission::STATUS_ADMITTED)
+            ->whereNotNull('bed_id')
+            ->where('admitted_at', '<=', $through->copy()->endOfDay())
+            ->with('bed')
+            ->get();
+
+        $this->info('Billing to ' . $through->toDateString() . ' for ' . $admissions->count() . ' active admission(s).');
+
+        $total = 0;
 
         foreach ($admissions as $admission) {
-            $bed = $admission->bed;
-            if (!$bed || !$bed->price) {
-                $this->warn("Skipping admission #{$admission->id}: No bed or price defined.");
+            $created = $charges->chargeThrough($admission, $through);
+
+            if ($created->isEmpty()) {
+                $this->line("Admission #{$admission->id} ({$admission->admission_no}): already billed.");
                 continue;
             }
 
-            $billRef = "BED-CHARGE-{$admission->id}-" . $today->format('Ymd');
-
-            // Check if already billed for today
-            $alreadyBilled = Billing::where('bill_ref', $billRef)->exists();
-
-            if (!$alreadyBilled) {
-                $patient = $admission->patient;
-
-                if ($patient) {
-                    app(\App\Services\Billing\BillingService::class)->createCharge(
-                        $bed,
-                        'bed',
-                        $billRef,
-                        $patient,
-                        1,
-                        ['branch_id' => $admission->branch_id]
-                    );
-                }
-
-                $this->info("Charged daily bed fee for Admission #{$admission->id} (Patient ID: {$admission->patient_id})");
-            } else {
-                $this->line("Admission #{$admission->id} already billed for today.");
-            }
+            $total += $created->count();
+            $this->info("Admission #{$admission->id} ({$admission->admission_no}): " . $created->count() . ' line(s) billed, ₦'
+                . number_format($created->sum('payable_amount'), 2) . ' payable.');
         }
 
-        $this->info("Daily bed fee charging completed.");
+        $this->info("Done. {$total} line(s) created.");
+
+        return self::SUCCESS;
     }
 }

@@ -22,6 +22,8 @@ class LabRequest extends Model
         'specimen_received_at',
         'branch_id',
         'queue_entry_id',
+        'antenatal_enrollment_id',
+        'antenatal_visit_id',
     ];
 
     protected $casts = [
@@ -66,5 +68,15 @@ class LabRequest extends Model
     public function queueEntry()
     {
         return $this->belongsTo(QueueEntry::class);
+    }
+
+    public function antenatalEnrollment()
+    {
+        return $this->belongsTo(AntenatalEnrollment::class, 'antenatal_enrollment_id');
+    }
+
+    public function antenatalVisit()
+    {
+        return $this->belongsTo(AntenatalVisit::class, 'antenatal_visit_id');
     }
 }

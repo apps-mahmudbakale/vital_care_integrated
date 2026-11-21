@@ -22,6 +22,11 @@ class Bed extends Model
         return $this->belongsTo(Ward::class);
     }
 
+    public function admissions()
+    {
+        return $this->hasMany(Admission::class);
+    }
+
     public function serviceItem(): MorphOne
     {
         return $this->morphOne(ServiceItem::class, 'serviceable');

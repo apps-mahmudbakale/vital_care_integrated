@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Antenatal;
 use App\Models\Drug;
+use App\Models\OphthalmologyProcedure;
 use App\Models\Billing;
 use App\Models\Laboratory;
 use App\Models\Radiology;
@@ -62,7 +62,7 @@ class BillingController extends Controller
       $billingRecord = $serviceHandler->handleServiceRequest($drug->name, $request->patient_id, 'pharmacy', $request_ref, 1);
     }elseif ($request->service_category == 'ophthicals') {
       //  dd($request->all());
-      $optic = Antenatal::find($request->service_id);
+      $optic = OphthalmologyProcedure::find($request->service_id);
       $serviceHandler = new ServiceRequestHandler();
       $billingRecord = $serviceHandler->handleServiceRequest($optic->name, $request->patient_id, 'ophthicals', $request_ref, 1);
     }elseif ($request->service_category == 'radiology'){

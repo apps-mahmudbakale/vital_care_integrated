@@ -19,6 +19,7 @@ class ConsumableRequest extends Model
         'store_id',
         'check_in_id',
         'procedure_order_id',
+        'dialysis_session_id',
         'notes',
         'branch_id',
         'queue_entry_id',
@@ -52,6 +53,11 @@ class ConsumableRequest extends Model
     public function procedureOrder()
     {
         return $this->belongsTo(ProcedureOrder::class);
+    }
+
+    public function dialysisSession()
+    {
+        return $this->belongsTo(DialysisSession::class, 'dialysis_session_id');
     }
 
     public function isPaid(): bool
