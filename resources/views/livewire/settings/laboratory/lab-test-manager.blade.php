@@ -23,6 +23,11 @@
                             </a>
                         </li>
                         <li>
+                            <button type="button" class="dropdown-item" onclick="document.getElementById('lab-test-excel-file').click()">
+                                <i class="ti tabler-file-spreadsheet me-1"></i> Import Excel
+                            </button>
+                        </li>
+                        <li>
                             <a class="dropdown-item" href="javascript:void(0)" onclick="location.reload()">
                                 <i class="ti tabler-refresh me-1"></i> Refresh
                             </a>
@@ -33,6 +38,64 @@
         </div>
 
         <div class="card-body">
+            <div class="border rounded p-3 mb-4 bg-label-secondary">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                    <div>
+                        <h6 class="mb-1">Bulk import lab tests</h6>
+                        <small class="text-muted">
+                            Excel/CSV columns: <code>name</code>, <code>category</code>,
+                            <code>default_price</code> (or <code>price</code>).
+                            Missing categories are created automatically.
+                        </small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <input id="lab-test-excel-file"
+                               type="file"
+                               accept=".xlsx,.xls,.csv"
+                               class="form-control form-control-sm"
+                               style="max-width: 240px;"
+                               wire:model="excelFile">
+                        <button type="button"
+                                class="btn btn-sm btn-primary"
+                                wire:click="importExcel"
+                                wire:loading.attr="disabled"
+                                wire:target="importExcel">
+                            <span wire:loading.remove wire:target="importExcel">
+                                <i class="ti tabler-upload me-1"></i> Import
+                            </span>
+                            <span wire:loading wire:target="importExcel">
+                                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                Importing...
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                @error('excelFile')
+                    <div class="text-danger small mt-2">{{ $message }}</div>
+                @enderror
+
+                @if(array_filter($importSummary))
+                    <div class="mt-3">
+                        <div class="alert alert-success py-2 mb-2">
+                            {{ $importSummary['created'] }} created,
+                            {{ $importSummary['updated'] }} updated,
+                            {{ $importSummary['categories_created'] }} categories created.
+                        </div>
+                        @if(!empty($importSummary['failures']))
+                            <div class="alert alert-warning py-2 mb-0">
+                                <strong>{{ count($importSummary['failures']) }} row(s) skipped:</strong>
+                                <ul class="mb-0 ps-3">
+                                    @foreach($importSummary['failures'] as $failure)
+                                        <li>Row {{ $failure['row'] }}: {{ $failure['reason'] }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+                    </div>
+                @endif
+            </div>
+
             <div class="table-responsive">
                 <table class="table table-hover border-top">
                     <thead>
@@ -53,19 +116,34 @@
                                 <td>{{ number_format($test->price, 2) }}</td>
                                 <td class="text-end">
                                     <div class="d-flex justify-content-end gap-1">
-                                        <a href="javascript:void(0)"
-                                           class="btn btn-sm btn-icon btn-label-primary"
-                                           data-bs-toggle="modal"
-                                           data-bs-target="#global-modal"
-                                           data-url="{{ route('app.settings.lab.tests.edit', $test->id) }}">
-                                            <i class="ti tabler-edit"></i>
-                                        </a>
-                                        <button wire:click="confirmDelete({{ $test->id }})"
-                                                class="btn btn-sm btn-icon btn-label-danger"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#deleteLabTestModal">
-                                            <i class="ti tabler-trash"></i>
-                                        </button>
+                                        <div class="dropdown">
+                                            <button class="btn btn-sm btn-icon dropdown-toggle hide-arrow"
+                                                    type="button"
+                                                    data-bs-toggle="dropdown"
+                                                    aria-expanded="false">
+                                                <i class="ti tabler-dots-vertical"></i>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                <li>
+                                                    <a class="dropdown-item"
+                                                       href="javascript:void(0)"
+                                                       data-bs-toggle="modal"
+                                                       data-bs-target="#global-modal"
+                                                       data-url="{{ route('app.settings.lab.tests.edit', $test->id) }}">
+                                                        <i class="ti tabler-edit me-1"></i> Edit
+                                                    </a>
+                                                </li>
+                                                <li>
+                                                    <button type="button"
+                                                            class="dropdown-item text-danger"
+                                                            wire:click="confirmDelete({{ $test->id }})"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#deleteLabTestModal">
+                                                        <i class="ti tabler-trash me-1"></i> Delete
+                                                    </button>
+                                                </li>
+                                            </ul>
+                                        </div>
                                     </div>
                                 </td>
                             </tr>

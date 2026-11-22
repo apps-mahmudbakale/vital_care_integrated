@@ -21,6 +21,8 @@ class LabCategoryManager extends Component
         'name' => 'required|min:2|max:255',
     ];
 
+    protected $listeners = ['refresh-categories' => '$refresh'];
+
     public function updatedSearch()
     {
         $this->resetPage();

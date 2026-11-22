@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admissions\NursingTasks;
 use App\Models\Admission;
 use App\Models\AdmissionTransfer;
 use App\Models\Bed;
@@ -11,6 +12,7 @@ use App\Models\Patient;
 use App\Models\User;
 use App\Models\Ward;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -68,7 +70,7 @@ class AdmissionLifecycleTest extends TestCase
         $this->admit();
 
         $this->act()->get(route('app.admissions.index'))->assertOk()->assertSee('Active Admissions');
-        $this->act()->get(route('app.admissions.index', ['tab' => 'requests']))->assertOk()->assertSee('Requests (Inbound)');
+        $this->act()->get(route('app.admissions.index', ['tab' => 'requests']))->assertOk()->assertSee('inbound-patient-filter');
         $this->act()->get(route('app.admissions.index', ['tab' => 'beds']))->assertOk()->assertSee('Available only');
         $this->act()->get(route('app.admissions.index', ['status' => 'discharged']))->assertOk();
     }
@@ -80,7 +82,45 @@ class AdmissionLifecycleTest extends TestCase
         $this->act()->get(route('app.admissions.index', ['tab' => 'requests']))
             ->assertOk()
             ->assertSee('Chest pain')
-            ->assertSee('Unassigned');
+            ->assertSee('Unassigned')
+            ->assertSee('tabler-dots-vertical');
+    }
+
+    public function test_beds_tab_filters_by_patient_and_ward(): void
+    {
+        $icuPatient = Patient::factory()->create(['branch_id' => $this->branch->id]);
+
+        $this->admit();
+
+        Admission::create([
+            'patient_id' => $icuPatient->id,
+            'ward_id' => $this->icu->id,
+            'bed_id' => $this->icuBed->id,
+            'status' => Admission::STATUS_ADMITTED,
+            'admitted_at' => now(),
+            'branch_id' => $this->branch->id,
+        ]);
+        $this->icuBed->fresh()->update(['status' => 'occupied']);
+
+        $this->act()
+            ->get(route('app.admissions.tabs.load', [
+                'tab' => 'beds',
+                'patient_id' => $this->patient->id,
+            ]))
+            ->assertOk()
+            ->assertSee('beds-patient-filter')
+            ->assertSee('G-01')
+            ->assertDontSee('I-01');
+
+        $this->act()
+            ->get(route('app.admissions.tabs.load', [
+                'tab' => 'beds',
+                'ward_id' => $this->icu->id,
+            ]))
+            ->assertOk()
+            ->assertSee('beds-ward-filter')
+            ->assertSee('I-01')
+            ->assertDontSee('G-01');
     }
 
     public function test_bed_status_shows_occupied_and_free_tiles(): void
@@ -94,6 +134,191 @@ class AdmissionLifecycleTest extends TestCase
             ->assertSee('G-01')
             ->assertSee('I-01')
             ->assertSee($this->patient->user->FullName());
+    }
+
+    public function test_discharged_tab_filters_by_discharge_date_range(): void
+    {
+        $oldPatient = Patient::factory()->create(['branch_id' => $this->branch->id]);
+        $recentPatient = Patient::factory()->create(['branch_id' => $this->branch->id]);
+
+        Admission::create([
+            'patient_id' => $oldPatient->id,
+            'ward_id' => $this->ward->id,
+            'bed_id' => $this->bed->id,
+            'status' => Admission::STATUS_DISCHARGED,
+            'admitted_at' => now()->subDays(12),
+            'discharged_at' => now()->subDays(10),
+            'branch_id' => $this->branch->id,
+        ]);
+        Admission::create([
+            'patient_id' => $recentPatient->id,
+            'ward_id' => $this->icu->id,
+            'bed_id' => $this->icuBed->id,
+            'status' => Admission::STATUS_DISCHARGED,
+            'admitted_at' => now()->subDay(),
+            'discharged_at' => now(),
+            'branch_id' => $this->branch->id,
+        ]);
+
+        $this->act()
+            ->get(route('app.admissions.tabs.load', [
+                'tab' => 'discharged',
+                'discharged_from' => now()->subDay()->toDateString(),
+                'discharged_to' => now()->addDay()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertSee('admission-date-range')
+            ->assertSee('tabler-dots-vertical')
+            ->assertSee('I-01')
+            ->assertDontSee('G-01');
+
+        $this->act()
+            ->get(route('app.admissions.tabs.load', [
+                'tab' => 'discharged',
+                'discharged_from' => now()->subDays(15)->toDateString(),
+                'discharged_to' => now()->subDays(5)->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertSee('G-01')
+            ->assertDontSee('I-01');
+    }
+
+    public function test_active_and_discharged_tabs_filter_by_patient_and_ward(): void
+    {
+        $activePatient = Patient::factory()->create([
+            'branch_id' => $this->branch->id,
+            'hospital_no' => 'HN-ACTIVE-1',
+        ]);
+        $otherActivePatient = Patient::factory()->create([
+            'branch_id' => $this->branch->id,
+            'hospital_no' => 'HN-ACTIVE-2',
+        ]);
+
+        Admission::create([
+            'patient_id' => $activePatient->id,
+            'ward_id' => $this->ward->id,
+            'bed_id' => $this->bed->id,
+            'status' => Admission::STATUS_ADMITTED,
+            'admitted_at' => now(),
+            'branch_id' => $this->branch->id,
+        ]);
+        Admission::create([
+            'patient_id' => $otherActivePatient->id,
+            'ward_id' => $this->icu->id,
+            'bed_id' => $this->icuBed->id,
+            'status' => Admission::STATUS_ADMITTED,
+            'admitted_at' => now(),
+            'branch_id' => $this->branch->id,
+        ]);
+
+        $this->act()
+            ->get(route('app.admissions.tabs.load', ['tab' => 'active', 'patient_id' => $activePatient->id]))
+            ->assertOk()
+            ->assertSee('tabler-dots-vertical')
+            ->assertSee('G-01')
+            ->assertDontSee('I-01');
+
+        $this->act()
+            ->get(route('app.admissions.tabs.load', ['tab' => 'active', 'ward_id' => $this->icu->id]))
+            ->assertOk()
+            ->assertSee('I-01')
+            ->assertDontSee('G-01');
+
+        $dischargedPatient = Patient::factory()->create([
+            'branch_id' => $this->branch->id,
+            'hospital_no' => 'HN-DISCHARGED-1',
+        ]);
+        $otherDischargedPatient = Patient::factory()->create([
+            'branch_id' => $this->branch->id,
+            'hospital_no' => 'HN-DISCHARGED-2',
+        ]);
+
+        Admission::create([
+            'patient_id' => $dischargedPatient->id,
+            'ward_id' => $this->ward->id,
+            'bed_id' => $this->bed->id,
+            'status' => Admission::STATUS_DISCHARGED,
+            'admitted_at' => now()->subDay(),
+            'discharged_at' => now(),
+            'branch_id' => $this->branch->id,
+        ]);
+        Admission::create([
+            'patient_id' => $otherDischargedPatient->id,
+            'ward_id' => $this->icu->id,
+            'bed_id' => $this->icuBed->id,
+            'status' => Admission::STATUS_DISCHARGED,
+            'admitted_at' => now()->subDay(),
+            'discharged_at' => now(),
+            'branch_id' => $this->branch->id,
+        ]);
+
+        $this->act()
+            ->get(route('app.admissions.tabs.load', ['tab' => 'discharged', 'patient_id' => $dischargedPatient->id]))
+            ->assertOk()
+            ->assertSee('G-01')
+            ->assertDontSee('I-01');
+
+        $this->act()
+            ->get(route('app.admissions.tabs.load', ['tab' => 'discharged', 'ward_id' => $this->icu->id]))
+            ->assertOk()
+            ->assertSee('I-01')
+            ->assertDontSee('G-01');
+    }
+
+    public function test_inbound_tab_filters_by_patient_and_ward(): void
+    {
+        Admission::create([
+            'patient_id' => $this->patient->id,
+            'ward_id' => $this->ward->id,
+            'bed_id' => null,
+            'reason' => 'First inbound reason',
+            'status' => Admission::STATUS_ADMITTED,
+            'admitted_at' => now(),
+            'branch_id' => $this->branch->id,
+        ]);
+
+        $otherPatient = Patient::factory()->create(['branch_id' => $this->branch->id]);
+
+        Admission::create([
+            'patient_id' => $otherPatient->id,
+            'ward_id' => $this->icu->id,
+            'bed_id' => null,
+            'reason' => 'Second inbound reason',
+            'status' => Admission::STATUS_ADMITTED,
+            'admitted_at' => now(),
+            'branch_id' => $this->branch->id,
+        ]);
+
+        $this->act()
+            ->get(route('app.admissions.tabs.load', ['tab' => 'inbound', 'patient_id' => $otherPatient->id]))
+            ->assertOk()
+            ->assertSee('Second inbound reason')
+            ->assertDontSee('First inbound reason');
+
+        $this->act()
+            ->get(route('app.admissions.tabs.load', ['tab' => 'inbound', 'ward_id' => $this->ward->id]))
+            ->assertOk()
+            ->assertSee('First inbound reason')
+            ->assertDontSee('Second inbound reason');
+    }
+
+    public function test_store_allows_an_inbound_admission_without_a_bed(): void
+    {
+        $response = $this->act()->post(route('app.admissions.store'), [
+            'patient_id' => $this->patient->id,
+            'ward_id' => $this->ward->id,
+            'bed_id' => '',
+            'reason' => 'Awaiting bed',
+        ]);
+
+        $admission = Admission::firstOrFail();
+
+        $response->assertRedirect(route('app.admissions.show', $admission));
+        $this->assertNull($admission->bed_id);
+        $this->assertSame($this->ward->id, $admission->ward_id);
+        $this->assertSame(Admission::STATUS_ADMITTED, $admission->status);
+        $this->assertSame('available', $this->bed->fresh()->status);
+        $this->assertSame(0, Billing::where('admission_id', $admission->id)->count());
     }
 
     public function test_beds_endpoint_returns_only_free_beds_for_a_ward(): void
@@ -283,6 +508,23 @@ class AdmissionLifecycleTest extends TestCase
 
         $response->assertOk()->assertSee('Admission History')->assertSee('Referred');
         $this->assertSame(2, $response->viewData('rows')->count());
+    }
+
+    public function test_nursing_task_can_be_added_without_a_due_date(): void
+    {
+        $admission = $this->admit();
+
+        Livewire::test(NursingTasks::class, ['admission' => $admission])
+            ->set('task_description', 'Administer Paracetamol')
+            ->set('due_at', '')
+            ->call('addTask')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('nursing_tasks', [
+            'admission_id' => $admission->id,
+            'task_description' => 'Administer Paracetamol',
+            'due_at' => null,
+        ]);
     }
 
     public function test_profile_shows_discharge_and_history_actions(): void

@@ -70,9 +70,11 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('patients/{patient}/wallet/set-limit', [\App\Http\Controllers\WalletController::class, 'setLimit'])->name('patients.wallet.set-limit');
     Route::post('patients/{patient}/wallet/settle-credit', [\App\Http\Controllers\WalletController::class, 'settleCredit'])->name('patients.wallet.settle-credit');
     Route::get('patients/{patient}/wallet/transactions', [\App\Http\Controllers\WalletController::class, 'transactions'])->name('patients.wallet.transactions');
+    Route::get('/admissions/tab/{tab}', [\App\Http\Controllers\AdmissionController::class, 'loadTab'])->name('admissions.tabs.load');
     Route::get('admissions/create/{patient}', [\App\Http\Controllers\AdmissionController::class, 'create'])->name('admissions.create');
     Route::get('admissions/beds', [\App\Http\Controllers\AdmissionController::class, 'beds'])->name('admissions.beds');
     Route::get('admissions/{admission}/assign-bed', [\App\Http\Controllers\AdmissionController::class, 'assignBedForm'])->name('admissions.assign-bed.form');
+    Route::get('admissions/{admission}/nursing-task', [\App\Http\Controllers\AdmissionController::class, 'assignBedForm'])->name('admissions.assign-bed.form');
     Route::post('admissions/{admission}/assign-bed', [\App\Http\Controllers\AdmissionController::class, 'assignBed'])->name('admissions.assign-bed');
     Route::get('admissions/{admission}/history', [\App\Http\Controllers\AdmissionController::class, 'history'])->name('admissions.history');
     Route::get('admissions/{admission}/certificate', [\App\Http\Controllers\AdmissionController::class, 'certificate'])->name('admissions.certificate');
@@ -134,7 +136,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('allergies/create/{patient}', [\App\Http\Controllers\AllergyController::class, 'create'])->name('allergies.create');
     Route::get('allergies/edit/{allergy}', [\App\Http\Controllers\AllergyController::class, 'edit'])->name('allergies.edit');
     Route::delete('allergies/{allergy}', [\App\Http\Controllers\AllergyController::class, 'destroy'])->name('allergies.destroy');
-    
+
     Route::get('queue/waiting-list', [\App\Http\Controllers\Queue\QueueController::class, 'index'])->name('waiting-list');
     Route::get('queue/entries', [\App\Http\Controllers\Queue\QueueController::class, 'entries'])->name('app.queue.entries');
     Route::post('queue/entries', [\App\Http\Controllers\Queue\QueueController::class, 'store'])->name('app.queue.store');

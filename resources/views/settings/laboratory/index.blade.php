@@ -25,10 +25,10 @@
 
     <!-- Second row: Templates & Parameters -->
     <div class="row g-6">
-        <div class="col-md-6">
+        <div class="col-md-12">
             <livewire:settings.laboratory.lab-template-manager />
         </div>
-        <div class="col-md-6">
+        <div class="col-md-12">
             <livewire:settings.laboratory.lab-parameter-manager />
         </div>
     </div>

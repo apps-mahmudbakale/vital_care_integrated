@@ -69,15 +69,15 @@
                                 </ul>
                             </div>
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                                <a href="{{ route('app.admissions.index') }}" class="btn btn-label-secondary">
-                                    <i class="icon-base ti tabler-arrow-left icon-xs me-1"></i> Admissions
-                                </a>
-                                @if($admission->isActive())
-                                    <div class="dropdown">
-                                        <button type="button" class="btn btn-icon btn-label-secondary dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-label="More actions">
-                                            <i class="icon-base ti tabler-dots-vertical icon-md"></i>
-                                        </button>
-                                        <div class="dropdown-menu dropdown-menu-end">
+                                <div class="dropdown">
+                                    <button type="button" class="btn btn-icon btn-label-secondary dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-label="More actions">
+                                        <i class="icon-base ti tabler-dots-vertical icon-md"></i>
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-end">
+                                        <a class="dropdown-item" href="{{ route('app.admissions.index') }}">
+                                            <i class="icon-base ti tabler-arrow-left icon-xs me-2"></i> Back to Admissions
+                                        </a>
+                                        @if($admission->isActive())
                                             <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#global-modal"
                                                data-url="{{ route('app.admissions.assign-bed.form', $admission) }}" data-size="lg">
                                                 <i class="icon-base ti tabler-bed icon-xs me-2"></i> Change Bed
@@ -89,23 +89,23 @@
                                                     {{ $admission->is_critical ? 'Clear Critical Flag' : 'Set Critical' }}
                                                 </button>
                                             </form>
-                                        </div>
+                                            <a class="dropdown-item" href="#"
+                                               data-bs-toggle="modal" data-bs-target="#global-modal"
+                                               data-url="{{ route('app.admissions.discharge.form', $admission) }}" data-size="lg">
+                                                <i class="icon-base ti tabler-logout icon-xs me-2"></i> Discharge
+                                            </a>
+                                        @else
+                                            <a class="dropdown-item" href="{{ route('app.admissions.certificate', $admission) }}" target="_blank">
+                                                <i class="icon-base ti tabler-certificate icon-xs me-2"></i> Print Certificate
+                                            </a>
+                                        @endif
+                                        <a class="dropdown-item" href="#"
+                                           data-bs-toggle="modal" data-bs-target="#global-modal"
+                                           data-url="{{ route('app.admissions.history', $admission) }}" data-size="xl">
+                                            <i class="icon-base ti tabler-history icon-xs me-2"></i> Admission History
+                                        </a>
                                     </div>
-                                    <a href="#" class="btn btn-danger"
-                                       data-bs-toggle="modal" data-bs-target="#global-modal"
-                                       data-url="{{ route('app.admissions.discharge.form', $admission) }}" data-size="lg">
-                                        <i class="icon-base ti tabler-logout icon-xs me-2"></i>Discharge
-                                    </a>
-                                @else
-                                    <a href="{{ route('app.admissions.certificate', $admission) }}" target="_blank" class="btn btn-success">
-                                        <i class="icon-base ti tabler-certificate icon-xs me-2"></i>Print Certificate
-                                    </a>
-                                @endif
-                                <a href="#" class="btn btn-label-primary"
-                                   data-bs-toggle="modal" data-bs-target="#global-modal"
-                                   data-url="{{ route('app.admissions.history', $admission) }}" data-size="xl">
-                                    <i class="icon-base ti tabler-history icon-xs me-2"></i>Admission History
-                                </a>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -185,6 +185,11 @@
         <div class="col-md-12">
             <div class="nav-align-top nav-tabs-shadow mb-6">
                 <ul class="nav nav-tabs flex-nowrap" id="profileTabs" role="tablist" style="overflow-x: auto; overflow-y: hidden;">
+                     <li class="nav-item">
+                        <button class="nav-link" id="progress-reports-tab" data-bs-toggle="tab" data-bs-target="#progress-reports" type="button" role="tab" aria-controls="progress-reports" aria-selected="false">
+                            <i class="icon-base ti tabler-report-medical icon-sm me-1_5"></i> Progress Reports
+                        </button>
+                    </li>
                     <li class="nav-item">
                         <button class="nav-link active" id="nursing-tasks-tab" data-bs-toggle="tab" data-bs-target="#nursing-tasks" type="button" role="tab" aria-controls="nursing-tasks" aria-selected="true">
                             <i class="icon-base ti tabler-checkbox icon-sm me-1_5"></i> Nursing Tasks

@@ -29,16 +29,34 @@
                             <span class="badge bg-label-warning">Unassigned</span>
                         @endif
                     </td>
-                    <td class="text-truncate" style="max-width: 220px;">{{ $row->reason ?: '—' }}</td>
+                    <td class="text-truncate" style="max-width: 220px;">{!! $row->reason ?: '—' !!}</td>
                     <td>{{ $row->created_at?->format('d M Y H:i') }}</td>
                     <td class="text-end">
-                        <a href="{{ route('app.admissions.show', $row->id) }}" class="btn btn-sm btn-label-primary">
-                            <i class="ti tabler-external-link me-1"></i> Open
-                        </a>
-                        <a href="#" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#global-modal"
-                           data-url="{{ route('app.admissions.assign-bed.form', $row->id) }}">
-                            <i class="ti tabler-bed me-1"></i> {{ $row->bed ? 'Change Bed' : 'Assign Bed' }}
-                        </a>
+                        <div class="dropdown">
+                            <button type="button"
+                                    class="btn btn-sm btn-icon dropdown-toggle hide-arrow"
+                                    data-bs-toggle="dropdown"
+                                    aria-label="Actions">
+                                <i class="icon-base ti tabler-dots-vertical icon-md"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('app.admissions.show', $row->id) }}">
+                                        <i class="icon-base ti tabler-external-link icon-xs me-2"></i> Open
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="#"
+                                       data-bs-toggle="modal"
+                                       data-bs-target="#global-modal"
+                                       data-url="{{ route('app.admissions.assign-bed.form', $row->id) }}">
+                                        <i class="icon-base ti tabler-bed icon-xs me-2"></i>
+                                        {{ $row->bed ? 'Change Bed' : 'Assign Bed' }}
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </td>
                 </tr>
             @empty

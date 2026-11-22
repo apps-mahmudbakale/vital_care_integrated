@@ -21,6 +21,8 @@ class LabTemplateManager extends Component
 
     public $items = []; // [{lab_parameter_id, reference, unit}]
 
+    protected $listeners = ['refresh-templates' => '$refresh'];
+
     protected $rules = [
         'name' => 'required|min:2|max:255',
         'items.*.lab_parameter_id' => 'required|exists:lab_parameters,id',

@@ -98,7 +98,7 @@
                                                         wire:model="items.{{ $index }}.lab_parameter_id">
                                                     <option value="">Select...</option>
                                                     @foreach($parameters as $param)
-                                                        <option value="{{ $param->id }}">{{ $param->name }}</option>
+                                                        <option value="{{ $param->id }}">{{ $param->name }} ({{ $param->data_type_label }})</option>
                                                     @endforeach
                                                 </select>
                                                 @error('items.'.$index.'.lab_parameter_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
