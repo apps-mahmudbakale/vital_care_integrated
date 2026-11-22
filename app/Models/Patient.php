@@ -6,10 +6,11 @@ use App\Traits\BranchAware;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Patient extends Model
 {
-    use HasFactory, BranchAware;
+    use HasFactory, BranchAware, SoftDeletes;
 
     protected $fillable = [
         'user_id',
