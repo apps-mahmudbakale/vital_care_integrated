@@ -68,6 +68,16 @@
                                         <a class="dropdown-item text-primary" href="javascript:void(0)">
                                             <i class="icon-base ti tabler-user-check icon-xs me-2"></i>Checked In
                                         </a>
+                                        @can('delete-patients')
+                                        <div class="dropdown-divider"></div>
+                                        <form id="delete-patient-form" method="POST" action="{{ route('app.patients.destroy', $patient->id) }}" class="d-none">
+                                            @csrf
+                                            @method('DELETE')
+                                        </form>
+                                        <a class="dropdown-item text-danger" href="javascript:void(0)" id="delete-patient-link">
+                                            <i class="icon-base ti tabler-trash icon-xs me-2"></i>Delete Profile
+                                        </a>
+                                        @endcan
                                     </div>
                                 </div>
                             </div>
@@ -997,6 +1007,35 @@
 @push('scripts')
 <script>
     $(document).ready(function() {
+        @can('delete-patients')
+        const deletePatientLink = document.getElementById('delete-patient-link');
+        if (deletePatientLink) {
+            deletePatientLink.addEventListener('click', function (event) {
+                event.preventDefault();
+
+                Swal.fire({
+                    title: 'Delete patient profile?',
+                    text: 'The patient will be removed from the patient list. Medical and billing history will be retained.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Yes, Delete Profile',
+                    cancelButtonText: 'Cancel',
+                    customClass: {
+                        confirmButton: 'btn btn-danger me-1',
+                        cancelButton: 'btn btn-label-secondary'
+                    },
+                    buttonsStyling: false
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        document.getElementById('delete-patient-form').submit();
+                    }
+                });
+            });
+        }
+        @endcan
+
         $('#record-vitals').click(function() {
             $('#global-modal').modal('show');
         });

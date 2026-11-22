@@ -302,4 +302,17 @@ class PatientController extends Controller
 
         return view('patients.show', compact('patient', 'outstanding_balance', 'wallet_balance', 'credit_limit', 'credit_used', 'wallet_transactions', 'cash_points', 'payment_methods', 'bills'));
     }
+
+    /**
+     * Soft-delete a patient profile while retaining medical and billing history.
+     */
+    public function destroy($patientId)
+    {
+        $this->authorize('delete-patients');
+
+        $patient = \App\Models\Patient::withoutGlobalScope(BranchScope::class)->findOrFail($patientId);
+        $patient->delete();
+
+        return redirect()->route('app.patients.index')->with('success', 'Patient profile deleted successfully.');
+    }
 }
