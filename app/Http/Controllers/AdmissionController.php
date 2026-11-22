@@ -8,6 +8,7 @@ use App\Models\Billing;
 use App\Models\Patient;
 use App\Models\Ward;
 use App\Models\Bed;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,20 +18,102 @@ class AdmissionController extends Controller
     public function index(Request $request)
     {
         $status = $request->get('status', 'admitted');
+
+        $data = $this->admissionViewData($request, $status);
+        $data['initialTab'] = $this->resolveInitialTab($request);
+
+        return view('admissions.index', $data);
+    }
+
+    public function loadTab(Request $request, string $tab)
+    {
+        // Public tab keys are mapped to the partials that actually exist.
+        // "home"/"requests" remain aliases for the inbound queue.
+        $tabs = [
+            'home' => 'inbound',
+            'inbound' => 'inbound',
+            'requests' => 'inbound',
+            'active' => 'active',
+            'discharged' => 'discharged',
+            'beds' => 'beds',
+        ];
+
+        abort_unless(isset($tabs[$tab]), 404);
+
+        $view = $tabs[$tab];
+        $status = $view === 'discharged'
+            ? Admission::STATUS_DISCHARGED
+            : Admission::STATUS_ADMITTED;
+
+        return view('admissions.tabs.' . $view, $this->admissionViewData($request, $status));
+    }
+
+    private function resolveInitialTab(Request $request): string
+    {
+        $tabs = [
+            'home' => 'inbound',
+            'inbound' => 'inbound',
+            'requests' => 'inbound',
+            'active' => 'active',
+            'discharged' => 'discharged',
+            'beds' => 'beds',
+        ];
+
+        $tab = $request->get('tab');
+
+        if (is_string($tab) && isset($tabs[$tab])) {
+            return $tabs[$tab];
+        }
+
+        if ($request->get('status') === Admission::STATUS_DISCHARGED) {
+            return 'discharged';
+        }
+
+        return 'inbound';
+    }
+
+    private function admissionViewData(Request $request, string $status): array
+    {
         $search = $request->get('search', '');
         $ward_id = $request->get('ward_id', '');
+        $patientId = $request->get('patient_id', '');
+        $dischargedFrom = $request->get('discharged_from', '');
+        $dischargedTo = $request->get('discharged_to', '');
+        $from = $this->parseDateFilter($dischargedFrom);
+        $to = $this->parseDateFilter($dischargedTo, true);
 
-        // Existing admissions query
         $query = Admission::with(['patient.user', 'ward', 'bed']);
 
-        // Filter by admission status
-        if ($status === 'discharged') {
+        if ($status === Admission::STATUS_DISCHARGED) {
             $query->where('status', Admission::STATUS_DISCHARGED);
         } else {
             $query->where('status', Admission::STATUS_ADMITTED);
         }
 
-        // Search active/discharged admissions by patient
+        // Patient options come from the full status queue so they do not
+        // disappear when a filter is applied.
+        $admissionPatients = (clone $query)
+            ->get()
+            ->pluck('patient')
+            ->filter()
+            ->unique('id')
+            ->sortBy(fn ($patient) => $patient->user?->FullName() ?? '')
+            ->values();
+
+        // Bed status only needs patients who currently occupy a bed.
+        $bedPatients = (clone $query)
+            ->whereNotNull('bed_id')
+            ->get()
+            ->pluck('patient')
+            ->filter()
+            ->unique('id')
+            ->sortBy(fn ($patient) => $patient->user?->FullName() ?? '')
+            ->values();
+
+        if ($patientId) {
+            $query->where('patient_id', $patientId);
+        }
+
         if ($search) {
             $query->whereHas('patient', function ($q) use ($search) {
                 $q->whereHas('user', function ($sub) use ($search) {
@@ -40,9 +123,18 @@ class AdmissionController extends Controller
             });
         }
 
-        // Filter active/discharged admissions by ward
         if ($ward_id) {
             $query->where('ward_id', $ward_id);
+        }
+
+        if ($status === Admission::STATUS_DISCHARGED) {
+            if ($from) {
+                $query->where('discharged_at', '>=', $from);
+            }
+
+            if ($to) {
+                $query->where('discharged_at', '<=', $to);
+            }
         }
 
         $admissions = $query
@@ -50,39 +142,74 @@ class AdmissionController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        // Available wards
         $wards = Ward::orderBy('name')->get();
 
-        // Inbound admission requests
-        $requests = Admission::with(['patient.user', 'ward', 'bed'])
+        $requestsQuery = Admission::with(['patient.user', 'ward', 'bed'])
             ->where('status', Admission::STATUS_ADMITTED)
-            ->whereNull('bed_id')
+            ->whereNull('bed_id');
+
+        // Filter options are built from the full inbound queue so they do not
+        // shrink when a filter is applied.
+        $requestPatients = (clone $requestsQuery)
+            ->get()
+            ->pluck('patient')
+            ->filter()
+            ->unique('id')
+            ->sortBy(fn ($patient) => $patient->user?->FullName() ?? '')
+            ->values();
+
+        if ($patientId) {
+            $requestsQuery->where('patient_id', $patientId);
+        }
+
+        if ($ward_id) {
+            $requestsQuery->where('ward_id', $ward_id);
+        }
+
+        $requests = $requestsQuery
             ->latest('admitted_at')
             ->get();
 
-        // -------------------------------------------------
-        // BED STATUS FILTERS
-        // -------------------------------------------------
+        $bedsWardId = is_numeric($ward_id) ? (int) $ward_id : null;
+        $bedsPatientId = is_numeric($patientId) ? (int) $patientId : null;
 
-        $bedsSearch = trim($request->get('beds_search', ''));
-        $bedsWard = trim($request->get('beds_ward', ''));
+        $bedRows = $this->bedStatusRows($bedsWardId, $bedsPatientId);
 
-        $bedRows = $this->bedStatusRows(
-            null,
-            $bedsSearch,
-            $bedsWard
-        );
+        $dischargedFromDisplay = $from?->format('d M Y') ?? '';
+        $dischargedToDisplay = $to?->format('d M Y') ?? '';
 
-        return view('admissions.index', compact(
+        return compact(
             'admissions',
             'wards',
             'status',
             'search',
             'ward_id',
+            'patientId',
+            'dischargedFrom',
+            'dischargedTo',
+            'dischargedFromDisplay',
+            'dischargedToDisplay',
+            'admissionPatients',
+            'bedPatients',
             'requests',
-            'bedRows',
-            'bedsSearch'
-        ));
+            'requestPatients',
+            'bedRows'
+        );
+    }
+
+    private function parseDateFilter(string $value, bool $endOfDay = false): ?Carbon
+    {
+        if ($value === '') {
+            return null;
+        }
+
+        try {
+            $date = Carbon::parse($value);
+
+            return $endOfDay ? $date->endOfDay() : $date->startOfDay();
+        } catch (\Exception $exception) {
+            return null;
+        }
     }
 
 
@@ -101,15 +228,19 @@ class AdmissionController extends Controller
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'ward_id' => 'required|exists:wards,id',
-            'bed_id' => 'required|exists:beds,id',
+            'bed_id' => 'nullable|exists:beds,id',
             'reason' => 'nullable|string',
         ]);
 
-        $admission = DB::transaction(function () use ($validated) {
+        $bedId = $validated['bed_id'] ?? null;
 
-            $bed = Bed::lockForUpdate()->findOrFail($validated['bed_id']);
+        $admission = DB::transaction(function () use ($validated, $bedId) {
 
-            if ($bed->status !== 'available' || $this->bedIsOccupied($bed)) {
+            $bed = $bedId
+                ? Bed::lockForUpdate()->findOrFail($bedId)
+                : null;
+
+            if ($bed && ($bed->status !== 'available' || $this->bedIsOccupied($bed))) {
                 throw ValidationException::withMessages([
                     'bed_id' => 'That bed is already occupied.'
                 ]);
@@ -118,23 +249,30 @@ class AdmissionController extends Controller
             $admission = Admission::create([
                 'patient_id' => $validated['patient_id'],
                 'ward_id' => $validated['ward_id'],
-                'bed_id' => $validated['bed_id'],
+                'bed_id' => $bedId,
                 'reason' => $validated['reason'] ?? null,
                 'status' => Admission::STATUS_ADMITTED,
                 'admitted_at' => now(),
             ]);
 
-            $bed->update(['status' => 'occupied']);
+            if ($bed) {
+                $bed->update(['status' => 'occupied']);
+            }
 
             return $admission;
         });
 
-        // Charge the first day's bed fee immediately
+        // Bed charges are skipped until a bed is assigned.
         $this->bedCharges()->chargeThrough($admission);
 
         return redirect()
             ->route('app.admissions.show', $admission->id)
-            ->with('success', 'Patient admitted successfully.');
+            ->with(
+                'success',
+                $bedId
+                    ? 'Patient admitted successfully.'
+                    : 'Patient added to inbound requests. Assign a bed when one is available.'
+            );
     }
 
 
@@ -325,6 +463,16 @@ class AdmissionController extends Controller
     }
 
 
+    public function nursingTaskForm(Admission $admission)
+    {
+        return view('admissions.modals.nursing-task', [
+            'admission' => $admission->load([
+                'patient.user'
+            ])
+        ]);
+    }
+
+
     public function assignBed(Request $request, Admission $admission)
     {
         $data = $request->validate([
@@ -499,98 +647,41 @@ class AdmissionController extends Controller
 
 
     /**
-     * Bed Status rows with patient and ward search.
+     * Bed Status rows filtered by ward and occupying patient.
      *
-     * Search filters active admissions, while preserving
-     * the original Ward -> Beds -> Admissions structure.
+     * The Ward -> Beds -> Admissions structure is preserved so the
+     * availability tiles keep their original layout.
      */
     private function bedStatusRows(
-        ?int $wardId,
-        string $search = '',
-        string $wardSearch = ''
+        ?int $wardId = null,
+        ?int $patientId = null
     ): array {
 
         return Ward::query()
 
-            // Filter by ward ID when supplied
             ->when($wardId, function ($q) use ($wardId) {
                 $q->where('id', $wardId);
             })
 
-            // Search ward name
-            ->when($wardSearch !== '', function ($q) use ($wardSearch) {
-                $q->where('name', 'like', "%{$wardSearch}%");
-            })
-
-            // Only include wards containing matching occupied beds
-            // when searching for a patient.
-            ->when($search !== '', function ($wardQuery) use ($search) {
-
-                $wardQuery->whereHas('beds', function ($bedQuery) use ($search) {
-
-                    $bedQuery->whereHas('admissions', function ($admissionQuery) use ($search) {
-
-                        $admissionQuery
-                            ->where('status', Admission::STATUS_ADMITTED)
-                            ->whereHas('patient', function ($patientQuery) use ($search) {
-
-                                $patientQuery->where(function ($q) use ($search) {
-
-                                    $q->where('hospital_no', 'like', "%{$search}%")
-
-                                        ->orWhereHas('user', function ($userQuery) use ($search) {
-
-                                            $userQuery
-                                                ->where('firstname', 'like', "%{$search}%")
-                                                ->orWhere('lastname', 'like', "%{$search}%");
-
-                                        });
-
-                                });
-
-                            });
-
-                    });
-
+            // Only include wards containing a matching occupied bed.
+            ->when($patientId, function ($wardQuery) use ($patientId) {
+                $wardQuery->whereHas('beds.admissions', function ($admissionQuery) use ($patientId) {
+                    $admissionQuery
+                        ->where('status', Admission::STATUS_ADMITTED)
+                        ->where('patient_id', $patientId);
                 });
-
             })
 
-            // Load beds and their active admissions
             ->with([
-                'beds' => function ($bedQuery) use ($search) {
-
+                'beds' => function ($bedQuery) use ($patientId) {
                     $bedQuery
                         ->with([
-                            'admissions' => function ($admissionQuery) use ($search) {
-
+                            'admissions' => function ($admissionQuery) use ($patientId) {
                                 $admissionQuery
                                     ->where('status', Admission::STATUS_ADMITTED)
-
-                                    // Filter displayed admissions by patient
-                                    ->when($search !== '', function ($q) use ($search) {
-
-                                        $q->whereHas('patient', function ($patientQuery) use ($search) {
-
-                                            $patientQuery->where(function ($subQuery) use ($search) {
-
-                                                $subQuery
-                                                    ->where('hospital_no', 'like', "%{$search}%")
-
-                                                    ->orWhereHas('user', function ($userQuery) use ($search) {
-
-                                                        $userQuery
-                                                            ->where('firstname', 'like', "%{$search}%")
-                                                            ->orWhere('lastname', 'like', "%{$search}%");
-
-                                                    });
-
-                                            });
-
-                                        });
-
+                                    ->when($patientId, function ($q) use ($patientId) {
+                                        $q->where('patient_id', $patientId);
                                     })
-
                                     ->with('patient.user');
                             }
                         ])

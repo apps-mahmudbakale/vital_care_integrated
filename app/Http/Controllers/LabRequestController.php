@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\LabRequest;
 use App\Models\LabResult;
 use App\Models\LabResultItem;
+use App\Models\LabTemplateItem;
 use App\Settings\SystemSettings;
 use Illuminate\Http\Request;
 
@@ -55,6 +56,29 @@ class LabRequestController extends Controller
 
     public function addFindings(Request $request)
     {
+        $rules = [
+            'lab_id' => 'required|exists:lab_requests,id',
+            'items' => 'required|array|min:1',
+            'pathologist_comments' => 'nullable|string',
+        ];
+
+        $submittedItems = $request->input('items', []);
+        $templateItems = LabTemplateItem::with('parameter')
+            ->whereIn('id', is_array($submittedItems) ? array_keys($submittedItems) : [])
+            ->get()
+            ->keyBy('id');
+
+        foreach (is_array($submittedItems) ? $submittedItems : [] as $templateItemId => $value) {
+            $parameter = $templateItems->get($templateItemId)?->parameter;
+
+            $rules['items.' . $templateItemId] = array_merge(
+                ['required', 'exists:lab_template_items,id'],
+                $parameter?->valueValidationRules() ?? ['string']
+            );
+        }
+
+        $request->validate($rules);
+
         $result = LabResult::updateOrCreate(
         ['lab_request_id' => $request->lab_id],
         array_merge($request->all(), [

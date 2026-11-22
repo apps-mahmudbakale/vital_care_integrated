@@ -24,15 +24,16 @@
             </div>
             
             <div class="col-md-12 mt-3">
-                <label class="form-label" for="bed_id">Select Bed</label>
-                <select id="bed_id" name="bed_id" class="form-select" required disabled>
-                    <option value="">-- First Select a Ward --</option>
+                <label class="form-label" for="bed_id">Select Bed (Optional)</label>
+                <select id="bed_id" name="bed_id" class="form-select" disabled>
+                    <option value="">-- No Bed (Inbound Request) --</option>
                     @foreach($wards as $ward)
                         @foreach($ward->beds as $bed)
                             <option value="{{ $bed->id }}" data-ward="{{ $ward->id }}" style="display:none">{{ $bed->name }} - ₦{{ number_format($bed->price, 2) }}</option>
                         @endforeach
                     @endforeach
                 </select>
+                <div class="form-text">Leave empty to add the patient to the inbound queue; assign a bed later.</div>
             </div>
         </div>
     </div>

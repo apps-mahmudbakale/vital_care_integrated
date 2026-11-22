@@ -19,6 +19,10 @@ class NursingTasks extends Component
 
     public function addTask()
     {
+        // Empty datetime-local inputs arrive as '' which MySQL rejects for
+        // a nullable timestamp column.
+        $this->due_at = $this->due_at === '' ? null : $this->due_at;
+
         $this->validate();
 
         NursingTask::create([
@@ -29,7 +33,7 @@ class NursingTasks extends Component
         ]);
 
         $this->task_description = '';
-        $this->due_at = '';
+        $this->due_at = null;
         $this->admission->load('nursingTasks');
         $this->dispatch('task-added');
         $this->dispatch('notify', ['type' => 'success', 'message' => 'Task added successfully.']);

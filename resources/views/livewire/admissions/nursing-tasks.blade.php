@@ -2,11 +2,12 @@
     <div class="card">
         <div class="card-header flex-column flex-md-row d-flex justify-content-between align-items-center">
             <h5 class="card-title mb-0">Nursing Tasks</h5>
-            <button class="btn btn-primary" x-data @click="$dispatch('toggle-task-form')">
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#global-modal"
+                data-url="{{ route('app.admissions.assign-bed.form', $admission) }}" data-size="lg">
                 <i class="ti tabler-plus me-1"></i> Add Task
             </button>
         </div>
-        
+
         <div class="card-body">
             <div class="mb-4"
                  x-data="{ open: false }"
@@ -51,8 +52,8 @@
                         @forelse($admission->nursingTasks as $task)
                         <tr class="{{ $task->status === 'completed' ? 'table-light' : '' }}">
                             <td>
-                                <input type="checkbox" class="form-check-input" 
-                                    wire:click="toggleTask({{ $task->id }})" 
+                                <input type="checkbox" class="form-check-input"
+                                    wire:click="toggleTask({{ $task->id }})"
                                     {{ $task->status === 'completed' ? 'checked' : '' }}>
                             </td>
                             <td>

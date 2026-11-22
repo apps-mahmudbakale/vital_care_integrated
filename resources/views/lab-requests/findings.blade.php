@@ -89,16 +89,38 @@
                 </thead>
                 <tbody class="table-border-bottom-0">
                     @forelse ($labRequest->test->template->items as $item)
+                        @php
+                            $parameter = $item->parameter;
+                            $dataType = $parameter?->data_type ?? 'text';
+                            $inputType = $parameter?->inputType() ?? 'text';
+                            $step = $parameter?->inputStep();
+                            $placeholder = match ($dataType) {
+                                'date' => 'Select date...',
+                                'datetime' => 'Select date and time...',
+                                'number', 'decimal' => 'Enter number...',
+                                default => 'Enter result...',
+                            };
+                            $existingValue = $existingItems[$item->id]->value ?? '';
+                        @endphp
                         <tr>
                             <td class="align-middle ps-3 py-3">
-                                <span class="fw-bold d-block text-heading">{{ $item->parameter->name }}</span>
+                                <span class="fw-bold d-block text-heading">{{ $parameter?->name ?? 'Unknown parameter' }}</span>
                                 <small class="text-muted">Ref: {{ $item->reference }} {{ $item->unit }}</small>
+                                <small class="text-muted d-block">Type: {{ $parameter?->data_type_label ?? 'Text' }}</small>
                             </td>
                             <td class="py-3 pe-3">
-                                <input type="text" name="items[{{ $item->id }}]" class="form-control"
-                                    placeholder="Enter result..."
-                                    value="{{ $existingItems[$item->id]->value ?? '' }}"
-                                    required>
+                                @if($inputType === 'textarea')
+                                    <textarea name="items[{{ $item->id }}]" class="form-control" rows="3"
+                                              placeholder="{{ $placeholder }}" required>{{ $existingValue }}</textarea>
+                                @else
+                                    <input type="{{ $inputType }}"
+                                           @if($step) step="{{ $step }}" @endif
+                                           name="items[{{ $item->id }}]"
+                                           class="form-control"
+                                           placeholder="{{ $placeholder }}"
+                                           value="{{ $existingValue }}"
+                                           required>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -135,7 +157,7 @@
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Generating...';
 
         let items = [];
-        document.querySelectorAll('input[name^="items["]').forEach(input => {
+        document.querySelectorAll('input[name^="items["], textarea[name^="items["]').forEach(input => {
             let row = input.closest('tr');
             let paramName = row.querySelector('td:first-child span').innerText.trim();
             
