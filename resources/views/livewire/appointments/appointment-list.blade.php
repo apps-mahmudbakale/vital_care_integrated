@@ -248,7 +248,7 @@
                                                     </li>
                                                 @endif
 
-                                                <li><a class="dropdown-item" href="javascript:void(0)" wire:click="updateStatus({{ $appointment->id }}, 'Checked-in')">
+                                                <li><a class="dropdown-item" href="javascript:void(0)" wire:click="checkIn({{ $appointment->id }})">
                                                     <i class="ti tabler-user-check me-1"></i> Check-in
                                                 </a></li>
                                                 <li><a class="dropdown-item" href="javascript:void(0)" wire:click="updateStatus({{ $appointment->id }}, 'Completed')">

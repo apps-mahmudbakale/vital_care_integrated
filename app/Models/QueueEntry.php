@@ -127,6 +127,29 @@ class QueueEntry extends Model
         return $this->status === 'cancelled';
     }
 
+    /**
+     * Short label used in the queue table. Nursing is the vitals/triage line,
+     * so show the name staff actually use.
+     */
+    public function getServiceLabelAttribute(): string
+    {
+        return match ($this->service_type) {
+            'nursing'      => 'Vitals',
+            'consultation' => 'Consultation',
+            default        => ucfirst(str_replace('_', ' ', (string) $this->service_type)),
+        };
+    }
+
+    /**
+     * Specialty attached to the visit, falling back to the queue department.
+     */
+    public function getSpecialtyNameAttribute(): ?string
+    {
+        return $this->checkIn?->specialty?->name
+            ?? $this->appointment?->specialty?->name
+            ?? $this->department?->name;
+    }
+
     public function getStatusColor(): string
     {
         return match($this->status) {

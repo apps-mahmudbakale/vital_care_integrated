@@ -8,7 +8,10 @@ use App\Models\AdmissionTransfer;
 use App\Models\Bed;
 use App\Models\Billing;
 use App\Models\Branch;
+use App\Models\NursingNote;
+use App\Models\NursingTask;
 use App\Models\Patient;
+use App\Models\ProgressReport;
 use App\Models\User;
 use App\Models\Ward;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -525,6 +528,177 @@ class AdmissionLifecycleTest extends TestCase
             'task_description' => 'Administer Paracetamol',
             'due_at' => null,
         ]);
+    }
+
+    public function test_nursing_task_modal_posts_to_the_multi_task_store_route(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->get(route('app.admissions.nursing-task.form', $admission))
+            ->assertOk()
+            ->assertSee(route('app.admissions.nursing-tasks.store', $admission), false)
+            ->assertSee('name="tasks[0][task_description]"', false)
+            ->assertSee('id="add-nursing-task-row"', false)
+            ->assertSee('Add Nursing Tasks');
+    }
+
+    public function test_multiple_nursing_tasks_can_be_saved_in_one_post(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->post(route('app.admissions.nursing-tasks.store', $admission), [
+            'tasks' => [
+                ['task_description' => 'Administer Paracetamol', 'due_at' => ''],
+                ['task_description' => 'Check blood pressure', 'due_at' => '2026-12-01T09:30'],
+                ['task_description' => '   ', 'due_at' => ''],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('notify.type', 'success')
+            ->assertJsonPath('notify.message', '2 nursing tasks added successfully.');
+
+        $this->assertDatabaseHas('nursing_tasks', [
+            'admission_id' => $admission->id,
+            'task_description' => 'Administer Paracetamol',
+            'due_at' => null,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('nursing_tasks', [
+            'admission_id' => $admission->id,
+            'task_description' => 'Check blood pressure',
+            'due_at' => '2026-12-01 09:30:00',
+            'status' => 'pending',
+        ]);
+        $this->assertSame(2, NursingTask::where('admission_id', $admission->id)->count());
+    }
+
+    public function test_nursing_task_store_requires_at_least_one_description(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->postJson(route('app.admissions.nursing-tasks.store', $admission), [
+            'tasks' => [
+                ['task_description' => '', 'due_at' => ''],
+                ['task_description' => '   ', 'due_at' => ''],
+            ],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('tasks.0.task_description');
+
+        $this->assertSame(0, NursingTask::where('admission_id', $admission->id)->count());
+    }
+
+    public function test_nursing_note_modal_uses_summernote_and_multi_store_route(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->get(route('app.admissions.nursing-note.form', $admission))
+            ->assertOk()
+            ->assertSee(route('app.admissions.nursing-notes.store', $admission), false)
+            ->assertSee('name="notes[0][note]"', false)
+            ->assertSee('js-note-editor')
+            ->assertSee('id="add-nursing-note-row"', false)
+            ->assertSee('Add Nursing Notes');
+    }
+
+    public function test_multiple_nursing_notes_can_be_saved_in_one_post(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->post(route('app.admissions.nursing-notes.store', $admission), [
+            'notes' => [
+                ['note' => '<p>First observation</p>'],
+                ['note' => '<p><br></p>'],
+                ['note' => '<p>Second <strong>observation</strong></p><script>alert(1)</script>'],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('notify.type', 'success')
+            ->assertJsonPath('notify.message', '2 nursing notes added successfully.');
+
+        $this->assertDatabaseHas('nursing_notes', [
+            'admission_id' => $admission->id,
+            'user_id' => $this->user->id,
+            'note' => '<p>First observation</p>',
+        ]);
+        $this->assertDatabaseHas('nursing_notes', [
+            'admission_id' => $admission->id,
+            'user_id' => $this->user->id,
+            'note' => '<p>Second <strong>observation</strong></p>',
+        ]);
+        $this->assertSame(2, NursingNote::where('admission_id', $admission->id)->count());
+    }
+
+    public function test_nursing_note_store_rejects_empty_editors(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->postJson(route('app.admissions.nursing-notes.store', $admission), [
+            'notes' => [
+                ['note' => '<p><br></p>'],
+                ['note' => '   '],
+            ],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('notes.0.note');
+
+        $this->assertSame(0, NursingNote::where('admission_id', $admission->id)->count());
+    }
+
+    public function test_progress_report_modal_uses_summernote_and_multi_store_route(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->get(route('app.admissions.progress-report.form', $admission))
+            ->assertOk()
+            ->assertSee(route('app.admissions.progress-reports.store', $admission), false)
+            ->assertSee('name="reports[0][report]"', false)
+            ->assertSee('js-report-editor')
+            ->assertSee('id="add-progress-report-row"', false)
+            ->assertSee('Add Progress Reports');
+    }
+
+    public function test_multiple_progress_reports_can_be_saved_in_one_post(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->post(route('app.admissions.progress-reports.store', $admission), [
+            'reports' => [
+                ['report' => '<p>Patient is improving.</p>'],
+                ['report' => '<p><br></p>'],
+                ['report' => '<p>Continuing <em>physiotherapy</em>.</p>'],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('notify.type', 'success')
+            ->assertJsonPath('notify.message', '2 progress reports saved successfully.');
+
+        $this->assertDatabaseHas('progress_reports', [
+            'admission_id' => $admission->id,
+            'user_id' => $this->user->id,
+            'report' => '<p>Patient is improving.</p>',
+        ]);
+        $this->assertDatabaseHas('progress_reports', [
+            'admission_id' => $admission->id,
+            'user_id' => $this->user->id,
+            'report' => '<p>Continuing <em>physiotherapy</em>.</p>',
+        ]);
+        $this->assertSame(2, ProgressReport::where('admission_id', $admission->id)->count());
+    }
+
+    public function test_progress_report_store_rejects_empty_editors(): void
+    {
+        $admission = $this->admit();
+
+        $this->act()->postJson(route('app.admissions.progress-reports.store', $admission), [
+            'reports' => [
+                ['report' => '<p><br></p>'],
+            ],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('reports.0.report');
+
+        $this->assertSame(0, ProgressReport::where('admission_id', $admission->id)->count());
     }
 
     public function test_profile_shows_discharge_and_history_actions(): void

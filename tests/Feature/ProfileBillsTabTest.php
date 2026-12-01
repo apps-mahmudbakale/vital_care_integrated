@@ -43,8 +43,8 @@ class ProfileBillsTabTest extends TestCase
     private function bill(array $attrs = []): Billing
     {
         return Billing::factory()->create(array_merge([
-            'user_id' => $this->patient->user_id,
-            'payer_id' => $this->patient->user_id,
+            'user_id' => $this->patient->id,
+            'payer_id' => $this->patient->id,
             'plan_id' => $this->plan->id,
             'is_insurance_bill' => true,
             'is_approved' => true,
@@ -74,20 +74,36 @@ class ProfileBillsTabTest extends TestCase
         return $this->actingAs($this->staff)->withSession(['active_branch_id' => $this->branch->id]);
     }
 
-    public function test_patient_profile_shows_bills_tab_with_shared_columns(): void
+    public function test_patient_profile_shows_bills_tab(): void
     {
         $this->bill();
 
         $response = $this->act()->get(route('app.patients.show', $this->patient));
 
         $response->assertOk()
-            ->assertSee('Bills &amp; Invoices', false)
             ->assertSee('Full Blood Count')
             ->assertSee('NHIS');
 
         $bills = $response->viewData('bills');
         $this->assertSame(1, $bills['billings']->total());
-        $this->assertSame($this->patient->user_id, $bills['billActions']['patient_id']);
+        $this->assertSame($this->patient->id, $bills['billActions']['patient_id']);
+    }
+
+    public function test_patient_profile_uses_patient_id_not_user_id_for_bills(): void
+    {
+        // Charges are recorded against patients.id (see BillingService::createCharge).
+        $this->bill(['service' => 'laboratory:Recorded Bill']);
+        $this->bill([
+            'service' => 'laboratory:Wrong Id Bill',
+            'user_id' => $this->patient->user_id,
+            'payer_id' => $this->patient->user_id,
+        ]);
+
+        $response = $this->act()->get(route('app.patients.show', $this->patient));
+        $billings = $response->viewData('bills')['billings'];
+
+        $this->assertSame(1, $billings->total());
+        $this->assertSame('laboratory:Recorded Bill', $billings->first()->service);
     }
 
     public function test_patient_bills_tab_defaults_to_unsettled(): void
@@ -146,7 +162,7 @@ class ProfileBillsTabTest extends TestCase
 
         $response = $this->act()->get(route('app.insurance.bills.fragment', [
             'mode' => 'profile',
-            'patient_id' => $this->patient->user_id,
+            'patient_id' => $this->patient->id,
         ]));
 
         $response->assertOk()->assertSee('bills-results', false);

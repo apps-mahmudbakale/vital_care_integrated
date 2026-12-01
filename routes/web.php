@@ -70,13 +70,23 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('patients/{patient}/wallet/set-limit', [\App\Http\Controllers\WalletController::class, 'setLimit'])->name('patients.wallet.set-limit');
     Route::post('patients/{patient}/wallet/settle-credit', [\App\Http\Controllers\WalletController::class, 'settleCredit'])->name('patients.wallet.settle-credit');
     Route::get('patients/{patient}/wallet/transactions', [\App\Http\Controllers\WalletController::class, 'transactions'])->name('patients.wallet.transactions');
+    Route::get('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refundForm'])->name('billing.creditors.refund.form');
+    Route::post('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refund'])->name('billing.creditors.refund.store');
     Route::get('/admissions/tab/{tab}', [\App\Http\Controllers\AdmissionController::class, 'loadTab'])->name('admissions.tabs.load');
     Route::get('admissions/create/{patient}', [\App\Http\Controllers\AdmissionController::class, 'create'])->name('admissions.create');
     Route::get('admissions/beds', [\App\Http\Controllers\AdmissionController::class, 'beds'])->name('admissions.beds');
     Route::get('admissions/{admission}/assign-bed', [\App\Http\Controllers\AdmissionController::class, 'assignBedForm'])->name('admissions.assign-bed.form');
-    Route::get('admissions/{admission}/nursing-task', [\App\Http\Controllers\AdmissionController::class, 'assignBedForm'])->name('admissions.assign-bed.form');
+    Route::get('admissions/{admission}/nursing-task', [\App\Http\Controllers\AdmissionController::class, 'nursingTaskForm'])->name('admissions.nursing-task.form');
+    Route::post('admissions/{admission}/nursing-tasks', [\App\Http\Controllers\AdmissionController::class, 'storeNursingTasks'])->name('admissions.nursing-tasks.store');
+    Route::get('admissions/{admission}/nursing-note', [\App\Http\Controllers\AdmissionController::class, 'nursingNoteForm'])->name('admissions.nursing-note.form');
+    Route::post('admissions/{admission}/nursing-notes', [\App\Http\Controllers\AdmissionController::class, 'storeNursingNotes'])->name('admissions.nursing-notes.store');
+    Route::get('admissions/{admission}/progress-report', [\App\Http\Controllers\AdmissionController::class, 'progressReportForm'])->name('admissions.progress-report.form');
+    Route::post('admissions/{admission}/progress-reports', [\App\Http\Controllers\AdmissionController::class, 'storeProgressReports'])->name('admissions.progress-reports.store');
     Route::post('admissions/{admission}/assign-bed', [\App\Http\Controllers\AdmissionController::class, 'assignBed'])->name('admissions.assign-bed');
     Route::get('admissions/{admission}/history', [\App\Http\Controllers\AdmissionController::class, 'history'])->name('admissions.history');
+    Route::get('admissions/{admission}/requests/{type}', [\App\Http\Controllers\AdmissionController::class, 'requestTab'])
+        ->where('type', 'lab|radiology|pharmacy')
+        ->name('admissions.requests');
     Route::get('admissions/{admission}/certificate', [\App\Http\Controllers\AdmissionController::class, 'certificate'])->name('admissions.certificate');
     Route::get('admissions/{admission}/discharge', [\App\Http\Controllers\AdmissionController::class, 'dischargeForm'])->name('admissions.discharge.form');
     Route::post('admissions/{admission}/discharge', [\App\Http\Controllers\AdmissionController::class, 'discharge'])->name('admissions.discharge');
@@ -125,6 +135,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('/reconcile/{antenatal_enrollment}', [\App\Http\Controllers\AntenatalReportController::class, 'reconcile'])->name('reconcile');
         Route::get('/print-visit/{visit}', [\App\Http\Controllers\AntenatalReportController::class, 'printVisit'])->name('print-visit');
     });
+    Route::get('appointments/create/{patient}', [\App\Http\Controllers\AppointmentController::class, 'create'])->name('appointments.create.patient');
     Route::resource('appointments', \App\Http\Controllers\AppointmentController::class);
     Route::get('appointments-events', [\App\Http\Controllers\AppointmentController::class, 'events'])->name('appointments.events');
     Route::get('vitals/create/{patient}', [\App\Http\Controllers\VitalsController::class, 'create'])->name('vitals.create');
@@ -172,6 +183,8 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('bills', [\App\Http\Controllers\InsuranceBillingController::class, 'billsFragment'])->name('bills.fragment');
         Route::get('awaiting-review', [\App\Http\Controllers\InsuranceBillingController::class, 'awaitingReview'])->name('reviews');
         Route::get('debtors', [\App\Http\Controllers\InsuranceBillingController::class, 'debtors'])->name('debtors');
+        Route::get('debtors/tab', [\App\Http\Controllers\InsuranceBillingController::class, 'debtorsTab'])->name('debtors.tab');
+        Route::get('bills/tab', [\App\Http\Controllers\InsuranceBillingController::class, 'billsTab'])->name('bills.tab');
         Route::post('bulk', [\App\Http\Controllers\InsuranceBillingController::class, 'bulk'])->name('bulk');
         Route::get('{billing}/authorize', [\App\Http\Controllers\InsuranceBillingController::class, 'authoriseForm'])->name('authorize');
         Route::post('{billing}/authorize', [\App\Http\Controllers\InsuranceBillingController::class, 'authorise'])->name('authorize.store');
@@ -190,6 +203,11 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('billing/sponsors/plan/{plan}/payment/{payment}', [\App\Http\Controllers\SponsorBillingController::class, 'paymentReceipt'])->name('billing.sponsors.payment.receipt');
     Route::post('billing/sponsors/invoice', [\App\Http\Controllers\SponsorBillingController::class, 'invoice'])->name('billing.sponsors.invoice');
     Route::get('billing/sponsors/invoice/{invoice}', [\App\Http\Controllers\SponsorBillingController::class, 'showInvoice'])->name('billing.sponsor-invoice');
+    Route::get('billing/new-payment', [\App\Http\Controllers\BillingController::class, 'newPaymentForm'])->name('billing.new-payment');
+    Route::post('billing/new-payment', [\App\Http\Controllers\BillingController::class, 'storeNewPayment'])->name('billing.new-payment.store');
+    Route::get('billing/refunds', [\App\Http\Controllers\BillingController::class, 'refunds'])->name('billing.refunds');
+    Route::post('billing/refunds/{refundRequest}/resolve', [\App\Http\Controllers\BillingController::class, 'resolveRefund'])->name('billing.refunds.resolve');
+    Route::post('billing/refunds/{refundRequest}/decline', [\App\Http\Controllers\BillingController::class, 'declineRefund'])->name('billing.refunds.decline');
     Route::resource('billing', \App\Http\Controllers\BillingController::class);
     Route::get('billing/payment/{ref}', [\App\Http\Controllers\BillingController::class, 'paymentForm'])->name('billing.payment_form');
     Route::post('billing/payment', [\App\Http\Controllers\BillingController::class, 'processPayment'])->name('billing.process_payment');

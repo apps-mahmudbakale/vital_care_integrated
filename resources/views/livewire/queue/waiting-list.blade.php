@@ -89,7 +89,7 @@
             <span class="badge bg-label-primary">{{ $queueEntries->count() }} patient(s)</span>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover border-top">
+            <table class="table table-sm table-hover border-top queue-table">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -124,7 +124,21 @@
                             <span class="badge bg-label-primary">{{ $entry->queue_number ?? '—' }}</span>
                         </td>
                         <td>
-                            <span class="badge bg-label-info text-capitalize">{{ ucfirst($entry->service_type) }}</span>
+                            <span class="badge bg-label-info text-capitalize">{{ $entry->service_label }}</span>
+                            @if($entry->service_type === 'consultation')
+                                <div class="small fw-medium mt-1">
+                                    {{ $entry->specialty_name ?? 'General consultation' }}
+                                </div>
+                                <div class="small mt-1">
+                                    @if(isset($chartUrls[$entry->id]))
+                                        <span class="badge bg-label-success">Payment confirmed</span>
+                                    @else
+                                        <span class="badge bg-label-warning">Payment pending</span>
+                                    @endif
+                                </div>
+                            @elseif($entry->service_type === 'nursing')
+                                <div class="small text-muted mt-1">Triage / vital signs</div>
+                            @endif
                         </td>
                         <td>
                             @php
@@ -172,50 +186,64 @@
                         </td>
                         <td class="text-end">
                             @can('manage-queue')
-                            <div class="btn-group btn-group-sm" role="group">
-                                @if(!in_array($entry->status, ['completed', 'cancelled']))
-                                    <button type="button" class="btn btn-label-primary queue-attend"
-                                            data-url="{{ route('app.app.queue.attend', $entry->id) }}"
-                                            title="Open where this patient is attended">
-                                        <i class="icon-base ti tabler-arrow-right icon-xs"></i> Attend
-                                    </button>
-                                @endif
-
-                                @if($entry->status === 'waiting')
-                                    <button type="button" class="btn btn-label-success queue-action"
-                                            data-url="{{ route('app.app.queue.call', $entry->id) }}"
-                                            data-method="POST" title="Call patient">
-                                        <i class="icon-base ti tabler-bell-ringing icon-xs"></i> Call
-                                    </button>
-                                @elseif($entry->status === 'in_service')
-                                    <button type="button" class="btn btn-label-primary queue-action"
-                                            data-url="{{ route('app.app.queue.complete', $entry->id) }}"
-                                            data-method="POST" title="Complete service">
-                                        <i class="icon-base ti tabler-check icon-xs"></i> Complete
-                                    </button>
-                                @elseif($entry->status === 'on_hold')
-                                    <button type="button" class="btn btn-label-warning queue-action"
-                                            data-url="{{ route('app.app.queue.release', $entry->id) }}"
-                                            data-method="POST" title="Release from hold">
-                                        <i class="icon-base ti tabler-player-play icon-xs"></i> Release
-                                    </button>
-                                @endif
-
-                                @if(in_array($entry->status, ['waiting', 'in_service']))
-                                <button type="button" class="btn btn-label-secondary queue-action-reason"
-                                        data-url="{{ route('app.app.queue.hold', $entry->id) }}"
-                                        data-title="Put Patient On Hold">
-                                    <i class="icon-base ti tabler-player-pause icon-xs"></i> Hold
+                            <div class="dropdown">
+                                <button type="button"
+                                        class="btn btn-icon btn-text-secondary rounded-pill dropdown-toggle hide-arrow"
+                                        data-bs-toggle="dropdown"
+                                        aria-haspopup="true"
+                                        aria-expanded="false"
+                                        title="Queue actions">
+                                    <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                                 </button>
-                                @endif
+                                <div class="dropdown-menu dropdown-menu-end">
+                                    @if(isset($chartUrls[$entry->id]))
+                                        <a class="dropdown-item" href="#"
+                                           data-bs-toggle="modal"
+                                           data-bs-target="#global-modal"
+                                           data-url="{{ $chartUrls[$entry->id] }}">
+                                            <i class="icon-base ti tabler-stethoscope icon-xs me-2"></i> Chart
+                                        </a>
+                                    @endif
 
-                                @if(!in_array($entry->status, ['completed', 'cancelled']))
-                                <button type="button" class="btn btn-label-danger queue-action-reason"
-                                        data-url="{{ route('app.app.queue.cancel', $entry->id) }}"
-                                        data-title="Cancel Queue Entry">
-                                    <i class="icon-base ti tabler-x icon-xs"></i> Cancel
-                                </button>
-                                @endif
+                                    @if($entry->service_type === 'nursing' && !in_array($entry->status, ['completed', 'cancelled']))
+                                        <a class="dropdown-item" href="#"
+                                           data-bs-toggle="modal"
+                                           data-bs-target="#global-modal"
+                                           data-url="{{ route('app.vitals.create', $entry->patient_id) }}">
+                                            <i class="icon-base ti tabler-activity icon-xs me-2"></i> Take Vitals
+                                        </a>
+                                    @endif
+
+                                    @if($entry->status === 'in_service')
+                                        <button type="button" class="dropdown-item queue-action"
+                                                data-url="{{ route('app.app.queue.complete', $entry->id) }}"
+                                                data-method="POST">
+                                            <i class="icon-base ti tabler-check icon-xs me-2"></i> Complete
+                                        </button>
+                                    @elseif($entry->status === 'on_hold')
+                                        <button type="button" class="dropdown-item queue-action"
+                                                data-url="{{ route('app.app.queue.release', $entry->id) }}"
+                                                data-method="POST">
+                                            <i class="icon-base ti tabler-player-play icon-xs me-2"></i> Release
+                                        </button>
+                                    @endif
+
+                                    @if(in_array($entry->status, ['waiting', 'in_service']))
+                                        <button type="button" class="dropdown-item queue-action-reason"
+                                                data-url="{{ route('app.app.queue.hold', $entry->id) }}"
+                                                data-title="Put Patient On Hold">
+                                            <i class="icon-base ti tabler-player-pause icon-xs me-2"></i> Hold
+                                        </button>
+                                    @endif
+
+                                    @if(!in_array($entry->status, ['completed', 'cancelled']))
+                                        <button type="button" class="dropdown-item queue-action-reason text-danger"
+                                                data-url="{{ route('app.app.queue.cancel', $entry->id) }}"
+                                                data-title="Cancel Queue Entry">
+                                            <i class="icon-base ti tabler-x icon-xs me-2"></i> Cancel
+                                        </button>
+                                    @endif
+                                </div>
                             </div>
                             @endcan
                         </td>
@@ -242,6 +270,21 @@
 @endsection
 
 @push('scripts')
+<style>
+    .queue-table th,
+    .queue-table td {
+        padding: 0.35rem 0.5rem;
+        vertical-align: middle;
+        font-size: 0.8125rem;
+    }
+    .queue-table .avatar-sm {
+        width: 1.75rem;
+        height: 1.75rem;
+    }
+    .queue-table .badge { font-size: 0.6875rem; }
+    .queue-table .text-muted.small,
+    .queue-table div.small { font-size: 0.6875rem; line-height: 1.15; margin-top: 0.1rem; }
+</style>
 <script>
 (function () {
     'use strict';
@@ -271,14 +314,6 @@
 
     $(document).on('click', '.queue-action', function () {
         post($(this).data('url')).done(handle).fail(fail);
-    });
-
-    $(document).on('click', '.queue-attend', function () {
-        post($(this).data('url')).done(function (result) {
-            if (result && result.redirect) {
-                window.location.href = result.redirect;
-            }
-        }).fail(fail);
     });
 
     $(document).on('click', '.queue-action-reason', function () {

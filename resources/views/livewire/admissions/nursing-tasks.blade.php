@@ -3,7 +3,7 @@
         <div class="card-header flex-column flex-md-row d-flex justify-content-between align-items-center">
             <h5 class="card-title mb-0">Nursing Tasks</h5>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#global-modal"
-                data-url="{{ route('app.admissions.assign-bed.form', $admission) }}" data-size="lg">
+                data-url="{{ route('app.admissions.nursing-task.form', $admission) }}" data-size="lg">
                 <i class="ti tabler-plus me-1"></i> Add Task
             </button>
         </div>

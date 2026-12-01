@@ -1,10 +1,3 @@
-{{--
-  Bills markup shared by the patient profile and the admission profile.
-  Include inside the bills tab-pane; call app(\App\Http\Controllers\PatientBillsController::class)
-  once per page so the markup and its script are only emitted once.
-
-  Expects: $billings (paginated), $billActions(['action', 'items', 'total', 'patient_id', 'admission_id'])
---}}
 @php
     $action = $billActions['action'];
     $extra = array_filter([
@@ -15,13 +8,6 @@
 @endphp
 
 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <div>
-        <h5 class="card-title mb-0">Bills &amp; Invoices</h5>
-        <small class="text-muted">
-            {{ number_format($billings->total()) }} bill(s) &middot;
-            outstanding <span class="fw-semibold">₦{{ number_format($billActions['total'], 2) }}</span>
-        </small>
-    </div>
     <div id="patient-bulk-actions" style="display: none; gap: 5px;">
         <button type="button" class="btn btn-primary" id="patient-pay-selected-btn" data-bs-toggle="modal" data-bs-target="#global-modal">
             <i class="ti tabler-credit-card me-1"></i> Pay Selected (<span id="patient-selected-count">0</span>) - ₦<span id="patient-selected-total">0.00</span>
@@ -88,8 +74,6 @@
                 <th>Date</th>
                 <th>Service</th>
                 <th class="text-end">Qty</th>
-                <th class="text-end">Gross</th>
-                <th class="text-end">Covered</th>
                 <th class="text-end">Amount</th>
                 <th>Payer</th>
                 <th>Status</th>
@@ -121,8 +105,6 @@
                         @endif
                     </td>
                     <td class="text-end">{{ $billing->quantity }}</td>
-                    <td class="text-end">₦{{ number_format($billing->gross_amount ?: $billing->amount, 2) }}</td>
-                    <td class="text-end text-success">₦{{ number_format($billing->covered_amount, 2) }}</td>
                     <td class="text-end fw-semibold">₦{{ number_format($settled ? 0 : $billing->outstanding(), 2) }}</td>
                     <td>
                         @if($billing->is_insurance_bill && $billing->plan)
@@ -240,10 +222,15 @@
                 boxes().forEach(b => b.onchange = refresh);
 
                 const filter = document.getElementById('patient-bills-filter');
+                const applyFilter = function () {
+                    const qs = new URLSearchParams(new FormData(filter)).toString();
+                    window.location.href = filter.action + (qs ? '?' + qs : '') + '#bills';
+                };
                 if (filter) {
-                    filter.querySelectorAll('select').forEach(select => select.onchange = function () {
-                        const qs = new URLSearchParams(new FormData(filter)).toString();
-                        window.location.href = filter.action + (qs ? '?' + qs : '');
+                    filter.querySelectorAll('select').forEach(select => select.onchange = applyFilter);
+                    filter.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        applyFilter();
                     });
                 }
 
@@ -258,12 +245,12 @@
                         form.querySelector('[name="start"]').value = picker.startDate.format('YYYY-MM-DD');
                         form.querySelector('[name="stop"]').value = picker.endDate.format('YYYY-MM-DD');
                         form.querySelectorAll('select').forEach(s => s.disabled = false);
-                        form.requestSubmit();
+                        applyFilter();
                     });
                     jQuery(range).on('cancel.daterangepicker', function () {
                         form.querySelector('[name="start"]').value = '';
                         form.querySelector('[name="stop"]').value = '';
-                        form.requestSubmit();
+                        applyFilter();
                     });
                 }
 

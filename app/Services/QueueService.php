@@ -406,6 +406,54 @@ class QueueService
     }
 
     /**
+     * Active visit for a patient today. Used when vitals are recorded outside
+     * the queue screen so the two lines can still be handed over correctly.
+     */
+    public function activeCheckInForPatient(int $patientId): ?\App\Models\CheckIn
+    {
+        return \App\Models\CheckIn::where('patient_id', $patientId)
+            ->whereDate('check_in_date', today())
+            ->where('status', 'active')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Recording vitals finishes the triage line, which releases the
+     * consultation line held with "Awaiting vitals". Without this, staff had
+     * to open the waiting list and press Release manually.
+     */
+    public function completeVitalsForPatient(int $patientId, ?User $user = null): void
+    {
+        $checkIn = $this->activeCheckInForPatient($patientId);
+
+        if (!$checkIn) {
+            return;
+        }
+
+        $nursing = QueueEntry::where('check_in_id', $checkIn->id)
+            ->where('service_type', 'nursing')
+            ->whereIn('status', ['waiting', 'in_service'])
+            ->first();
+
+        if (!$nursing) {
+            return;
+        }
+
+        DB::transaction(function () use ($nursing, $user) {
+            if ($nursing->status === 'waiting') {
+                $nursing->update([
+                    'status'            => 'in_service',
+                    'service_start_time' => now(),
+                    'assigned_staff_id' => $user?->id ?? $nursing->assigned_staff_id,
+                ]);
+            }
+
+            $this->completeService($nursing->fresh(), $user ?? auth()->user());
+        });
+    }
+
+    /**
      * Release the consultation entry that belongs to the same visit.
      */
     protected function releaseConsultationForVisit(QueueEntry $nursingEntry): void
@@ -696,7 +744,13 @@ class QueueService
      */
     public function getQueueEntries(string $serviceType = null, string $status = null, string $priority = null, $department = null)
     {
-        $query = QueueEntry::with(['patient.user', 'department', 'assignedStaff']);
+        $query = QueueEntry::with([
+            'patient.user',
+            'department',
+            'assignedStaff',
+            'checkIn.specialty',
+            'appointment.specialty',
+        ]);
 
         if ($serviceType && $serviceType !== 'all') {
             $query->where('service_type', $serviceType);
@@ -713,6 +767,10 @@ class QueueService
         if ($department) {
             $query->where('department_id', $department->id);
         }
+
+        // The waiting list is a today-only worklist; yesterday's unfinished
+        // lines must not spill into the current day's queue.
+        $query->whereDate('queue_entry_time', today());
 
         return $query->whereNotIn('status', ['completed', 'cancelled'])
             // priority is an enum; ordering by it sorts alphabetically, so rank explicitly
@@ -744,6 +802,8 @@ class QueueService
         if ($department) {
             $query->where('department_id', $department->id);
         }
+
+        $query->whereDate('queue_entry_time', today());
 
         return $query->count();
     }

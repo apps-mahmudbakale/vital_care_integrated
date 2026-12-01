@@ -17,13 +17,18 @@ class AppointmentController extends Controller
         return view('appointments.index');
     }
 
-    public function create()
+    public function create($patientId = null)
     {
+        $selectedPatient = $patientId
+            ? Patient::with('user')->findOrFail($patientId)
+            : null;
+
         return view('appointments.create', [
-            'appointmentTypes' => AppointmentType::all(),
-            'clinics'          => Clinic::all(),
-            'specialties'      => Specialty::all(),
-            'patients'         => Patient::with('user')->get(),
+            'appointmentTypes'  => AppointmentType::all(),
+            'clinics'           => Clinic::all(),
+            'specialties'       => Specialty::all(),
+            'patients'          => Patient::with('user')->get(),
+            'selectedPatientId' => $selectedPatient?->id,
         ]);
     }
 
@@ -49,6 +54,11 @@ class AppointmentController extends Controller
         if ($request->ajax()) {
             return response()->json([
                 'message'          => 'Appointment scheduled successfully.',
+                // The global modal handler looks for this key to show the toast.
+                'notify'           => [
+                    'type'    => 'success',
+                    'message' => 'Appointment scheduled successfully.',
+                ],
                 'check_in_prompt'  => Carbon::parse($appointment->start_at)->isToday(),
                 'appointment_id'   => $appointment->id,
                 'patient_name'     => $appointment->patient->user->firstname,
@@ -157,7 +167,13 @@ class AppointmentController extends Controller
         $appointment->update($validated);
 
         if ($request->ajax()) {
-            return response()->json(['message' => 'Appointment updated successfully.']);
+            return response()->json([
+                'message' => 'Appointment updated successfully.',
+                'notify'  => [
+                    'type'    => 'success',
+                    'message' => 'Appointment updated successfully.',
+                ],
+            ]);
         }
 
         return redirect()->route('app.appointments.index')->with('success', 'Appointment updated successfully.');

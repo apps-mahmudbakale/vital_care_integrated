@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CashPoint;
 use App\Models\Patient;
 use App\Models\PaymentMethod;
+use App\Models\RefundRequest;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use Illuminate\Http\Request;
@@ -98,6 +99,42 @@ class WalletController extends Controller
         ]);
 
         return back()->with('success', '₦' . number_format($amount, 2) . ' credit settled successfully.');
+    }
+
+    public function refundForm(Patient $patient)
+    {
+        $wallet = $patient->wallet;
+
+        return view('billing.partials.refund-request', compact('patient', 'wallet'));
+    }
+
+    public function refund(Request $request, Patient $patient)
+    {
+        $wallet = Wallet::where('patient_id', $patient->id)->firstOrFail();
+        $available = (float) $wallet->balance;
+
+        $request->validate([
+            'amount' => 'required|numeric|min:0.01|max:' . $available,
+            'notes'  => 'nullable|string|max:500',
+        ]);
+
+        RefundRequest::create([
+            'patient_id'   => $patient->id,
+            'wallet_id'    => $wallet->id,
+            'amount'       => (float) $request->amount,
+            'status'       => RefundRequest::STATUS_PENDING,
+            'notes'        => $request->notes,
+            'requested_by' => auth()->id(),
+            'branch_id'    => $patient->branch_id ?? session('active_branch_id'),
+        ]);
+
+        return response()->json([
+            'notify' => [
+                'type' => 'success',
+                'message' => 'Refund request submitted for approval.',
+            ],
+            'reload' => true,
+        ]);
     }
 
     public function transactions(Patient $patient)

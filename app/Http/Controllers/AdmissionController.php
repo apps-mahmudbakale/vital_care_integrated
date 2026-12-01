@@ -308,12 +308,12 @@ class AdmissionController extends Controller
                 'stop',
                 'search'
             ]) + [
-                'patient_id' => $patient->user_id,
+                'patient_id' => $patient->id,
                 'admission_id' => $admission->id,
             ],
             fn () => [
-                'action' => route('app.insurance.bills.fragment'),
-                'patient_id' => $patient->user_id,
+                'action' => route('app.admissions.show', $admission),
+                'patient_id' => $patient->id,
                 'admission_id' => $admission->id,
             ]
         );
@@ -333,6 +333,27 @@ class AdmissionController extends Controller
             'bills',
             'history'
         ));
+    }
+
+    /**
+     * AJAX fragment for the admission profile's request tabs. Kept as a
+     * separate endpoint so the patient chart does not query every request
+     * type on initial page load.
+     */
+    public function requestTab(Admission $admission, string $type)
+    {
+        $views = [
+            'lab'       => 'admissions.partials.lab-requests',
+            'radiology' => 'admissions.partials.radiology-requests',
+            'pharmacy'  => 'admissions.partials.pharmacy-requests',
+        ];
+
+        abort_unless(isset($views[$type]), 404);
+
+        return view($views[$type], [
+            'admission' => $admission,
+            'patient'   => $admission->patient,
+        ]);
     }
 
 
@@ -469,6 +490,203 @@ class AdmissionController extends Controller
             'admission' => $admission->load([
                 'patient.user'
             ])
+        ]);
+    }
+
+    /**
+     * Save one or more nursing tasks submitted from the global modal.
+     */
+    public function storeNursingTasks(Request $request, Admission $admission)
+    {
+        $tasks = $request->input('tasks', []);
+
+        // datetime-local inputs submit an empty string when left blank; the
+        // database expects NULL for a nullable timestamp.
+        foreach ($tasks as $key => $task) {
+            if (array_key_exists('due_at', $task) && $task['due_at'] === '') {
+                $tasks[$key]['due_at'] = null;
+            }
+        }
+
+        $request->merge(['tasks' => $tasks]);
+
+        $validated = $request->validate([
+            'tasks' => 'required|array|min:1',
+            'tasks.*.task_description' => 'nullable|string|max:2000',
+            'tasks.*.due_at' => 'nullable|date',
+        ]);
+
+        $rows = collect($validated['tasks'])
+            ->map(fn (array $task) => [
+                'task_description' => trim((string) ($task['task_description'] ?? '')),
+                'due_at' => $task['due_at'] ?? null,
+            ])
+            ->filter(fn (array $task) => $task['task_description'] !== '')
+            ->values();
+
+        if ($rows->isEmpty()) {
+            throw ValidationException::withMessages([
+                'tasks.0.task_description' => 'Enter at least one task description.',
+            ]);
+        }
+
+        $timestamp = now();
+
+        DB::table('nursing_tasks')->insert(
+            $rows->map(fn (array $task) => [
+                'admission_id' => $admission->id,
+                'task_description' => $task['task_description'],
+                'due_at' => $task['due_at']
+                    ? Carbon::parse($task['due_at'])->format('Y-m-d H:i:s')
+                    : null,
+                'status' => 'pending',
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ])->all()
+        );
+
+        $count = $rows->count();
+
+        return response()->json([
+            'notify' => [
+                'type' => 'success',
+                'message' => $count === 1
+                    ? '1 nursing task added successfully.'
+                    : "{$count} nursing tasks added successfully.",
+            ],
+        ]);
+    }
+
+    /**
+     * Summernote emits an empty paragraph for a blank editor. Treat HTML with
+     * no visible text (and no image) as an empty entry.
+     */
+    private function hasMeaningfulContent(?string $html): bool
+    {
+        $html = (string) $html;
+
+        return trim(strip_tags($html)) !== '' || preg_match('/<img\b/i', $html) === 1;
+    }
+
+    /**
+     * Keep the formatting Summernote produces while dropping scripts and
+     * inline event handlers before the HTML is stored and rendered.
+     */
+    private function sanitizeRichText(string $html): string
+    {
+        $allowed = '<p><br><strong><b><u><i><em><ul><ol><li><a>'
+            . '<table><thead><tbody><tr><td><th><div><span>'
+            . '<blockquote><h1><h2><h3><h4><h5><h6>';
+
+        $html = preg_replace('#<(script|style)\b[^>]*>.*?</\1>#is', '', $html);
+        $html = strip_tags((string) $html, $allowed);
+        $html = preg_replace('/\son[a-z]+\s*=\s*(["\']).*?\1/is', '', $html);
+        $html = preg_replace('/\shref\s*=\s*(["\'])\s*javascript:/is', ' href="#"', $html);
+
+        return trim((string) $html);
+    }
+
+    public function nursingNoteForm(Admission $admission)
+    {
+        return view('admissions.modals.nursing-note', [
+            'admission' => $admission->load(['patient.user']),
+        ]);
+    }
+
+    /**
+     * Save one or more nursing notes submitted from the global modal.
+     */
+    public function storeNursingNotes(Request $request, Admission $admission)
+    {
+        $validated = $request->validate([
+            'notes' => 'required|array|min:1',
+            'notes.*.note' => 'nullable|string|max:20000',
+        ]);
+
+        $notes = collect($validated['notes'])
+            ->map(fn (array $row) => $this->sanitizeRichText((string) ($row['note'] ?? '')))
+            ->filter(fn (string $note) => $this->hasMeaningfulContent($note))
+            ->values();
+
+        if ($notes->isEmpty()) {
+            throw ValidationException::withMessages([
+                'notes.0.note' => 'Enter at least one nursing note.',
+            ]);
+        }
+
+        $timestamp = now();
+
+        DB::table('nursing_notes')->insert(
+            $notes->map(fn (string $note) => [
+                'admission_id' => $admission->id,
+                'user_id' => auth()->id(),
+                'note' => $note,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ])->all()
+        );
+
+        $count = $notes->count();
+
+        return response()->json([
+            'notify' => [
+                'type' => 'success',
+                'message' => $count === 1
+                    ? '1 nursing note added successfully.'
+                    : "{$count} nursing notes added successfully.",
+            ],
+        ]);
+    }
+
+    public function progressReportForm(Admission $admission)
+    {
+        return view('admissions.modals.progress-report', [
+            'admission' => $admission->load(['patient.user']),
+        ]);
+    }
+
+    /**
+     * Save one or more progress reports submitted from the global modal.
+     */
+    public function storeProgressReports(Request $request, Admission $admission)
+    {
+        $validated = $request->validate([
+            'reports' => 'required|array|min:1',
+            'reports.*.report' => 'nullable|string|max:20000',
+        ]);
+
+        $reports = collect($validated['reports'])
+            ->map(fn (array $row) => $this->sanitizeRichText((string) ($row['report'] ?? '')))
+            ->filter(fn (string $report) => $this->hasMeaningfulContent($report))
+            ->values();
+
+        if ($reports->isEmpty()) {
+            throw ValidationException::withMessages([
+                'reports.0.report' => 'Enter at least one progress report.',
+            ]);
+        }
+
+        $timestamp = now();
+
+        DB::table('progress_reports')->insert(
+            $reports->map(fn (string $report) => [
+                'admission_id' => $admission->id,
+                'user_id' => auth()->id(),
+                'report' => $report,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ])->all()
+        );
+
+        $count = $reports->count();
+
+        return response()->json([
+            'notify' => [
+                'type' => 'success',
+                'message' => $count === 1
+                    ? '1 progress report saved successfully.'
+                    : "{$count} progress reports saved successfully.",
+            ],
         ]);
     }
 

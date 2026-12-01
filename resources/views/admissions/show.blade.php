@@ -185,11 +185,6 @@
         <div class="col-md-12">
             <div class="nav-align-top nav-tabs-shadow mb-6">
                 <ul class="nav nav-tabs flex-nowrap" id="profileTabs" role="tablist" style="overflow-x: auto; overflow-y: hidden;">
-                     <li class="nav-item">
-                        <button class="nav-link" id="progress-reports-tab" data-bs-toggle="tab" data-bs-target="#progress-reports" type="button" role="tab" aria-controls="progress-reports" aria-selected="false">
-                            <i class="icon-base ti tabler-report-medical icon-sm me-1_5"></i> Progress Reports
-                        </button>
-                    </li>
                     <li class="nav-item">
                         <button class="nav-link active" id="nursing-tasks-tab" data-bs-toggle="tab" data-bs-target="#nursing-tasks" type="button" role="tab" aria-controls="nursing-tasks" aria-selected="true">
                             <i class="icon-base ti tabler-checkbox icon-sm me-1_5"></i> Nursing Tasks
@@ -226,12 +221,12 @@
                         </button>
                     </li>
                     <li class="nav-item">
-                        <button class="nav-link" id="labs-tab" data-bs-toggle="tab" data-bs-target="#labs" type="button" role="tab" aria-controls="labs" aria-selected="false">
+                        <button class="nav-link" id="labs-tab" data-bs-toggle="tab" data-bs-target="#labs" data-ajax-tab-url="{{ route('app.admissions.requests', [$admission, 'lab']) }}" type="button" role="tab" aria-controls="labs" aria-selected="false">
                             <i class="icon-base ti tabler-flask icon-sm me-1_5"></i> Labs
                         </button>
                     </li>
                     <li class="nav-item">
-                        <button class="nav-link" id="investigations-tab" data-bs-toggle="tab" data-bs-target="#investigations" type="button" role="tab" aria-controls="investigations" aria-selected="false">
+                        <button class="nav-link" id="investigations-tab" data-bs-toggle="tab" data-bs-target="#investigations" data-ajax-tab-url="{{ route('app.admissions.requests', [$admission, 'radiology']) }}" type="button" role="tab" aria-controls="investigations" aria-selected="false">
                             <i class="icon-base ti tabler-microscope icon-sm me-1_5"></i> Investigations
                         </button>
                     </li>
@@ -241,7 +236,7 @@
                         </button>
                     </li>
                     <li class="nav-item">
-                        <button class="nav-link" id="pharmacy-tab" data-bs-toggle="tab" data-bs-target="#pharmacy" type="button" role="tab" aria-controls="pharmacy" aria-selected="false">
+                        <button class="nav-link" id="pharmacy-tab" data-bs-toggle="tab" data-bs-target="#pharmacy" data-ajax-tab-url="{{ route('app.admissions.requests', [$admission, 'pharmacy']) }}" type="button" role="tab" aria-controls="pharmacy" aria-selected="false">
                             <i class="icon-base ti tabler-pill icon-sm me-1_5"></i> Pharmacy
                         </button>
                     </li>
@@ -369,165 +364,15 @@
         </div>
         <!-- /Allergies Tab -->
 
-        <!-- Labs Tab -->
+        <!-- Labs Tab (loaded via AJAX when opened) -->
         <div class="tab-pane fade" id="labs" role="tabpanel" aria-labelledby="labs-tab">
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="card-title mb-0">Lab Requests</h5>
-                    <button type="button"
-                        class="btn btn-sm btn-primary"
-                        data-bs-toggle="modal"
-                        data-bs-target="#global-modal"
-                        data-url="{{ route('app.lab-requests.create', $patient->id) }}">
-                        <i class="icon-base ti tabler-plus icon-md"></i> New Lab Request
-                    </button>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover border-top">
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Test</th>
-                                    <th>Priority</th>
-                                    <th>Status</th>
-                                    <th>Requested By</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @php
-                                    $labRequests = \App\Models\LabRequest::where('patient_id', $patient->id)->latest()->get();
-                                @endphp
-                                @forelse($labRequests as $request)
-                                <tr>
-                                    <td>{{ $request->created_at->format('d M Y H:i') }}</td>
-                                    <td>{{ $request->test->name }}</td>
-                                    <td>
-                                        <span class="badge bg-label-{{ $request->priority == 'Emergency' ? 'danger' : ($request->priority == 'Urgent' ? 'warning' : 'primary') }}">
-                                            {{ $request->priority }}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-label-{{ $request->status == 'Completed' ? 'success' : ($request->status == 'Processing' ? 'info' : 'secondary') }}">
-                                            {{ $request->status }}
-                                        </span>
-                                    </td>
-                                    <td>{{ $request->user->firstname . ' ' . $request->user->lastname ?? 'System' }}</td>
-                                    <td>
-                                        <div class="d-inline-block">
-                                            <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                                                <i class="icon-base ti tabler-dots-vertical icon-md"></i>
-                                            </a>
-                                            <div class="dropdown-menu dropdown-menu-end m-0">
-                                                <a href="{{ route('app.lab-requests.show', $request->id) }}" class="dropdown-item">
-                                                    <i class="icon-base ti tabler-eye icon-xs me-2"></i> View
-                                                </a>
-                                                <a href="{{ route('app.lab-requests.edit', $request->id) }}" class="dropdown-item">
-                                                    <i class="icon-base ti tabler-edit icon-xs me-2"></i> Edit
-                                                </a>
-                                                <form action="{{ route('app.lab-requests.destroy', $request->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this request?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="dropdown-item text-danger">
-                                                        <i class="icon-base ti tabler-trash icon-xs me-2"></i> Delete
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        </div>
-                                    </td>
-                                </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="5" class="text-center text-muted py-5">No lab requests found.</td>
-                                </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+            <div class="p-5 text-center text-muted small">Loading lab requests...</div>
         </div>
         <!-- /Labs Tab -->
 
-        <!-- Investigations Tab -->
+        <!-- Investigations Tab (loaded via AJAX when opened) -->
         <div class="tab-pane fade" id="investigations" role="tabpanel" aria-labelledby="investigations-tab">
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="card-title mb-0">Radiology Requests</h5>
-                    <button type="button"
-                        class="btn btn-sm btn-primary"
-                        data-bs-toggle="modal"
-                        data-bs-target="#global-modal"
-                        data-url="{{ route('app.radiology-requests.create', $patient->id) }}">
-                        <i class="icon-base ti tabler-plus icon-md"></i> New Radiology Request
-                    </button>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover border-top">
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Test</th>
-                                    <th>Priority</th>
-                                    <th>Status</th>
-                                    <th>Requested By</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @php
-                                    $radiologyRequests = \App\Models\RadiologyRequest::where('patient_id', $patient->id)->latest()->get();
-                                @endphp
-                                @forelse($radiologyRequests as $request)
-                                <tr>
-                                    <td>{{ $request->created_at->format('d M Y H:i') }}</td>
-                                    <td>{{ $request->test->name }}</td>
-                                    <td>
-                                        <span class="badge bg-label-{{ $request->priority == 'Emergency' ? 'danger' : ($request->priority == 'Urgent' ? 'warning' : 'primary') }}">
-                                            {{ $request->priority }}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-label-{{ $request->status == 'Completed' ? 'success' : ($request->status == 'Processing' ? 'info' : 'secondary') }}">
-                                            {{ $request->status }}
-                                        </span>
-                                    </td>
-                                    <td>{{ $request->user->firstname . ' ' . $request->user->lastname ?? 'System' }}</td>
-                                    <td>
-                                        <div class="d-inline-block">
-                                            <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                                                <i class="icon-base ti tabler-dots-vertical icon-md"></i>
-                                            </a>
-                                            <div class="dropdown-menu dropdown-menu-end m-0">
-                                                <a href="{{ route('app.radiology-requests.show', $request->id) }}" class="dropdown-item">
-                                                    <i class="icon-base ti tabler-eye icon-xs me-2"></i> View
-                                                </a>
-                                                <a href="{{ route('app.radiology-requests.edit', $request->id) }}" class="dropdown-item">
-                                                    <i class="icon-base ti tabler-edit icon-xs me-2"></i> Edit
-                                                </a>
-                                                <form action="{{ route('app.radiology-requests.destroy', $request->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this request?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="dropdown-item text-danger">
-                                                        <i class="icon-base ti tabler-trash icon-xs me-2"></i> Delete
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        </div>
-                                    </td>
-                                </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="6" class="text-center text-muted py-5">No radiology requests found.</td>
-                                </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+            <div class="p-5 text-center text-muted small">Loading radiology requests...</div>
         </div>
         <!-- /Investigations Tab -->
 
@@ -573,126 +418,9 @@
         </div>
         <!-- /Diagnoses Tab -->
 
-        <!-- Pharmacy Tab -->
+        <!-- Pharmacy Tab (loaded via AJAX when opened) -->
         <div class="tab-pane fade" id="pharmacy" role="tabpanel" aria-labelledby="pharmacy-tab">
-            <div class="card mb-6">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="card-title mb-0">Pharmacy Requests (Orders)</h5>
-                    <button type="button"
-                        class="btn btn-sm btn-primary"
-                        data-bs-toggle="modal"
-                        data-bs-target="#global-modal"
-                        data-url="{{ route('app.drug-requests.create', $patient->id) }}">
-                        <i class="icon-base ti tabler-plus icon-md"></i> New Drug Request
-                    </button>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-hover border-top">
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Drug</th>
-                                    <th>Qty</th>
-                                    <th>Dosage</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @php
-                                    $drugRequests = \App\Models\DrugRequest::where('patient_id', $patient->id)
-                                        ->orderBy('created_at', 'desc')
-                                        ->orderBy('bill_ref')
-                                        ->get();
-                                    $lastRef = null;
-                                @endphp
-                                @forelse($drugRequests as $request)
-                                    @if($lastRef !== $request->bill_ref)
-                                    <tr class="table-light">
-                                        <td></td>
-                                        <td colspan="5">
-                                            <div class="d-flex justify-content-between align-items-center">
-                                                <span>
-                                                    <i class="icon-base ti tabler-hash icon-xs me-1"></i>
-                                                    <span class="fw-bold">Ref: {{ $request->bill_ref }}</span>
-                                                    <span class="text-muted ms-2">{{ $request->created_at->format('d M Y H:i') }}</span>
-                                                </span>
-                                                <div class="d-flex gap-2">
-                                                    @php
-                                                        $idsInRef = \App\Models\DrugRequest::where('bill_ref', $request->bill_ref)->pluck('id')->toArray();
-                                                        $idString = implode(',', $idsInRef);
-                                                    @endphp
-                                                    <a href="{{ route('app.drug-requests.print', $request->id) }}?by_ref=1&items={{ $idString }}" target="_blank" class="btn btn-xs btn-label-primary">
-                                                        <i class="icon-base ti tabler-printer icon-xs me-1"></i> Print Group
-                                                    </a>
-                                                    <a href="javascript:void(0)"
-                                                        class="btn btn-xs btn-label-info"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#global-modal"
-                                                        data-url="{{ route('app.drug-requests.show', $request->id) }}?by_ref=1&items={{ $idString }}">
-                                                        <i class="icon-base ti tabler-eye icon-xs me-1"></i> View Group
-                                                    </a>
-                                                    <a href="javascript:void(0)"
-                                                        class="btn btn-xs btn-label-success"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#global-modal"
-                                                        data-url="{{ route('app.drug-requests.fill', $request->id) }}?by_ref=1&items={{ $idString }}">
-                                                        <i class="icon-base ti tabler-pill icon-xs me-1"></i> Fill Group
-                                                    </a>
-                                                </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    @php $lastRef = $request->bill_ref; @endphp
-                                    @endif
-                                    <tr>
-                                        <td>
-                                            <span class="text-muted ms-3">└</span>
-                                        </td>
-                                        <td>
-                                            @if($request->generic)
-                                                {{ $request->generic->name }}
-                                            @elseif($request->drug)
-                                                {{ $request->drug->name }}
-                                            @else
-                                                N/A
-                                            @endif
-                                        </td>
-                                        <td>{{ $request->quantity }}</td>
-                                        <td>{{ $request->dosage }} {{ $request->frequency }}</td>
-                                        <td>
-                                            <span class="badge bg-label-{{ $request->status == 'dispensed' ? 'success' : ($request->status == 'cancelled' ? 'danger' : 'warning') }}">
-                                                {{ ucfirst($request->status) }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <div class="d-inline-block">
-                                                <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
-                                                    <i class="icon-base ti tabler-dots-vertical icon-md"></i>
-                                                </a>
-                                                <div class="dropdown-menu dropdown-menu-end m-0">
-                                                    <form action="{{ route('app.drug-requests.destroy', $request->id) }}" method="POST" class="delete-drug-form">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="button" class="dropdown-item text-danger confirm-delete-drug">
-                                                            <i class="icon-base ti tabler-trash icon-xs me-2"></i> Delete Item
-                                                        </button>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="6" class="text-center text-muted py-5">No pharmacy requests found.</td>
-                                </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+            <div class="p-5 text-center text-muted small">Loading pharmacy requests...</div>
         </div>
         <!-- /Pharmacy Tab -->
         <!-- Documents Tab -->
@@ -729,40 +457,98 @@
 @push('scripts')
 <script>
     $(document).ready(function() {
-        // ── Persistent URL tabs via history.pushState ─────────────────────────
-        const tabParam = 'tab';
+        // ── Persistent tab history (hash-based, matching the patient profile) ──
+        const TAB_CONTAINER = document.getElementById('profileTabs');
 
-        function getTabFromUrl() {
-            return new URLSearchParams(window.location.search).get(tabParam);
-        }
+        if (TAB_CONTAINER) {
+            function getTabButton(target) {
+                const id = (target || '').replace('#', '');
+                return TAB_CONTAINER.querySelector('[data-bs-target="#' + id + '"]');
+            }
 
-        function activateTab(tabId) {
-            const trigger = document.querySelector('#profileTabs button[data-bs-target="#' + tabId + '"]');
-            if (trigger) bootstrap.Tab.getOrCreateInstance(trigger).show();
-        }
+            function urlForTarget(target) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('tab'); // legacy ?tab= links
+                url.hash = target;
+                return url;
+            }
 
-        // On tab shown: push URL
-        document.querySelectorAll('#profileTabs button[data-bs-toggle="tab"]').forEach(function(btn) {
-            btn.addEventListener('shown.bs.tab', function(e) {
-                const target = e.target.getAttribute('data-bs-target').replace('#', '');
-                const url = new URL(window.location);
-                url.searchParams.set(tabParam, target);
-                history.pushState({ tab: target }, '', url);
+            function activateTab(btn, pushState) {
+                if (!btn) return;
+                bootstrap.Tab.getOrCreateInstance(btn).show();
+                if (pushState) {
+                    const target = btn.getAttribute('data-bs-target');
+                    if (window.location.hash !== target) {
+                        history.pushState({ tab: target }, '', urlForTarget(target));
+                    }
+                }
+            }
+
+            // Lazy-load request tabs into the same pane when first opened.
+            function loadRequestTab(pane, url) {
+                if (!pane || !url || pane.dataset.loaded === '1' || pane.dataset.loading === '1') return;
+
+                pane.dataset.loading = '1';
+                pane.innerHTML = '<div class="p-5 text-center"><div class="spinner-border text-primary" role="status"></div><div class="small text-muted mt-2">Loading...</div></div>';
+
+                $.get(url).done(function(html) {
+                    pane.innerHTML = html;
+                    pane.dataset.loaded = '1';
+                }).fail(function() {
+                    pane.innerHTML = '<div class="alert alert-danger m-6 mb-0">Unable to load this tab. Please try again.</div>';
+                }).always(function() {
+                    pane.dataset.loading = '0';
+                });
+            }
+
+            // Only load the AJAX-backed panes when their tab is actually shown.
+            document.querySelectorAll('#profileTabs button[data-bs-toggle="tab"]').forEach(function(btn) {
+                btn.addEventListener('shown.bs.tab', function(e) {
+                    const target = e.target.getAttribute('data-bs-target').replace('#', '');
+                    loadRequestTab(document.getElementById(target), e.target.getAttribute('data-ajax-tab-url'));
+                });
             });
-        });
 
-        // On page load: restore tab from URL
-        const initialTab = getTabFromUrl();
-        if (initialTab) {
-            activateTab(initialTab);
+            // Clicking a tab pushes a new browser history entry.
+            TAB_CONTAINER.addEventListener('click', function(e) {
+                const btn = e.target.closest('[data-bs-toggle="tab"]');
+                if (!btn) return;
+                const target = btn.getAttribute('data-bs-target');
+                if (window.location.hash !== target) {
+                    history.pushState({ tab: target }, '', urlForTarget(target));
+                }
+            });
+
+            // Restore the tab on first load: URL hash, with legacy ?tab= fallback.
+            let initialTarget = window.location.hash;
+            if (!initialTarget) {
+                const legacyTab = new URLSearchParams(window.location.search).get('tab');
+                if (legacyTab) initialTarget = '#' + legacyTab;
+            }
+
+            const initialBtn = getTabButton(initialTarget);
+            if (initialBtn) {
+                activateTab(initialBtn, false);
+                history.replaceState({ tab: initialTarget }, '', urlForTarget(initialTarget));
+            } else {
+                const activeBtn = TAB_CONTAINER.querySelector('.nav-link.active');
+                if (activeBtn) {
+                    const target = activeBtn.getAttribute('data-bs-target');
+                    history.replaceState({ tab: target }, '', urlForTarget(target));
+                }
+            }
+
+            // Back/forward: restore the tab without adding another history entry.
+            window.addEventListener('popstate', function(e) {
+                let target = (e.state && e.state.tab) || window.location.hash;
+                if (!target) {
+                    const legacyTab = new URLSearchParams(window.location.search).get('tab');
+                    if (legacyTab) target = '#' + legacyTab;
+                }
+                const btn = getTabButton(target);
+                if (btn) activateTab(btn, false);
+            });
         }
-
-        // Back/forward button support
-        window.addEventListener('popstate', function(e) {
-            const tab = (e.state && e.state.tab) ? e.state.tab : getTabFromUrl();
-            if (tab) activateTab(tab);
-            else activateTab('nursing-tasks'); // default
-        });
 
         // ── Other page JS ─────────────────────────────────────────────────────
         $('#record-vitals').click(function() {

@@ -28,12 +28,43 @@ class InsuranceBillingController extends Controller
 
     public function debtors(Request $request)
     {
-        $summary = $this->bills->planSummary();
+        // Match cynox_health's insurance_debtors: only plans still in credit debt.
+        $summary = array_values(array_filter(
+            $this->bills->planSummary(),
+            fn (array $row) => $row['balance'] > 0,
+        ));
 
         $data = $this->pageData($request, BillQueryService::MODE_DEBTORS);
         $data['reviewCount'] = Billing::awaitingReview()->count();
 
         return view('insurance.debtors', array_merge($data, ['debtorSummary' => $summary]));
+    }
+
+    /**
+     * Layout-free debtors tab content for the billing screen.
+     */
+    public function debtorsTab(Request $request)
+    {
+        $summary = array_values(array_filter(
+            $this->bills->planSummary(),
+            fn (array $row) => $row['balance'] > 0,
+        ));
+
+        $data = $this->pageData($request, BillQueryService::MODE_DEBTORS);
+
+        return view('insurance.partials.debtors-tab', array_merge($data, ['debtorSummary' => $summary]));
+    }
+
+    /**
+     * Layout-free review/bills tab content for the billing screen.
+     */
+    public function billsTab(Request $request)
+    {
+        $mode = $request->get('mode') === BillQueryService::MODE_REVIEW
+            ? BillQueryService::MODE_REVIEW
+            : BillQueryService::MODE_INSURANCE;
+
+        return view('insurance.partials.bills-tab', $this->pageData($request, $mode));
     }
 
     /**

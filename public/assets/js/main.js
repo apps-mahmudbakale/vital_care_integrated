@@ -6,7 +6,7 @@
 
 window.isRtl = window.Helpers.isRtl();
 window.isDarkStyle = window.Helpers.isDarkStyle();
-let menu,
+var menu,
   animate,
   isHorizontalLayout = false;
 
@@ -430,7 +430,7 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 
 // Search Configuration
-const SearchConfig = {
+var SearchConfig = {
   container: '#autocomplete',
   placeholder: 'Search [CTRL + K]',
   classNames: {
@@ -447,8 +447,8 @@ const SearchConfig = {
 };
 
 // Search state and data
-let data = {};
-let currentFocusIndex = -1;
+var data = {};
+var currentFocusIndex = -1;
 
 // Utils
 function isMacOS() {
