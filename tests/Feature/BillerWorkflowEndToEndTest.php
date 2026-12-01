@@ -110,8 +110,10 @@ class BillerWorkflowEndToEndTest extends TestCase
         $this->assertSame(Billing::STATUS_PARTIALLY_PAID, $bill->fresh()->status);
         $this->assertEquals(1000, $bill->fresh()->outstanding());
 
-        // Debtors now show the plan as clear of sponsor debt.
-        $this->act()->get(route('app.insurance.debtors'))->assertOk()->assertSee('Settled');
+        // Debtors now hide the plan because it is clear of sponsor debt.
+        $response = $this->act()->get(route('app.insurance.debtors'));
+        $response->assertOk()->assertSee('No insurance debtors found.');
+        $this->assertCount(0, $response->viewData('debtorSummary'));
 
         // 5. The patient pays their co-pay; the bill closes.
         app(\App\Services\Billing\BillingService::class)->settle($bill->fresh(), 1000, 'Cash', [

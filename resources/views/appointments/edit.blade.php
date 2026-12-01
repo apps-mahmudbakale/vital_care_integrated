@@ -2,7 +2,8 @@
     <h5 class="modal-title fw-bold"><i class="ti tabler-calendar-edit me-2"></i>Edit Appointment</h5>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 </div>
-<form action="{{ route('app.appointments.update', $appointment->id) }}" method="POST" id="editAppointmentForm">
+<form action="{{ route('app.appointments.update', $appointment->id) }}" method="POST" id="editAppointmentForm"
+      data-modal-form data-refresh="appointment-edit">
     @csrf
     @method('PUT')
     <div class="modal-body">
@@ -124,38 +125,21 @@
 
 <script>
 $(document).ready(function() {
-    $('#editAppointmentForm').on('submit', function(e) {
-        e.preventDefault();
-        let form = $(this);
-        let url  = form.attr('action');
-        let data = form.serialize();
+    // Submission is handled by the global modal handler in layouts/app.blade.php
+    // (data-modal-form), which posts the serialized form with proper AJAX headers.
 
-        $.ajax({
-            url: url,
-            method: 'POST',
-            data: data,
-            success: function(response) {
-                $('#global-modal').modal('hide');
-                // Safely dispatch Livewire events — Livewire may not exist on all pages
-                function safeDispatch(event, data) {
-                    if (typeof window.Livewire !== 'undefined') {
-                        window.Livewire.dispatch(event, data);
-                    }
-                }
-                safeDispatch('refreshAppointments');
-                safeDispatch('refreshCalendar');
-                safeDispatch('notify', { type: 'success', message: response.message });
-            },
-            error: function(xhr) {
-                let errors = xhr.responseJSON?.errors ?? {};
-                let errorMsg = Object.values(errors).map(e => e[0]).join('<br>');
-                Swal.fire('Validation Error', errorMsg || 'Something went wrong.', 'error');
-            }
-        });
+    $(document).off('global-modal:saved.appointmentEditForm').on('global-modal:saved.appointmentEditForm', function (e, payload) {
+        if (!payload || !payload.form || payload.form.attr('id') !== 'editAppointmentForm') return;
+        if (typeof window.Livewire === 'undefined') return;
+
+        window.Livewire.dispatch('refreshAppointments');
+        window.Livewire.dispatch('refreshCalendar');
     });
 
     if ($.fn.select2) {
-        $('.select2').select2({ dropdownParent: $('#global-modal') });
+        const $modal = $('#global-modal');
+        const select2Options = $modal.length ? { dropdownParent: $modal } : {};
+        $('.select2', $('#editAppointmentForm').length ? $('#editAppointmentForm') : document).select2(select2Options);
     }
 
     // All-day toggle

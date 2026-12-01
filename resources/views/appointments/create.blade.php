@@ -2,7 +2,8 @@
     <h5 class="modal-title fw-bold">Schedule New Appointment</h5>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 </div>
-<form action="{{ route('app.appointments.store') }}" method="POST" id="appointmentForm">
+<form action="{{ route('app.appointments.store') }}" method="POST" id="appointmentForm"
+      data-modal-form data-refresh="appointment-form">
     @csrf
     <div class="modal-body">
         <div class="row">
@@ -14,7 +15,9 @@
                 <select name="patient_id" class="select2 form-select" required>
                     <option value="">Select Patient</option>
                     @foreach($patients as $patient)
-                        <option value="{{ $patient->id }}">{{ $patient->user->firstname }} {{ $patient->user->lastname }} ({{ $patient->hospital_no }})</option>
+                        <option value="{{ $patient->id }}" @selected((string) $patient->id === (string) ($selectedPatientId ?? null))>
+                            {{ $patient->user->firstname }} {{ $patient->user->lastname }} ({{ $patient->hospital_no }})
+                        </option>
                     @endforeach
                 </select>
             </div>
@@ -125,47 +128,33 @@
 
 <script>
 $(document).ready(function() {
-    $('#appointmentForm').on('submit', function(e) {
-        e.preventDefault();
-        let form = $(this);
-        let url = form.attr('action');
-        let data = form.serialize();
+    // Submission is handled by the global modal handler in layouts/app.blade.php
+    // (data-modal-form). It sends the AJAX headers explicitly and shows both
+    // inline validation errors and the success notification.
 
-        $.post(url, data, function(response) {
-            $('#global-modal').modal('hide');
+    // After a successful save, refresh any appointment widgets on the current
+    // page and offer an immediate check-in for same-day appointments.
+    $(document).off('global-modal:saved.appointmentForm').on('global-modal:saved.appointmentForm', function (e, payload) {
+        if (!payload || !payload.form || payload.form.attr('id') !== 'appointmentForm') return;
 
-            // Safely dispatch Livewire events — Livewire may not exist on all pages
-            function safeDispatch(event, data) {
-                if (typeof window.Livewire !== 'undefined') {
-                    window.Livewire.dispatch(event, data);
-                }
-            }
+        const response = payload.response || {};
+        if (typeof window.Livewire === 'undefined') return;
 
-            safeDispatch('refreshAppointments');
-            safeDispatch('refreshCalendar');
+        window.Livewire.dispatch('refreshAppointments');
+        window.Livewire.dispatch('refreshCalendar');
 
-            if (response.check_in_prompt) {
-                safeDispatch('confirm-checkin', {
-                    id: response.appointment_id,
-                    patient: response.patient_name
-                });
-            } else {
-                safeDispatch('notify', { type: 'success', message: response.message });
-            }
-        }).fail(function(xhr) {
-            let errors = xhr.responseJSON.errors;
-            let errorMsg = '';
-            for (let field in errors) {
-                errorMsg += errors[field][0] + '<br>';
-            }
-            Swal.fire('Error', errorMsg, 'error');
-        });
+        if (response.check_in_prompt) {
+            window.Livewire.dispatch('confirm-checkin', {
+                id: response.appointment_id,
+                patient: response.patient_name
+            });
+        }
     });
 
     if ($.fn.select2) {
-        $('.select2').select2({
-            dropdownParent: $('#global-modal')
-        });
+        const $modal = $('#global-modal');
+        const select2Options = $modal.length ? { dropdownParent: $modal } : {};
+        $('.select2', $('#appointmentForm').length ? $('#appointmentForm') : document).select2(select2Options);
     }
 
     // All-day: set start and end to same date, different times (00:00 / 23:59)

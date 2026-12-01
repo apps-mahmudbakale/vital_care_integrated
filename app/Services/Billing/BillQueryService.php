@@ -4,8 +4,11 @@ namespace App\Services\Billing;
 
 use App\Models\Billing;
 use App\Models\HmoPlan;
+use App\Models\Patient;
 use App\Models\PaymentMethod;
+use App\Models\SponsorPayment;
 use App\Models\SponsorPaymentAllocation;
+use App\Models\Wallet;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -168,28 +171,33 @@ class BillQueryService
 
     /**
      * Plan-level totals for the debtors screen and header figures.
+     *
+     * The sponsor balance is netted at plan level, the way cynox_health does it:
+     * every receipt (including capitation) reduces what the plan owes, whether
+     * or not it was matched to individual bills. Allocations remain on the
+     * receipt for auditing, but they are not the balance source.
      */
     public function planSummary(?int $planId = null): array
     {
         $rows = Billing::query()
             ->insurance()
             ->approved()
+            ->whereNotIn('status', [Billing::STATUS_VOID])
             ->when($planId, fn ($q) => $q->where('plan_id', $planId))
             ->selectRaw('plan_id, COUNT(*) as bills, SUM(covered_amount) as covered, SUM(payable_amount) as payable')
             ->groupBy('plan_id')
             ->get();
 
-        $allocated = SponsorPaymentAllocation::query()
-            ->join('billings', 'billings.id', '=', 'sponsor_payment_allocations.billing_id')
-            ->when($planId, fn ($q) => $q->where('billings.plan_id', $planId))
-            ->selectRaw('billings.plan_id, SUM(sponsor_payment_allocations.amount) as paid')
-            ->groupBy('billings.plan_id')
-            ->pluck('paid', 'plan_id');
+        $received = SponsorPayment::query()
+            ->when($planId, fn ($q) => $q->where('plan_id', $planId))
+            ->selectRaw('plan_id, SUM(amount) as received')
+            ->groupBy('plan_id')
+            ->pluck('received', 'plan_id');
 
         $plans = HmoPlan::insurance()->get()->keyBy('id');
 
-        return $rows->map(function ($row) use ($allocated, $plans) {
-            $paid = round((float) ($allocated[$row->plan_id] ?? 0), 2);
+        return $rows->map(function ($row) use ($received, $plans) {
+            $paid = round((float) ($received[$row->plan_id] ?? 0), 2);
 
             return [
                 'plan_id' => $row->plan_id,
@@ -198,9 +206,215 @@ class BillQueryService
                 'covered' => round((float) $row->covered, 2),
                 'payable' => round((float) $row->payable, 2),
                 'paid' => $paid,
-                'balance' => max(0, round((float) $row->covered - $paid, 2)),
+                // A negative balance is a sponsor credit, like Cynox's Plan.balance.
+                'balance' => round((float) $row->covered - $paid, 2),
             ];
         })->all();
+    }
+
+    /**
+     * Private (self-pay) patient debtors, like cynox_health's self_paying_debtors.
+     *
+     * Cynox groups signed non-insurance bills by patient and keeps patients whose
+     * balance is positive. Here the patient payable share is already netted by
+     * Billing::outstanding(), so we group those outstanding amounts by patient.
+     * Both the current patient-id charge key and the legacy user-id key are
+     * resolved so older bills still appear.
+     */
+    public function privateDebtors(array $filters = [], int $perPage = 20): LengthAwarePaginator
+    {
+        $bills = Billing::query()
+            ->unsettled()
+            ->where(function ($query) {
+                $query->where('is_insurance_bill', false)
+                    ->orWhereNull('is_insurance_bill');
+            })
+            ->with('payments')
+            ->get();
+
+        $chargeKeys = $bills->pluck('user_id')->filter()->unique()->all();
+
+        $patients = Patient::query()
+            ->with(['user', 'hmoPlan'])
+            ->whereIn('id', $chargeKeys)
+            ->orWhereIn('user_id', $chargeKeys)
+            ->get()
+            ->keyBy(fn (Patient $patient) => $patient->id);
+
+        $legacyPatients = $patients->keyBy(fn (Patient $patient) => $patient->user_id);
+
+        $groups = [];
+
+        foreach ($bills as $bill) {
+            // New charges use patients.id; older rows used patients.user_id.
+            $patient = $patients->get($bill->user_id)
+                ?? $legacyPatients->get($bill->user_id);
+
+            if (!$patient) {
+                continue;
+            }
+
+            if (!empty($filters['patient_id']) && (int) $filters['patient_id'] !== $patient->id) {
+                continue;
+            }
+
+            if (!empty($filters['branch_id']) && (int) $filters['branch_id'] !== (int) $patient->branch_id) {
+                continue;
+            }
+
+            if (!empty($filters['plan_id']) && (int) $filters['plan_id'] !== (int) $patient->hmo_plan_id) {
+                continue;
+            }
+
+            $outstanding = $bill->outstanding();
+
+            if ($outstanding <= 0) {
+                continue;
+            }
+
+            $key = $patient->id;
+
+            if (!isset($groups[$key])) {
+                $groups[$key] = [
+                    'patient' => $patient,
+                    'outstanding' => 0.0,
+                    'billIds' => [],
+                ];
+            }
+
+            $groups[$key]['outstanding'] += $outstanding;
+            $groups[$key]['billIds'][] = $bill->id;
+        }
+
+        $debtors = collect($groups)
+            ->map(function (array $group) {
+                $debtor = new \stdClass();
+                $debtor->patient = $group['patient'];
+                $debtor->plan = $group['patient']->hmoPlan;
+                $debtor->outstanding_amount = round($group['outstanding'], 2);
+                $debtor->payment_url = route('app.billing.payment_form', ['ref' => 'bulk'])
+                    . '?items=' . implode(',', $group['billIds']);
+
+                return $debtor;
+            })
+            ->sortByDesc('outstanding_amount')
+            ->values();
+
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $perPage = max(1, $perPage);
+
+        return new \Illuminate\Pagination\LengthAwarePaginator(
+            $debtors->forPage($page, $perPage)->all(),
+            $debtors->count(),
+            $perPage,
+            $page,
+            [
+                'path' => \Illuminate\Pagination\Paginator::resolveCurrentPath(),
+                'query' => array_diff_key($filters, ['page' => true]),
+            ],
+        );
+    }
+
+    /**
+     * Patient wallet credits and sponsor plan credits.
+     *
+     * Cynox's self_paying_creditors uses the patient's negative temp_balance.
+     * Our patient credit equivalent is a positive wallet balance. Plan credits
+     * are the inverse of the sponsor debtors rule: a negative planSummary()
+     * balance means receipts exceed the covered bills.
+     */
+    public function creditors(array $filters = [], int $perPage = 20): LengthAwarePaginator
+    {
+        $branchId = $filters['branch_id'] ?? null;
+        $patientId = $filters['patient_id'] ?? null;
+        $planId = $filters['plan_id'] ?? null;
+
+        $patientRows = Wallet::query()
+            ->with(['patient.user', 'patient.hmoPlan'])
+            ->where('balance', '>', 0)
+            ->get()
+            ->filter(function (Wallet $wallet) use ($branchId, $patientId, $planId) {
+                $patient = $wallet->patient;
+
+                if (!$patient) {
+                    return false;
+                }
+
+                if ($branchId && (int) $branchId !== (int) $patient->branch_id) {
+                    return false;
+                }
+
+                if ($patientId && (int) $patientId !== $patient->id) {
+                    return false;
+                }
+
+                if ($planId && (int) $planId !== (int) $patient->hmo_plan_id) {
+                    return false;
+                }
+
+                return true;
+            })
+            ->map(function (Wallet $wallet) {
+                $row = new \stdClass();
+                $row->type = 'patient';
+                $row->patient = $wallet->patient;
+                $row->plan = $wallet->patient->hmoPlan;
+                $row->wallet = $wallet;
+                $row->credit_amount = round((float) $wallet->balance, 2);
+                $row->profile_url = route('app.patients.show', $wallet->patient);
+                $row->statement_url = '';
+
+                return $row;
+            });
+
+        $planRows = collect($this->planSummary())
+            ->filter(function (array $summary) use ($branchId, $patientId, $planId) {
+                if (($summary['balance'] ?? 0) >= 0) {
+                    return false;
+                }
+
+                // Plans are not branch-specific; branch/patient filters are for patient wallets only.
+                if ($branchId || $patientId) {
+                    return false;
+                }
+
+                if ($planId && (int) $planId !== (int) $summary['plan_id']) {
+                    return false;
+                }
+
+                return true;
+            })
+            ->map(function (array $summary) {
+                $row = new \stdClass();
+                $row->type = 'plan';
+                $row->patient = null;
+                $row->plan = $summary['plan'];
+                $row->wallet = null;
+                $row->credit_amount = round(abs((float) $summary['balance']), 2);
+                $row->profile_url = '';
+                $row->statement_url = route('app.billing.sponsors') . '#plan-' . $summary['plan_id'];
+
+                return $row;
+            });
+
+        $creditors = $patientRows
+            ->concat($planRows)
+            ->sortByDesc('credit_amount')
+            ->values();
+
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $perPage = max(1, $perPage);
+
+        return new \Illuminate\Pagination\LengthAwarePaginator(
+            $creditors->forPage($page, $perPage)->all(),
+            $creditors->count(),
+            $perPage,
+            $page,
+            [
+                'path' => \Illuminate\Pagination\Paginator::resolveCurrentPath(),
+                'query' => array_diff_key($filters, ['page' => true]),
+            ],
+        );
     }
 
     /**

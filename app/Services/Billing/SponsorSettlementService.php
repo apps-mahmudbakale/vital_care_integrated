@@ -110,8 +110,9 @@ class SponsorSettlementService
     }
 
     /**
-     * Record money received from a sponsor. Fee-for-service receipts are applied to specific
-     * bills; a capitation receipt is a bulk settlement with no per-bill allocation.
+     * Record money received from a sponsor. Fee-for-service receipts are also matched to
+     * specific bills for the receipt detail; capitation receipts are not. Either way the
+     * full amount reduces the plan's debtor balance (see BillQueryService::planSummary).
      */
     public function receive(HmoPlan $plan, array $data): SponsorPayment
     {

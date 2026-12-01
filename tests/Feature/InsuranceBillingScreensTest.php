@@ -219,7 +219,9 @@ class InsuranceBillingScreensTest extends TestCase
         $response->assertOk()
             ->assertSee('Insurance Debtors')
             ->assertSee('NHIS')
-            ->assertSee('800.00');
+            ->assertSee('800.00')
+            ->assertSee('Fee For Service')
+            ->assertSee(route('app.billing.new-payment', ['plan_id' => $this->hmo->id]), false);
     }
 
     public function test_patient_fragment_lists_only_that_patients_bills(): void

@@ -227,6 +227,10 @@ class SponsorSettlementTest extends TestCase
 
         // The sponsor share is settled; the patient's 400 share keeps the bill open.
         $this->assertSame(Billing::STATUS_PARTIALLY_PAID, $bill->fresh()->status);
+
+        // The plan is now in credit: the balance is not clamped to zero.
+        $summary = $this->app->make(\App\Services\Billing\BillQueryService::class)->planSummary($this->plan->id);
+        $this->assertEquals(-4400, $summary[0]['balance']);
     }
 
     public function test_capitation_payment_is_not_allocated_to_bills(): void
@@ -243,6 +247,11 @@ class SponsorSettlementTest extends TestCase
         $this->assertEquals(5000, (float) $payment->allocated_amount);
         $this->assertSame(0, SponsorPaymentAllocation::count());
         $this->assertSame(Billing::STATUS_UNPAID, $bill->fresh()->status);
+
+        // Capitation has no bill allocations but still clears the plan's debt (cynox parity).
+        $summary = $this->app->make(\App\Services\Billing\BillQueryService::class)->planSummary($this->plan->id);
+        $this->assertEquals(5000, $summary[0]['paid']);
+        $this->assertEquals(-4500, $summary[0]['balance']);
     }
 
     public function test_payment_against_an_invoice_only_allocates_that_invoice(): void
@@ -293,6 +302,32 @@ class SponsorSettlementTest extends TestCase
         $other = HmoPlan::factory()->create(['name' => 'Hygeia']);
 
         $this->act()->get(route('app.billing.sponsors.payment.receipt', [$other, $payment]))->assertNotFound();
+    }
+
+    public function test_void_bills_do_not_add_to_the_plan_balance(): void
+    {
+        $this->bill(800);
+        $this->bill(200, ['status' => Billing::STATUS_VOID]);
+
+        $summary = $this->app->make(\App\Services\Billing\BillQueryService::class)->planSummary($this->plan->id);
+
+        $this->assertSame(1, $summary[0]['bills']);
+        $this->assertEquals(800, $summary[0]['covered']);
+        $this->assertEquals(800, $summary[0]['balance']);
+    }
+
+    public function test_debtor_page_lists_only_plans_still_in_debt(): void
+    {
+        $this->bill(800);
+
+        $response = $this->act()->get(route('app.insurance.debtors'));
+        $this->assertCount(1, $response->viewData('debtorSummary'));
+
+        $this->act()->postJson(route('app.billing.sponsors.payment.store', $this->plan), ['amount' => 800])
+            ->assertOk();
+
+        $response = $this->act()->get(route('app.insurance.debtors'));
+        $this->assertCount(0, $response->viewData('debtorSummary'));
     }
 
     public function test_sponsor_balance_drops_after_payment(): void

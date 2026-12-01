@@ -49,7 +49,10 @@
                                         <a class="dropdown-item" href="{{ route('app.patients.edit', $patient->id) }}">
                                             <i class="icon-base ti tabler-edit icon-xs me-2"></i>Edit Patient
                                         </a>
-                                        <a class="dropdown-item" href="javascript:void(0)">
+                                        <a class="dropdown-item" href="javascript:void(0)"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#global-modal"
+                                            data-url="{{ route('app.appointments.create.patient', $patient->id) }}">
                                             <i class="icon-base ti tabler-calendar-plus icon-xs me-2"></i>Schedule Appointment
                                         </a>
                                         <a class="dropdown-item" href="javascript:void(0)"

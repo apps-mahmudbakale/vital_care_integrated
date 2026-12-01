@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Queue;
 
 use App\Http\Controllers\Controller;
+use App\Services\Billing\BillingService;
 use App\Services\QueueService;
 use App\Models\QueueEntry;
 use App\Models\Patient;
@@ -46,6 +47,16 @@ class QueueController extends Controller
 
         $departments = Department::orderBy('name')->get();
 
+        // Paid consultations get a direct link to the charting screen so the
+        // doctor does not have to hunt through the patient profile first.
+        $chartUrls = [];
+        foreach ($queueEntries as $entry) {
+            $chartUrl = $this->consultationChartUrl($entry);
+            if ($chartUrl) {
+                $chartUrls[$entry->id] = $chartUrl;
+            }
+        }
+
         return view('livewire.queue.waiting-list', [
             'queueEntries' => $queueEntries,
             'serviceType' => $serviceType,
@@ -53,7 +64,26 @@ class QueueController extends Controller
             'priority' => $priority,
             'departmentId' => $departmentId,
             'departments' => $departments,
+            'chartUrls' => $chartUrls,
         ]);
+    }
+
+    /**
+     * Direct chart URL for a consultation line whose fee is settled.
+     */
+    private function consultationChartUrl(QueueEntry $entry): ?string
+    {
+        if ($entry->service_type !== 'consultation' || !$entry->appointment_id) {
+            return null;
+        }
+
+        if (!app(BillingService::class)->consultationPaidForAppointment($entry->appointment_id)) {
+            return null;
+        }
+
+        $checkIn = $entry->checkIn ?: $entry->appointment?->checkIn;
+
+        return $checkIn ? route('app.checkins.complaint', $checkIn) : null;
     }
 
     /**

@@ -11,15 +11,6 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
-        <testsuite name="Insurance">
-            <file>tests/Feature/InsuranceBillingScreensTest.php</file>
-            <file>tests/Feature/ProfileBillsTabTest.php</file>
-            <file>tests/Feature/SponsorSettlementTest.php</file>
-            <file>tests/Feature/AdmissionLifecycleTest.php</file>
-            <file>tests/Feature/AdmissionExtrasTest.php</file>
-            <file>tests/Feature/BedChargeSchedulerTest.php</file>
-            <file>tests/Feature/BillerWorkflowEndToEndTest.php</file>
-        </testsuite>
     </testsuites>
     <source>
         <include>

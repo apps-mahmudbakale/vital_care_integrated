@@ -207,6 +207,25 @@ class BillingService
     }
 
     /**
+     * True when the consultation fee raised at check-in for this appointment
+     * has been paid in full. A missing charge is not treated as paid here:
+     * check-in always raises one when the appointment has a specialty.
+     */
+    public function consultationPaidForAppointment(int $appointmentId): bool
+    {
+        if ($this->billingMode() === 'post_paid') {
+            return true;
+        }
+
+        $bills = Billing::where('service', 'like', 'consultation:%')
+            ->where('bill_ref', 'like', 'CONSULT-' . $appointmentId . '-%')
+            ->get();
+
+        return $bills->isNotEmpty()
+            && $bills->every(fn (Billing $bill) => $bill->isSettled());
+    }
+
+    /**
      * True when the patient owes nothing more for this bill reference.
      */
     public function isSettled(string $billRef, ?string $category = null): bool

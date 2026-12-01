@@ -2,9 +2,9 @@
 
 namespace App\Livewire;
 
-use App\Models\Vital;
 use App\Models\VitalReading;
 use App\Models\Patient; // Ensure Patient model is imported
+use App\Services\QueueService;
 use Livewire\Component;
 
 class VitalForm extends Component
@@ -43,14 +43,22 @@ class VitalForm extends Component
     {
         $this->validate();
 
+        $queueService = app(QueueService::class);
+        $checkIn = $queueService->activeCheckInForPatient($this->patient_id);
+
         foreach ($this->readings as $reading) {
             VitalReading::create([
-                'patient_id' => $this->patient_id,
-                'user_id' => auth()->id(),
+                'patient_id'     => $this->patient_id,
+                'user_id'        => auth()->id(),
                 'vital_reference_id' => $reading['vital_reference_id'],
-                'value' => $reading['value'],
+                'value'          => $reading['value'],
+                'check_in_id'    => $checkIn?->id,
             ]);
         }
+
+        // Vitals are the triage service. Once recorded, finish the nursing
+        // line so the consultation line is released for the doctor.
+        $queueService->completeVitalsForPatient($this->patient_id, auth()->user());
 
         $this->reset(['readings']);
         $this->addReading();

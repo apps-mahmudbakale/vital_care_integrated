@@ -150,7 +150,7 @@ class SponsorBillingController extends Controller
 
         return view('billing.sponsors.partials.fee-for-service-payment', [
             'plan' => $plan,
-            'balance' => $summary['balance'] ?? 0,
+            'balance' => max(0, (float) ($summary['balance'] ?? 0)),
             'cashpoints' => CashPoint::orderBy('name')->get(),
             'paymentMethods' => PaymentMethod::orderBy('name')->get(),
             'invoices' => Invoice::where('plan_id', $plan->id)->orderByDesc('id')->get(),

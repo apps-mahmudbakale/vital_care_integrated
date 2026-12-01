@@ -207,7 +207,7 @@
             }
         };
 
-        function notifyFromPayload(payload) {
+        window.notifyFromPayload = function notifyFromPayload(payload) {
             if (!payload || !payload.message) return;
             Swal.fire({
                 icon: payload.type || 'success',
@@ -216,8 +216,9 @@
                 customClass: { confirmButton: 'btn btn-primary' },
                 buttonsStyling: false
             });
-        }
-        window.globalModalNotify = notifyFromPayload;
+        };
+        window.globalModalNotify = window.notifyFromPayload;
+        const notifyFromPayload = window.notifyFromPayload;
 
         $(document).on('show.bs.modal', '#global-modal', function() {
             setGlobalModalSize($(this).data('requested-size'));
@@ -298,6 +299,17 @@
                     if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
                         $.each(xhr.responseJSON.errors, function(name, messages) {
                             let input = form.find('[name="' + name + '"]').first();
+
+                            // Laravel reports nested fields as notes.0.note,
+                            // while the inputs are named notes[0][note].
+                            if (!input.length && name.indexOf('.') !== -1) {
+                                const parts = name.split('.');
+                                const bracketName = parts.shift() + parts.map(function (part) {
+                                    return '[' + part + ']';
+                                }).join('');
+                                input = form.find('[name="' + bracketName + '"]').first();
+                            }
+
                             input.addClass('is-invalid');
                             if (!input.closest('.mb-3, .form-group, .col-md-6, .col-12').find('.dynamic.invalid-feedback').length) {
                                 input.after('<div class="invalid-feedback dynamic">' + messages[0] + '</div>');
