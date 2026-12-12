@@ -478,4 +478,195 @@ class BillQueryService
             'covered' => round($rows->sum(fn (Billing $b) => (float) $b->covered_amount), 2),
         ];
     }
+
+
+/**
+ * Insurance services report.
+ *
+ * Returns all insurance billing records, whether approved, awaiting review,
+ * paid, partially paid or unpaid.
+ *
+ * Filters:
+ * - Insurance plan
+ * - Patient
+ * - Service category
+ * - Date range
+ * - Approval status
+ * - Billing status
+ * - Search by patient, hospital number, service or bill reference
+ */
+public function insuranceServicesReport(
+    array $filters = [],
+    int $perPage = 50
+): array {
+    $query = Billing::query()
+        ->insurance()
+        ->with([
+            'patient.user',
+            'plan',
+            'admission',
+            'serviceItem',
+        ]);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Insurance plan filter
+    |--------------------------------------------------------------------------
+    */
+    if (!empty($filters['plan_id'])) {
+        $query->where('plan_id', $filters['plan_id']);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Patient filter
+    |--------------------------------------------------------------------------
+    | Support both Patient ID and Patient user_id because the billing
+    | relationship uses user_id as its foreign key.
+    */
+    if (!empty($filters['patient_id'])) {
+        $patientId = $filters['patient_id'];
+
+        $query->whereHas('patient', function ($patient) use ($patientId) {
+            $patient->where('id', $patientId)
+                ->orWhere('user_id', $patientId);
+        });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Service category filter
+    |--------------------------------------------------------------------------
+    | Assumes service is stored in the format category:description.
+    */
+    if (!empty($filters['category'])) {
+        $query->whereRaw(
+            'LOWER(service) LIKE ?',
+            [strtolower($filters['category']) . ':%']
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Date filters
+    |--------------------------------------------------------------------------
+    | Uses created_at because no separate service_date field was established
+    | in the Billing model supplied.
+    */
+    if (!empty($filters['start'])) {
+        $query->whereDate('created_at', '>=', $filters['start']);
+    }
+
+    if (!empty($filters['stop'])) {
+        $query->whereDate('created_at', '<=', $filters['stop']);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Approval filter
+    |--------------------------------------------------------------------------
+    */
+    if (
+        isset($filters['approval']) &&
+        $filters['approval'] !== ''
+    ) {
+        $query->where(
+            'is_approved',
+            (bool) $filters['approval']
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Billing status filter
+    |--------------------------------------------------------------------------
+    */
+    if (
+        !empty($filters['status']) &&
+        $filters['status'] !== 'all'
+    ) {
+        $query->where('status', $filters['status']);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Search filter
+    |--------------------------------------------------------------------------
+    */
+    $search = trim((string) ($filters['search'] ?? ''));
+
+    if ($search !== '') {
+        $query->where(function ($q) use ($search) {
+            $q->where('service', 'like', "%{$search}%")
+                ->orWhere('bill_ref', 'like', "%{$search}%")
+                ->orWhereHas('patient', function ($patient) use ($search) {
+                    $patient->where('hospital_no', 'like', "%{$search}%")
+                        ->orWhereHas('user', function ($user) use ($search) {
+                            $user->where('firstname', 'like', "%{$search}%")
+                                ->orWhere('lastname', 'like', "%{$search}%");
+                        });
+                });
+        });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Summary calculations
+    |--------------------------------------------------------------------------
+    | Clone the filtered query so summary calculations do not interfere
+    | with the paginated records.
+    */
+    $summary = (clone $query)
+        ->selectRaw("
+            COUNT(*) AS total_services,
+            COALESCE(SUM(quantity), 0) AS total_quantity,
+            COALESCE(
+                SUM(COALESCE(gross_amount, amount, 0)),
+                0
+            ) AS gross_amount,
+            COALESCE(SUM(covered_amount), 0) AS covered_amount,
+            COALESCE(
+                SUM(COALESCE(payable_amount, amount, 0)),
+                0
+            ) AS patient_share
+        ")
+        ->first();
+
+    /*
+    |--------------------------------------------------------------------------
+    | Paginated records
+    |--------------------------------------------------------------------------
+    */
+    $billings = $query
+        ->orderByDesc('created_at')
+        ->orderByDesc('id')
+        ->paginate($perPage)
+        ->withQueryString();
+
+    return [
+        'billings' => $billings,
+
+        'summary' => [
+            'total_services' => (int) ($summary->total_services ?? 0),
+
+            'total_quantity' => (float) ($summary->total_quantity ?? 0),
+
+            'gross_amount' => round(
+                (float) ($summary->gross_amount ?? 0),
+                2
+            ),
+
+            'covered_amount' => round(
+                (float) ($summary->covered_amount ?? 0),
+                2
+            ),
+
+            'patient_share' => round(
+                (float) ($summary->patient_share ?? 0),
+                2
+            ),
+        ],
+    ];
+}
+
 }

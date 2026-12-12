@@ -27,6 +27,7 @@ class RolesAndPermissionsSeeder extends Seeder
 
     // Role names
     $roles = [
+      'super-admin',
       'admin',
       'user',
       'patient',
@@ -86,6 +87,10 @@ class RolesAndPermissionsSeeder extends Seeder
     // Assign all permissions to admin role
     $admin = Role::where('name', 'admin')->first();
     $admin->syncPermissions(Permission::all());
+
+    // super-admin gets all permissions too
+    $superAdmin = Role::where('name', 'super-admin')->first();
+    $superAdmin->syncPermissions(Permission::all());
 
     // Assign admin role to user ID 1 if exists
     $user = User::find(1);

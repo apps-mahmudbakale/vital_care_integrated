@@ -7,27 +7,43 @@ use Livewire\Component;
 
 class NavbarSearch extends Component
 {
-    public $query = '';
+    public string $query  = '';
     public $results = [];
 
-    public function updatedQuery()
+    public function updatedQuery(): void
     {
-        if (strlen($this->query) >= 2) {
-            $this->results = Patient::with('user')
-                ->whereHas('user', function ($q) {
-                    $q->where('firstname', 'like', '%' . $this->query . '%')
-                      ->orWhere('lastname', 'like', '%' . $this->query . '%');
-                })
-                ->orWhere('hospital_no', 'like', '%' . $this->query . '%')
-                ->limit(5)
-                ->get();
-        } else {
+        $q = trim($this->query);
+
+        if (strlen($q) < 2) {
             $this->results = [];
+            return;
         }
+
+        $like = '%' . $q . '%';
+
+        $this->results = Patient::with('user')
+            ->where(function ($query) use ($like) {
+                // hospital number
+                $query->where('hospital_no', 'like', $like)
+                    // phone stored on the patient row
+                    ->orWhere('phone', 'like', $like)
+                    // full name or either name part via the user relationship
+                    ->orWhereHas('user', function ($u) use ($like) {
+                        $u->where('firstname', 'like', $like)
+                          ->orWhere('lastname', 'like', $like)
+                          ->orWhere('phone', 'like', $like)
+                          ->orWhereRaw("CONCAT(firstname, ' ', lastname) LIKE ?", [$like]);
+                    });
+            })
+            ->limit(8)
+            ->get();
     }
 
-    public function selectPatient($id)
+    public function selectPatient(int $id): mixed
     {
+        $this->query   = '';
+        $this->results = [];
+
         return redirect()->route('app.patients.show', $id);
     }
 

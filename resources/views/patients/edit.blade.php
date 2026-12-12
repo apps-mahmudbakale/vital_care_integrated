@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Add New Patient')
+@section('title', 'Edit Patient')
 
 @section('content')
 <div class="container-xxl flex-grow-1 container-p-y">
@@ -15,7 +15,7 @@
                     <form action="{{ route('app.patients.update', $patient->id) }}" method="POST">
                         @csrf
                         @method('PUT')
-                      <input type="hidden" name="temp_id" value="{{$data->id}}">
+                        <input type="hidden" name="temp_id" value="{{ $patient->id }}">
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label class="form-label" for="firstname">First Name <span
@@ -36,7 +36,7 @@
                             <div class="col-md-4">
                                 <label class="form-label" for="lastname">Last Name <span
                                         class="text-danger">*</span></label>
-                                <input type="text" name="lastname" value="{{ old('lastname') ??  $data->lastname }}" id="lastname"
+                                <input type="text" name="lastname" value="{{ old('lastname') ?? $data->lastname }}" id="lastname"
                                     class="form-control  @error('lastname') is-invalid @enderror" placeholder="Last Name">
                                 @if ($errors->has('lastname'))
                                     <div class="text-danger">
@@ -45,7 +45,6 @@
                                 @endif
                             </div>
                             <div class="col-md-4">
-
                                 <label class="form-label" for="email">Email</label>
                                 <input type="email" name="email" value="{{ old('email') ?? $data->email }}" id="email"
                                     class="form-control  @error('email') is-invalid @enderror" placeholder="Email">
@@ -69,10 +68,10 @@
                                 <label class="form-label" for="gender">Gender <span class="text-danger">*</span></label>
                                 <select name="gender" id="gender"
                                     class="form-control @error('gender') is-invalid @enderror">
-                                  <option value="{{$data->gender}}" selected>{{$data->gender ?: 'Select Gender...'}}</option>
-                                    <option value="Male">Male</option>
-                                    <option value="Female">Female</option>
-                                    <option value="Other">Other</option>
+                                    <option value="">Select Gender...</option>
+                                    <option value="Male"   {{ (old('gender') ?? $data->gender) == 'Male'   ? 'selected' : '' }}>Male</option>
+                                    <option value="Female" {{ (old('gender') ?? $data->gender) == 'Female' ? 'selected' : '' }}>Female</option>
+                                    <option value="Other"  {{ (old('gender') ?? $data->gender) == 'Other'  ? 'selected' : '' }}>Other</option>
                                 </select>
                                 @if ($errors->has('gender'))
                                     <div class="text-danger">
@@ -113,8 +112,8 @@
                                 <select name="marital_status" id="marital_status"
                                     class="form-control @error('marital_status') is-invalid @enderror">
                                     <option value="" selected>Select Marital Status...</option>
-                                    <option value="Single" {{ (old('marital_status') ?? $data->marital_status) == 'Single' ? 'selected' : '' }}>Single</option>
-                                    <option value="Married" {{ (old('marital_status') ?? $data->marital_status) == 'Married' ? 'selected' : '' }}>Married</option>
+                                    <option value="Single"   {{ (old('marital_status') ?? $data->marital_status) == 'Single'   ? 'selected' : '' }}>Single</option>
+                                    <option value="Married"  {{ (old('marital_status') ?? $data->marital_status) == 'Married'  ? 'selected' : '' }}>Married</option>
                                     <option value="Divorced" {{ (old('marital_status') ?? $data->marital_status) == 'Divorced' ? 'selected' : '' }}>Divorced</option>
                                 </select>
                                 @if ($errors->has('marital_status'))
@@ -123,32 +122,32 @@
                                     </div>
                                 @endif
                             </div>
-                          <div class="col-md-4">
-                            <label class="form-label" for="tribe">Tribe</label>
-                            <select name="tribe" id="tribe"
-                                    class="form-control @error('tribe') is-invalid @enderror">
-                              <option value="" selected>Select Tribe...</option>
-                              <option value="Hausa">Hausa</option>
-                              <option value="Igbo">Igbo</option>
-                              <option value="Yoruba">Yoruba</option>
-                              <option value="Ijaw">Ijaw</option>
-                              <option value="Kanuri">Kanuri</option>
-                              <option value="Ibibio">Ibibio</option>
-                              <option value="Fulani">Fulani</option>
-                              <option value="Tiv">Tiv</option>
-                              <option value="Others">Others</option>
-                            </select>
-                            @if ($errors->has('tribe'))
-                            <div class="text-danger">
-                              {{ $errors->first('tribe') }}
+                            <div class="col-md-4">
+                                <label class="form-label" for="tribe">Tribe</label>
+                                <select name="tribe" id="tribe"
+                                        class="form-control @error('tribe') is-invalid @enderror">
+                                    <option value="" selected>Select Tribe...</option>
+                                    <option value="Hausa"   {{ (old('tribe') ?? $data->tribe) == 'Hausa'   ? 'selected' : '' }}>Hausa</option>
+                                    <option value="Igbo"    {{ (old('tribe') ?? $data->tribe) == 'Igbo'    ? 'selected' : '' }}>Igbo</option>
+                                    <option value="Yoruba"  {{ (old('tribe') ?? $data->tribe) == 'Yoruba'  ? 'selected' : '' }}>Yoruba</option>
+                                    <option value="Ijaw"    {{ (old('tribe') ?? $data->tribe) == 'Ijaw'    ? 'selected' : '' }}>Ijaw</option>
+                                    <option value="Kanuri"  {{ (old('tribe') ?? $data->tribe) == 'Kanuri'  ? 'selected' : '' }}>Kanuri</option>
+                                    <option value="Ibibio"  {{ (old('tribe') ?? $data->tribe) == 'Ibibio'  ? 'selected' : '' }}>Ibibio</option>
+                                    <option value="Fulani"  {{ (old('tribe') ?? $data->tribe) == 'Fulani'  ? 'selected' : '' }}>Fulani</option>
+                                    <option value="Tiv"     {{ (old('tribe') ?? $data->tribe) == 'Tiv'     ? 'selected' : '' }}>Tiv</option>
+                                    <option value="Others"  {{ (old('tribe') ?? $data->tribe) == 'Others'  ? 'selected' : '' }}>Others</option>
+                                </select>
+                                @if ($errors->has('tribe'))
+                                    <div class="text-danger">
+                                        {{ $errors->first('tribe') }}
+                                    </div>
+                                @endif
                             </div>
-                            @endif
-                          </div>
-                          <div class="col-md-4">
-                            <label for="disability" class="form-label">Disability</label>
-                            <input name="disability" id="disability" value="{{ old('disability') }}"
-                                   class="form-control @error('disability') is-invalid @enderror">
-                          </div>
+                            <div class="col-md-4">
+                                <label for="disability" class="form-label">Disability</label>
+                                <input name="disability" id="disability" value="{{ old('disability') ?? $data->disability }}"
+                                       class="form-control @error('disability') is-invalid @enderror">
+                            </div>
                             <div class="col-md-4">
                                 <label for="occupation" class="form-label">Occupation <span
                                         class="text-danger">*</span></label>
@@ -254,7 +253,8 @@
                             <div class="col-md-4">
                                 <label for="residential_address" class="form-label">Residential Address <span
                                         class="text-danger">*</span></label>
-                                <input name="residential_address" id="residential_address" value="{{ old('residential_address') ?? $data->residential_address }}"
+                                <input name="residential_address" id="residential_address"
+                                    value="{{ old('residential_address') ?? $data->residential_address }}"
                                     class="form-control @error('residential_address') is-invalid @enderror">
                                 @error('residential_address')
                                     <div class="text-danger">
@@ -265,7 +265,8 @@
                             <div class="col-md-4">
                                 <label class="form-label" for="next_of_kin_name">Next of Kin's Name <span
                                         class="text-danger">*</span></label>
-                                <input type="text" name="next_of_kin_name" id="next_of_kin_name" value="{{ old('next_of_kin_name') }}"
+                                <input type="text" name="next_of_kin_name" id="next_of_kin_name"
+                                    value="{{ old('next_of_kin_name') ?? $data->next_of_kin_name }}"
                                     class="form-control @error('next_of_kin_name') is-invalid @enderror">
                                 @if ($errors->has('next_of_kin_name'))
                                     <div class="text-danger">
@@ -278,15 +279,15 @@
                                         class="text-danger">*</span></label>
                                 <select name="next_of_kin_relationship" id="next_of_kin_relationship"
                                     class="form-control @error('next_of_kin_relationship') is-invalid @enderror">
-                                    <option value="Father">Father</option>
-                                    <option value="Mother">Mother</option>
-                                    <option value="Husband">Husband</option>
-                                    <option value="Wife">Wife</option>
-                                    <option value="Son">Son</option>
-                                    <option value="Daughter">Daughter</option>
-                                    <option value="Brother">Brother</option>
-                                    <option value="Sister">Sister</option>
-                                    <option value="Other">Other</option>
+                                    <option value="Father"   {{ (old('next_of_kin_relationship') ?? $data->next_of_kin_relationship) == 'Father'   ? 'selected' : '' }}>Father</option>
+                                    <option value="Mother"   {{ (old('next_of_kin_relationship') ?? $data->next_of_kin_relationship) == 'Mother'   ? 'selected' : '' }}>Mother</option>
+                                    <option value="Husband"  {{ (old('next_of_kin_relationship') ?? $data->next_of_kin_relationship) == 'Husband'  ? 'selected' : '' }}>Husband</option>
+                                    <option value="Wife"     {{ (old('next_of_kin_relationship') ?? $data->next_of_kin_relationship) == 'Wife'     ? 'selected' : '' }}>Wife</option>
+                                    <option value="Son"      {{ (old('next_of_kin_relationship') ?? $data->next_of_kin_relationship) == 'Son'      ? 'selected' : '' }}>Son</option>
+                                    <option value="Daughter" {{ (old('next_of_kin_relationship') ?? $data->next_of_kin_relationship) == 'Daughter' ? 'selected' : '' }}>Daughter</option>
+                                    <option value="Brother"  {{ (old('next_of_kin_relationship') ?? $data->next_of_kin_relationship) == 'Brother'  ? 'selected' : '' }}>Brother</option>
+                                    <option value="Sister"   {{ (old('next_of_kin_relationship') ?? $data->next_of_kin_relationship) == 'Sister'   ? 'selected' : '' }}>Sister</option>
+                                    <option value="Other"    {{ (old('next_of_kin_relationship') ?? $data->next_of_kin_relationship) == 'Other'    ? 'selected' : '' }}>Other</option>
                                 </select>
                                 @if ($errors->has('next_of_kin_relationship'))
                                     <div class="text-danger">
@@ -297,7 +298,8 @@
                             <div class="col-md-4">
                                 <label for="next_of_kin_phone" class="form-label">Next of Kin's Phone<span
                                         class="text-danger">*</span></label>
-                                <input type="text" name="next_of_kin_phone" id="next_of_kin_phone" value="{{ old('next_of_kin_phone') }}"
+                                <input type="text" name="next_of_kin_phone" id="next_of_kin_phone"
+                                    value="{{ old('next_of_kin_phone') ?? $data->next_of_kin_phone }}"
                                     class="form-control @error('next_of_kin_phone') is-invalid @enderror">
                                 @if ($errors->has('next_of_kin_phone'))
                                     <div class="text-danger">
@@ -308,7 +310,8 @@
                             <div class="col-md-12">
                                 <label for="next_of_kin_address" class="form-label">Next of Kin's Address <span
                                         class="text-danger">*</span></label>
-                                <input name="next_of_kin_address" id="next_of_kin_address" value="{{ old('next_of_kin_address') }}"
+                                <input name="next_of_kin_address" id="next_of_kin_address"
+                                    value="{{ old('next_of_kin_address') ?? $data->next_of_kin_address }}"
                                     class="form-control @error('next_of_kin_address') is-invalid @enderror">
                                 @if ($errors->has('next_of_kin_address'))
                                     <div class="text-danger">
@@ -316,99 +319,96 @@
                                     </div>
                                 @endif
                             </div>
-                            @if (app(App\Settings\SystemSettings::class)->insurance_billers)
-                                {{-- ── Insurance / HMO Section ──────────────────────────────────────── --}}
-                                <div class="col-12 mt-2 mb-1">
-                                    <h6 class="text-muted fw-semibold border-bottom pb-2">
-                                        <i class="ti tabler-shield-check me-1"></i> Insurance / HMO
-                                    </h6>
-                                </div>
 
-                                {{-- Step 1: Insurance Provider (HMO Group) --}}
-                                <div class="col-md-4"
-                                     x-data="{
-                                        groupId: '{{ old('hmo_id') ?? ($patient->hmo_id ?? '') }}',
-                                        planId:  '{{ old('hmo_plan_id') ?? ($patient->hmo_plan_id ?? '') }}',
-                                        groups: {{ $hmoGroups->map(fn($g) => [
-                                            'id'    => $g->id,
-                                            'name'  => $g->name,
-                                            'plans' => $g->plans->map(fn($p) => ['id' => $p->id, 'name' => $p->name])->values(),
-                                        ])->values()->toJson() }},
-                                        get filteredPlans() {
-                                            if (!this.groupId) return [];
-                                            const g = this.groups.find(g => g.id == this.groupId);
-                                            return g ? g.plans : [];
-                                        },
-                                        changeGroup() {
-                                            this.planId = '';
-                                        }
-                                     }">
-                                    <label class="form-label" for="hmo_group_select">Insurance Provider</label>
-                                    <select id="hmo_group_select"
-                                            name="hmo_id"
-                                            class="form-control"
-                                            x-model="groupId"
-                                            x-on:change="changeGroup()">
-                                        <option value="">-- Select Provider --</option>
-                                        <template x-for="group in groups" :key="group.id">
-                                            <option :value="group.id" x-text="group.name"></option>
-                                        </template>
-                                    </select>
+@if (app(App\Settings\SystemSettings::class)->insurance_billers)
+    <div class="col-12 mt-2 mb-1">
+        <h6 class="text-muted fw-semibold border-bottom pb-2">
+            <i class="ti tabler-shield-check me-1"></i>
+            HMO Information
+        </h6>
+    </div>
 
-                                    {{-- Step 2: Plan (filtered by group) --}}
-                                    <label class="form-label mt-3" for="hmo_plan_id">Insurance Plan</label>
-                                    <select id="hmo_plan_id"
-                                            name="hmo_plan_id"
-                                            class="form-control"
-                                            x-model="planId"
-                                            :disabled="!groupId">
-                                        <option value="">-- Select Plan --</option>
-                                        <template x-for="plan in filteredPlans" :key="plan.id">
-                                            <option :value="plan.id" x-text="plan.name"></option>
-                                        </template>
-                                    </select>
-                                    <small class="text-muted" x-show="!groupId">Select a provider first to see available plans.</small>
-                                </div>
+    {{-- Active Plan --}}
+    <div class="col-md-1">
+        <div class="form-check mt-4">
+            <input type="checkbox"
+                   name="hmo_is_active"
+                   id="hmo_is_active"
+                   value="1"
+                   class="form-check-input"
+                   {{ old('hmo_is_active', 1) ? 'checked' : '' }}>
+            <label class="form-check-label text-nowrap" for="hmo_is_active">
+                Active
+            </label>
+        </div>
+    </div>
 
-                                <div class="col-md-4">
-                                    <label class="form-label" for="dependent">Dependent?</label>
-                                    <select name="dependent" id="dependent" class="form-control">
-                                        <option value="No" {{ (old('dependent') ?? $patient->dependent) == 'No' ? 'selected' : '' }}>No</option>
-                                        <option value="Yes" {{ (old('dependent') ?? $patient->dependent) == 'Yes' ? 'selected' : '' }}>Yes</option>
-                                    </select>
-                                </div>
+    {{-- Default Plan --}}
+    <div class="col-md-1">
+        <div class="form-check mt-4">
+            <input type="checkbox"
+                   name="hmo_is_default"
+                   id="hmo_is_default"
+                   value="1"
+                   class="form-check-input"
+                   {{ old('hmo_is_default') ? 'checked' : '' }}>
+            <label class="form-check-label text-nowrap" for="hmo_is_default">
+                Default
+            </label>
+        </div>
+    </div>
 
-                                <div class="col-md-4">
-                                    <label class="form-label" for="principal_id">Principal ID</label>
-                                    <input type="text" name="principal_id" id="principal_id"
-                                           value="{{ old('principal_id') ?? $patient->principal_id }}"
-                                           class="form-control" placeholder="HMO Principal ID">
-                                </div>
+    {{-- HMO Plan --}}
+    <div class="col-md-3">
+        <label class="form-label" for="hmo_plan_id">HMO Plan</label>
+        <select name="hmo_plan_id" id="hmo_plan_id" class="form-control">
+            <option value="">Select Plan</option>
+            @foreach ($hmoPlans as $plan)
+                <option value="{{ $plan->id }}"
+                    {{ (old('hmo_plan_id') ?? $data->hmo_plan_id) == $plan->id ? 'selected' : '' }}>
+                    {{ $plan->name }}
+                </option>
+            @endforeach
+        </select>
+    </div>
 
-                                <div class="col-md-4">
-                                    <label class="form-label" for="member_no">Member No.</label>
-                                    <input type="text" name="member_no" id="member_no"
-                                           value="{{ old('member_no') ?? $patient->member_no }}"
-                                           class="form-control" placeholder="HMO Membership Number">
-                                </div>
+    {{-- Principal ID --}}
+    <div class="col-md-3">
+        <label class="form-label" for="principal_id">Principal ID</label>
+        <input type="text"
+               name="principal_id"
+               id="principal_id"
+               value="{{ old('principal_id') ?? $data->principal_id }}"
+               class="form-control"
+               placeholder="Principal ID">
+    </div>
 
-                                <div class="col-md-8">
-                                    <label class="form-label" for="plan_validity_range">Plan Validity Period</label>
-                                    <input type="text" id="plan_validity_range" class="form-control"
-                                           placeholder="Select start and end date">
-                                    <input type="hidden" name="plan_valid_from" id="plan_valid_from"
-                                           value="{{ old('plan_valid_from') ?? $patient->plan_valid_from?->format('Y-m-d') }}">
-                                    <input type="hidden" name="plan_valid_to" id="plan_valid_to"
-                                           value="{{ old('plan_valid_to') ?? $patient->plan_valid_to?->format('Y-m-d') }}">
-                                    <small class="text-muted">Single-day range = same start and end date. Clear to leave both blank (no expiry).</small>
-                                    @error('plan_valid_from') <div class="text-danger small">{{ $message }}</div> @enderror
-                                    @error('plan_valid_to') <div class="text-danger small">{{ $message }}</div> @enderror
-                                </div>
-                            @endif
+    {{-- Enrollee ID --}}
+    <div class="col-md-2">
+        <label class="form-label" for="enrollee_id">Enrollee ID</label>
+        <input type="text"
+               name="enrollee_id"
+               id="enrollee_id"
+               value="{{ old('enrollee_id') ?? $data->member_no }}"
+               class="form-control"
+               placeholder="Enrollee ID">
+    </div>
+
+    {{-- Expiry Date --}}
+    <div class="col-md-2">
+        <label class="form-label" for="hmo_expiry_date">Expiry Date</label>
+        <input type="date"
+               name="hmo_expiry_date"
+               id="hmo_expiry_date"
+               value="{{ old('hmo_expiry_date') ?? ($data->plan_valid_to ? \Carbon\Carbon::parse($data->plan_valid_to)->format('Y-m-d') : '') }}"
+               class="form-control">
+    </div>
+@endif
+
                         </div>
                         <div class="pt-4">
-                            <button type="submit" class="btn btn-primary me-sm-2 me-1">Submit</button>
-                            <a href="{{ route('app.patients.index') }}" class="btn btn-label-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-primary me-sm-2 me-1">Save Changes</button>
+                            <a href="{{ route('app.patients.show', $patient->id) }}" class="btn btn-label-secondary">Cancel</a>
                         </div>
                     </form>
                 </div>
@@ -429,7 +429,7 @@
     const fmt  = 'DD MMM YYYY';
     const placeholder = range.getAttribute('placeholder') || '';
 
-    range.readOnly = false; // autoUpdateInput:false needs a writable display field
+    range.readOnly = false;
 
     const picker = jQuery(range).daterangepicker({
         autoUpdateInput: false,

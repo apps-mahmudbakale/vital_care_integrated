@@ -60,18 +60,18 @@ class BillingTabFragmentsTest extends TestCase
         ]);
     }
 
-    public function test_billing_tabs_point_to_layout_free_fragments(): void
+    public function test_billing_tabs_render_content_in_panes(): void
     {
         $response = $this->act()->get(route('app.billing.index'))
             ->assertOk()
-            ->assertSee(route('app.insurance.debtors.tab'), false)
-            ->assertSee(route('app.insurance.bills.tab', ['mode' => 'review']), false)
-            ->assertSee(route('app.billing.refunds'), false);
+            ->assertSee('Debtors')
+            ->assertSee('Creditors')
+            ->assertSee('Pro Forma Invoices')
+            ->assertSee('Refunds to Approve')
+            ->assertSee('insurance-filter-form');
 
-        $urls = $response->viewData('billingTabUrls');
-
-        $this->assertSame(route('app.insurance.debtors.tab'), $urls['insurance-debtors']);
-        $this->assertSame(route('app.billing.refunds'), $urls['refunds']);
+        $response->assertViewHas('proformas');
+        $response->assertViewHas('refunds');
     }
 
     public function test_insurance_debtors_tab_fragment_has_no_layout_scripts(): void
@@ -87,29 +87,41 @@ class BillingTabFragmentsTest extends TestCase
             ->assertDontSee('assets/js/main.js', false);
     }
 
-    public function test_bills_tab_fragments_have_no_layout_scripts(): void
+    public function test_insurance_bills_tab_fragment_has_no_layout_scripts(): void
     {
         $this->bill();
 
-        foreach (['review', 'insurance'] as $mode) {
-            $this->act()->get(route('app.insurance.bills.tab', ['mode' => $mode]))
-                ->assertOk()
-                ->assertSee('insurance-filter-form')
-                ->assertSee('rebindBillsTable')
-                ->assertSee('id="bills-results"', false)
-                ->assertSee('data-bills-summary')
-                ->assertSee('Covered by sponsor')
-                ->assertDontSee('assets/js/main.js', false);
-        }
+        $this->act()->get(route('app.insurance.bills.tab'))
+            ->assertOk()
+            ->assertSee('insurance-filter-form')
+            ->assertSee('rebindBillsTable')
+            ->assertSee('id="bills-results"', false)
+            ->assertSee('data-bills-summary')
+            ->assertSee('Covered by sponsor')
+            ->assertDontSee('assets/js/main.js', false);
     }
 
-    public function test_authorize_modal_refreshes_the_active_billing_tab(): void
+    public function test_bills_awaiting_review_tab_fragment_has_no_layout_scripts(): void
+    {
+        $this->bill(['is_approved' => false]);
+
+        $this->act()->get(route('app.insurance.review.tab'))
+            ->assertOk()
+            ->assertSee('insurance-filter-form')
+            ->assertSee('rebindBillsTable')
+            ->assertSee('id="bills-results"', false)
+            ->assertSee('data-bills-summary')
+            ->assertSee('Covered by sponsor')
+            ->assertDontSee('assets/js/main.js', false);
+    }
+
+    public function test_authorize_modal_submits_without_tab_refresh(): void
     {
         $bill = $this->bill();
 
         $this->act()->get(route('app.insurance.authorize', ['billing' => $bill->id]))
             ->assertOk()
-            ->assertSee('data-refresh=".tab-pane.active .remote-tab-content"', false)
+            ->assertDontSee('data-refresh=".tab-pane.active .remote-tab-content"', false)
             ->assertDontSee('data-reload', false);
     }
 
@@ -119,5 +131,24 @@ class BillingTabFragmentsTest extends TestCase
             ->assertOk()
             ->assertSee('No refund requests pending approval.')
             ->assertDontSee('assets/js/main.js', false);
+    }
+
+    public function test_proforma_tab_fragment_lists_outstanding_sponsor_quotations(): void
+    {
+        $this->bill();
+
+        $this->act()->get(route('app.billing.proformas'))
+            ->assertOk()
+            ->assertSee('Pro Forma Invoices')
+            ->assertSee('NHIS Fragment')
+            ->assertSee('View Bills')
+            ->assertDontSee('assets/js/main.js', false);
+    }
+
+    public function test_proforma_tab_fragment_shows_empty_state_without_outstanding_debt(): void
+    {
+        $this->act()->get(route('app.billing.proformas'))
+            ->assertOk()
+            ->assertSee('No pro forma invoices yet.');
     }
 }

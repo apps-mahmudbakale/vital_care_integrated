@@ -158,7 +158,7 @@
                 buttonsStyling: false
             });
         @endif
-        
+
         @if(session('warning'))
             Swal.fire({
                 icon: 'warning',
@@ -252,6 +252,36 @@
         // Remember which submit button was clicked so a form can post to two different actions.
         $(document).on('click', '#global-modal form[data-modal-form] [type="submit"][formaction]', function(e) {
             $(this).closest('form').data('submit-action', this.getAttribute('formaction'));
+        });
+
+        // Intercept ALL link clicks inside #global-modal and reload the modal
+        // content via AJAX instead of doing a full page navigation.
+        // This keeps pagination, "retry" links etc. working without leaving the modal.
+        $(document).on('click', '#global-modal a[href]', function(e) {
+            const href = $(this).attr('href');
+
+            // Let plain anchors (#), mailto:, external links, and explicit [data-bs-dismiss] through
+            if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('http') ||
+                $(this).is('[data-bs-dismiss]') || $(this).is('[target]') || $(this).closest('[data-no-modal-nav]').length) {
+                return;
+            }
+
+            e.preventDefault();
+
+            const modal   = $('#global-modal');
+            const content = modal.find('.modal-content');
+
+            content.css('opacity', 0.5);
+
+            $.get(href, function(data) {
+                content.html(data).css('opacity', 1);
+                $(document).trigger('global-modal:loaded');
+            }).fail(function(xhr) {
+                content.html(
+                    '<div class="modal-body"><div class="alert alert-danger mb-0">Could not load page' +
+                    (xhr.status ? ' (' + xhr.status + ')' : '') + '.</div></div>'
+                ).css('opacity', 1);
+            });
         });
 
         // Modal form submit: <form data-modal-form data-refresh="#selector"|data-reload="1">

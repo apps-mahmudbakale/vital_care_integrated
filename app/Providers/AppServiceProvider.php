@@ -2,14 +2,12 @@
 
 namespace App\Providers;
 
+use App\Observers\ServiceItemObserver;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Pagination\Paginator;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         $this->app->bind(
@@ -18,22 +16,39 @@ class AppServiceProvider extends ServiceProvider
         );
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         Paginator::useBootstrapFive();
 
-        // Manually register Livewire components if needed
+        // ── Auto-register new services into service_items + service_item_costs ──
+        // Any time a service model is created, the observer writes a ServiceItem
+        // catalogue entry and a ServiceItemCost row for the default plan.
+        $observedModels = [
+            \App\Models\LabTest::class,
+            \App\Models\Drug::class,
+            \App\Models\RadiologyTest::class,
+            \App\Models\Procedure::class,
+            \App\Models\Consumable::class,
+            \App\Models\Bed::class,
+            \App\Models\Specialty::class,
+            \App\Models\Dialysis::class,
+            \App\Models\DentalProcedure::class,
+            \App\Models\OphthalmologyProcedure::class,
+        ];
+
+        foreach ($observedModels as $model) {
+            $model::observe(ServiceItemObserver::class);
+        }
+
+        // Manually register Livewire components
         try {
             \Livewire\Livewire::component('settings.icd10-manager', \App\Livewire\Settings\Icd10Manager::class);
             \Livewire\Livewire::component('ris.worklist', \App\Livewire\Ris\RisWorklist::class);
         } catch (\Throwable $e) {
-            // Component registration failed, but continue
+            //
         }
 
-        // 1. Ensure SQLite database exists
+        // Ensure SQLite database file exists
         if (config('database.default') === 'sqlite') {
             $database = config('database.connections.sqlite.database');
             if ($database && !file_exists($database) && $database !== ':memory:') {
@@ -41,28 +56,25 @@ class AppServiceProvider extends ServiceProvider
             }
         }
 
-        // 2. Fallback for Cache and Session if tables are missing
+        // Fallback drivers when tables are missing (early boot / fresh install)
         try {
             $connection = config('database.default');
-            $schema = \Illuminate\Support\Facades\Schema::connection($connection);
-            
-            // Fallback for Cache
+            $schema     = \Illuminate\Support\Facades\Schema::connection($connection);
+
             if (config('cache.default') === 'database' && !$schema->hasTable(config('cache.stores.database.table', 'cache'))) {
                 config(['cache.default' => 'file']);
             }
 
-            // Fallback for Session
             if (config('session.driver') === 'database' && !$schema->hasTable(config('session.table', 'sessions'))) {
                 config(['session.driver' => 'file']);
             }
 
-            // 3. Auto-Migrate if 'users' table is missing (specifically for SQLite cloud environments)
+            // Auto-migrate on SQLite when users table is missing (cloud / container boot)
             if ($connection === 'sqlite' && !app()->runningInConsole() && !$schema->hasTable('users')) {
                 \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
             }
         } catch (\Throwable $e) {
-            // Silently fail if database connection itself fails, 
-            // allowing the app to potentially boot for other purposes (like Artisan)
+            // Silently ignore — database may not be ready yet
         }
     }
 }

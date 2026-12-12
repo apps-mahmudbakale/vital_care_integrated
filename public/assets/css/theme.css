@@ -1,0 +1,287 @@
+/*
+ * theme.css
+ * Project-wide theme variables and legacy Bootstrap 4 compatibility layer.
+ * Loaded after core.css and demo.css so these values can override defaults.
+ ******************************************************************************/
+
+/* -------------------------------------------------------------------------
+ * CSS custom properties (design tokens)
+ * ------------------------------------------------------------------------- */
+:root {
+  --blue:   #0179a8;
+  --indigo: #346cb0;
+  --purple: #5f4b8b;
+  --pink:   #b76ba3;
+  --red:    #ea6759;
+  --orange: #ec935e;
+  --yellow: #f7c46c;
+  --green:  #a7c796;
+  --teal:   #00a28a;
+  --cyan:   #3686a0;
+  --white:  #fff;
+  --gray:        #888c9b;
+  --gray-dark:   #222230;
+  --primary:   #225d6a;
+  --secondary: #f6f7f9;
+  --success:   #00a28a;
+  --info:      #0179a8;
+  --warning:   #f7c46c;
+  --danger:    #b76ba3;
+  --light:     #f6f7f9;
+  --dark:      #222230;
+  --breakpoint-xs: 0;
+  --breakpoint-sm: 576px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 992px;
+  --breakpoint-xl: 1200px;
+  --font-family-sans-serif: -apple-system, BlinkMacSystemFont, "Fira Sans",
+    "Helvetica Neue", "Apple Color Emoji", sans-serif;
+  --font-family-monospace: SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+}
+
+/* -------------------------------------------------------------------------
+ * Base typography overrides
+ * Keep in sync with the Bootstrap 4 reboot used by legacy partials.
+ * ------------------------------------------------------------------------- */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Fira Sans", "Helvetica Neue",
+    "Apple Color Emoji", sans-serif;
+  color: #363642;
+  background-color: #f6f7f9;
+}
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+a {
+  color: #346cb0;
+}
+a:hover {
+  color: #234875;
+}
+
+/* -------------------------------------------------------------------------
+ * Table — legacy Bootstrap 4 token colours
+ * ------------------------------------------------------------------------- */
+.table {
+  color: #363642;
+}
+.table td,
+.table th {
+  border-top-color: #ecedf1;
+}
+.table thead th {
+  border-bottom-color: #ecedf1;
+}
+.table-hover tbody tr:hover {
+  background-color: #f6f7f9;
+}
+
+/* -------------------------------------------------------------------------
+ * Form controls
+ * ------------------------------------------------------------------------- */
+.form-control:focus {
+  border-color: #225d6a;
+  box-shadow: 0 0 0 1px #225d6a;
+}
+
+/* -------------------------------------------------------------------------
+ * Buttons — primary brand colour
+ * ------------------------------------------------------------------------- */
+.btn-primary {
+  color: #fff;
+  background-color: #225d6a;
+  border-color: #19444d;
+}
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary.focus {
+  color: #fff;
+  background-color: #19444d;
+  border-color: #163b43;
+}
+.btn-primary:not(:disabled):not(.disabled):active,
+.btn-primary:not(:disabled):not(.disabled).active,
+.show > .btn-primary.dropdown-toggle {
+  color: #fff;
+  background-color: #163b43;
+  border-color: #13333a;
+}
+
+/* -------------------------------------------------------------------------
+ * Badges
+ * ------------------------------------------------------------------------- */
+.badge-primary { color: #fff; background-color: #225d6a; }
+.badge-success { color: #fff; background-color: #00a28a; }
+.badge-info    { color: #fff; background-color: #0179a8; }
+.badge-warning { color: #363642; background-color: #f7c46c; }
+.badge-danger  { color: #fff; background-color: #b76ba3; }
+
+/* -------------------------------------------------------------------------
+ * Alerts
+ * ------------------------------------------------------------------------- */
+.alert-primary {
+  color: #20515e;
+  background-color: #f6f9f9;
+  border-color: #225d6a;
+}
+.alert-success {
+  color: #038b79;
+  background-color: #f5fbfa;
+  border-color: #00a28a;
+}
+.alert-info {
+  color: #046992;
+  background-color: #f5fafc;
+  border-color: #0179a8;
+}
+.alert-warning {
+  color: #d3a860;
+  background-color: #fffdf9;
+  border-color: #f7c46c;
+}
+.alert-danger {
+  color: #9d5d8e;
+  background-color: #fcf9fb;
+  border-color: #b76ba3;
+}
+
+/* -------------------------------------------------------------------------
+ * Pagination
+ * ------------------------------------------------------------------------- */
+.page-link {
+  color: #222230;
+}
+.page-link:hover {
+  color: #225d6a;
+  background-color: rgba(34, 93, 106, 0.08);
+  border-color: transparent;
+}
+.page-item.active .page-link {
+  color: #1c4c57;
+  background-color: rgba(34, 93, 106, 0.08);
+  border-color: transparent;
+}
+
+/* -------------------------------------------------------------------------
+ * Nav tabs
+ * ------------------------------------------------------------------------- */
+.nav-tabs .nav-item.show .nav-link,
+.nav-tabs .nav-link.active {
+  color: #222230;
+  border-color: #225d6a;
+}
+
+/* -------------------------------------------------------------------------
+ * Cards
+ * ------------------------------------------------------------------------- */
+.card {
+  border-color: rgba(20, 20, 31, 0.12);
+}
+.card-header {
+  border-bottom-color: rgba(20, 20, 31, 0.12);
+}
+.card-footer {
+  border-top-color: rgba(20, 20, 31, 0.12);
+}
+
+/* -------------------------------------------------------------------------
+ * Dropdown menus
+ * ------------------------------------------------------------------------- */
+.dropdown-item:hover,
+.dropdown-item:focus,
+.dropdown-item.active,
+.dropdown-item:active {
+  background-color: #225d6a;
+  color: #fff;
+}
+
+/* -------------------------------------------------------------------------
+ * thead-dd (legacy billing table checkbox-dropdown header)
+ * Keeps the Bootstrap 3-era .thead-btn / .thead-dd styles working inside
+ * the modern Bootstrap 5 layout.
+ * ------------------------------------------------------------------------- */
+.thead-dd {
+  display: inline-flex;
+  align-items: center;
+  color: #888c9b;
+}
+.thead-btn {
+  display: inline-block;
+  margin-left: -0.375rem;
+  padding: 0.125rem 0.375rem;
+  text-align: center;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: linear-gradient(180deg, #fff, #f6f7f9);
+  border: 1px solid #c6c9d5;
+  box-shadow: 0 1px 0 0 rgba(20, 20, 31, 0.05);
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+/* -------------------------------------------------------------------------
+ * Utility colour helpers
+ * Supplements Bootstrap 5 utility classes with the legacy colour names
+ * still referenced across older views.
+ * ------------------------------------------------------------------------- */
+.text-primary  { color: #225d6a !important; }
+.text-success  { color: #00a28a !important; }
+.text-info     { color: #0179a8 !important; }
+.text-warning  { color: #f7c46c !important; }
+.text-danger   { color: #b76ba3 !important; }
+.text-muted    { color: #888c9b !important; }
+
+.bg-primary    { background-color: #225d6a !important; }
+.bg-success    { background-color: #00a28a !important; }
+.bg-info       { background-color: #0179a8 !important; }
+.bg-warning    { background-color: #f7c46c !important; }
+.bg-danger     { background-color: #b76ba3 !important; }
+
+.border-primary { border-color: #225d6a !important; }
+.border-success { border-color: #00a28a !important; }
+.border-info    { border-color: #0179a8 !important; }
+.border-warning { border-color: #f7c46c !important; }
+.border-danger  { border-color: #b76ba3 !important; }
+
+/* -------------------------------------------------------------------------
+ * Progress bars
+ * ------------------------------------------------------------------------- */
+.progress-bar { background-color: #225d6a; }
+
+/* -------------------------------------------------------------------------
+ * Custom checkbox / radio — legacy Bootstrap 4 component names
+ * still used in older partials (billing/index, etc.)
+ * ------------------------------------------------------------------------- */
+.custom-control-input:checked ~ .custom-control-label::before {
+  background-color: #225d6a;
+  border-color: #225d6a;
+}
+.custom-control-input:focus ~ .custom-control-label::before {
+  box-shadow: 0 0 0 1px #225d6a;
+}
+
+/* -------------------------------------------------------------------------
+ * Spinner (Bootstrap 4 name still used in legacy views)
+ * ------------------------------------------------------------------------- */
+.spinner-border { color: #225d6a; }
+
+/* -------------------------------------------------------------------------
+ * sr-only — Bootstrap 4 screen-reader utility, removed in Bootstrap 5.
+ * Keep for any legacy templates that still reference it.
+ * ------------------------------------------------------------------------- */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}

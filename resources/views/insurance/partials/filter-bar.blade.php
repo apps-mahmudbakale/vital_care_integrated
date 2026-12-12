@@ -1,18 +1,17 @@
-{{--
-  Insurance bill filter bar. Auto-applies on change and swaps only the
-  #bills-results region, so filters never trigger a full page reload.
-
-  Expects: $filterAction, $filterOptions(['plans', 'categories']), $filters, $mode
---}}
 @php
     $plans = $filterOptions['plans'] ?? collect();
     $categories = $filterOptions['categories'] ?? [];
     $hasFilters = collect(['plan_id', 'type', 'category', 'status', 'search', 'start', 'stop'])
         ->contains(fn ($key) => filled($filters[$key] ?? null));
+    // Allow callers to override the AJAX swap target(s). Defaults to the main bills results div.
+    $filterTargets = $filterTargets ?? ['#bills-results'];
+    // Allow callers to give each embedded instance a unique form ID so multiple
+    // filter bars on the same page (e.g. billing/index tabs) don't clobber each other.
+    $filterFormId = $filterFormId ?? 'insurance-filter-form';
 @endphp
 <div class="card-body border-bottom py-3">
     <form method="GET" action="{{ $filterAction }}" class="row g-2 align-items-end insurance-filter-form"
-          id="insurance-filter-form" data-targets='["#bills-results"]' data-mode="{{ $mode }}">
+          id="{{ $filterFormId }}" data-targets="{{ json_encode($filterTargets) }}" data-mode="{{ $mode }}">
         <input type="hidden" name="mode" value="{{ $mode }}">
         @if(!empty($filters['patient_id']))
             <input type="hidden" name="patient_id" value="{{ $filters['patient_id'] }}">
@@ -54,7 +53,7 @@
 
         <div class="col-xl-2 col-md-6">
             <label class="form-label small fw-semibold mb-1">Date Range</label>
-            <input type="text" id="bills-date-range" class="form-control form-control-sm"
+            <input type="text" id="{{ $filterFormId }}-date-range" class="form-control form-control-sm bills-date-range"
                    placeholder="Any date" autocomplete="off"
                    value="{{ !empty($filters['start']) && !empty($filters['stop']) ? \Carbon\Carbon::parse($filters['start'])->format('d M Y') . ' – ' . \Carbon\Carbon::parse($filters['stop'])->format('d M Y') : '' }}">
         </div>
@@ -66,13 +65,13 @@
                 <input type="search" name="search" class="form-control" value="{{ $filters['search'] ?? '' }}"
                        placeholder="Patient, hospital no, service or ref">
                 <a href="{{ $filterAction }}?mode={{ $mode }}"
-                   class="btn btn-outline-secondary" id="filter-reset"
+                   class="btn btn-outline-secondary filter-reset-btn"
                    style="{{ $hasFilters ? '' : 'display: none;' }}" title="Reset filters">
                     <i class="ti tabler-x"></i>
                 </a>
                 <button type="submit" class="btn btn-primary">
-                    <span class="spinner-border spinner-border-sm d-none" id="filter-loader"></span>
-                    <i class="ti tabler-filter" id="filter-icon"></i>
+                    <span class="spinner-border spinner-border-sm d-none filter-loader"></span>
+                    <i class="ti tabler-filter filter-icon"></i>
                 </button>
             </div>
         </div>
@@ -82,22 +81,22 @@
 @push('scripts')
 <script>
     (function () {
-        const form = document.getElementById('insurance-filter-form');
+        const form = document.getElementById('{{ $filterFormId }}');
         if (!form || form.dataset.wired === '1') return;
         form.dataset.wired = '1';
 
         const targets = JSON.parse(form.dataset.targets || '[]');
         const isDebtors = form.dataset.mode === 'debtors';
-        const loader = form.querySelector('#filter-loader');
-        const icon = form.querySelector('#filter-icon');
-        const rangeInput = form.querySelector('#bills-date-range');
+        const loader    = form.querySelector('.filter-loader');
+        const icon      = form.querySelector('.filter-icon');
+        const rangeInput = form.querySelector('.bills-date-range');
         const startInput = form.querySelector('.filter-start');
-        const stopInput = form.querySelector('.filter-stop');
+        const stopInput  = form.querySelector('.filter-stop');
         let seq = 0;
 
         function setLoading(on) {
             if (loader) loader.classList.toggle('d-none', !on);
-            if (icon) icon.classList.toggle('d-none', on);
+            if (icon)   icon.classList.toggle('d-none', on);
             targets.forEach(sel => document.querySelectorAll(sel).forEach(el => el.style.opacity = on ? '.4' : ''));
         }
 
@@ -114,7 +113,7 @@
 
                 targets.forEach(sel => {
                     const from = doc.querySelector(sel);
-                    const to = document.querySelector(sel);
+                    const to   = document.querySelector(sel);
                     if (from && to) to.innerHTML = from.innerHTML;
                 });
 
@@ -122,16 +121,18 @@
                 const currentSummary = document.querySelector('[data-debtors-summary]');
                 if (isDebtors && summary && currentSummary) currentSummary.innerHTML = summary.innerHTML;
 
-                const header = doc.querySelector('[data-bills-summary]');
+                const header  = doc.querySelector('[data-bills-summary]');
                 const current = document.querySelector('[data-bills-summary]');
                 if (header && current) current.innerHTML = header.innerHTML;
 
-                const reset = doc.querySelector('#filter-reset');
-                const currentReset = document.querySelector('#filter-reset');
+                const reset        = doc.querySelector('.filter-reset-btn');
+                const currentReset = form.querySelector('.filter-reset-btn');
                 if (reset && currentReset) currentReset.style.display = reset.style.display;
 
                 history.pushState(null, '', url);
-                if (window.rebindBillsTable) window.rebindBillsTable();
+                if (window.rebindBillsTable)       window.rebindBillsTable();
+                if (window.rebindReviewTab)        window.rebindReviewTab();
+                if (window.rebindInsuranceBillsTab) window.rebindInsuranceBillsTab();
                 document.dispatchEvent(new CustomEvent('bills:filtered'));
             } catch (e) {
                 window.location.href = url;
@@ -143,7 +144,7 @@
         form.querySelectorAll('select').forEach(select => select.addEventListener('change', apply));
         form.querySelector('input[name="search"]').addEventListener('search', apply);
 
-        if (rangeInput && rangeInput.value !== undefined) {
+        if (rangeInput) {
             $(rangeInput).daterangepicker({
                 autoUpdateInput: false,
                 autoApply: true,
@@ -154,13 +155,13 @@
             });
             $(rangeInput).on('apply.daterangepicker', function (ev, picker) {
                 startInput.value = picker.startDate.format('YYYY-MM-DD');
-                stopInput.value = picker.endDate.format('YYYY-MM-DD');
+                stopInput.value  = picker.endDate.format('YYYY-MM-DD');
                 $(this).val(picker.startDate.format('DD MMM YYYY') + ' \u2013 ' + picker.endDate.format('DD MMM YYYY'));
                 apply();
             });
             $(rangeInput).on('cancel.daterangepicker', function () {
                 startInput.value = '';
-                stopInput.value = '';
+                stopInput.value  = '';
                 $(this).val('').attr('placeholder', 'Any date');
                 apply();
             });

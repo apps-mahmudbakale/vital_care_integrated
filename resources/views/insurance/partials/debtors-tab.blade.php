@@ -10,7 +10,7 @@
 
             <div class="card-header d-flex justify-content-between align-items-end flex-wrap gap-3">
 
-                <div class="flex-fill" style="max-width: 450px;">
+                <div class="flex-fill" style="max-width: 100%;">
                     <label for="debtor_plan_id" class="form-label">
                         Filter By Insurance Plan
                     </label>

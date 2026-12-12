@@ -1,9 +1,3 @@
-{{--
-  Shared insurance bill table + pagination. Swapped wholesale by the filter bar,
-  so keep every piece of state inside this file.
-
-  Expects: $billings, $mode, $filters, $isReview, $filterAction
---}}
 @php
     $isReview = $isReview ?? false;
     $routePrefix = 'app.insurance.';

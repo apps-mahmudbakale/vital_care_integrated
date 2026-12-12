@@ -100,7 +100,7 @@
                             <div class="position-relative">
                                 <div class="d-flex align-items-center justify-content-between mb-3">
                                     <h5 class="mb-0">Feature Toggles</h5>
-                                    @role('super-admin')
+                                    @role('admin|super-admin')
                                     @if(!$featureUnlocked)
                                     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#featureUnlockModal">
                                         <i class="ti tabler-lock me-1"></i>Unlock Feature Toggles
@@ -197,10 +197,9 @@
                                     </div>
                                 </div>
 
-                                {{-- Lock overlay shown to non-admins or when locked --}}
+                                {{-- Lock overlay shown when locked --}}
                                 @if(!$featureUnlocked)
                                 <div class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center rounded" style="background: rgba(255,255,255,0.4); backdrop-filter: blur(2px); z-index: 10;">
-                                    @role('super-admin')
                                     <div class="text-center">
                                         <i class="ti tabler-lock" style="font-size: 2.5rem; color: #696cff;"></i>
                                         <p class="mt-2 mb-3 fw-semibold">Feature toggles are locked</p>
@@ -208,12 +207,6 @@
                                             Enter Access Key to Unlock
                                         </button>
                                     </div>
-                                    @else
-                                    <div class="text-center">
-                                        <i class="ti tabler-lock" style="font-size: 2.5rem; color: #696cff;"></i>
-                                        <p class="mt-2 mb-0 fw-semibold text-muted">Feature toggles are restricted</p>
-                                    </div>
-                                    @endrole
                                 </div>
                                 @endif
                             </div>
@@ -406,7 +399,6 @@
         </div>
     </div>
 
-@role('super-admin')
 {{-- Feature Unlock Modal --}}
 <div class="modal fade" id="featureUnlockModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
@@ -463,6 +455,5 @@ document.getElementById('unlock-key-input')?.addEventListener('keydown', functio
     if (e.key === 'Enter') document.getElementById('unlock-submit-btn').click();
 });
 </script>
-@endrole
 
 @endsection
