@@ -221,7 +221,7 @@ class BillQueryService
      * Both the current patient-id charge key and the legacy user-id key are
      * resolved so older bills still appear.
      */
-    public function privateDebtors(array $filters = [], int $perPage = 20): LengthAwarePaginator
+    public function privateDebtors(array $filters = [], int $perPage = 20, ?\Illuminate\Support\Collection &$debtorPatients = null): LengthAwarePaginator
     {
         $bills = Billing::query()
             ->unsettled()
@@ -298,6 +298,14 @@ class BillQueryService
                 return $debtor;
             })
             ->sortByDesc('outstanding_amount')
+            ->values();
+
+        $debtorPatients = $debtors
+            ->pluck('patient')
+            ->unique('id')
+            ->sortBy(fn (Patient $patient) => strtolower(trim(
+                ($patient->user->firstname ?? '') . ' ' . ($patient->user->lastname ?? '')
+            )))
             ->values();
 
         $page = max(1, (int) ($filters['page'] ?? 1));

@@ -4,7 +4,7 @@
             @php
                 $filters = [
                     ['name' => 'branch_id',  'label' => 'Branch',         'all' => 'All Branches',        'items' => $branches ?? []],
-                    ['name' => 'patient_id', 'label' => 'Patient',        'all' => 'All Patients',        'items' => $patients ?? []],
+                    ['name' => 'patient_id', 'label' => 'Patient',        'all' => 'All Patients',        'items' => $debtorPatients ?? $patients ?? []],
                     ['name' => 'plan_id',    'label' => 'Insurance Plan', 'all' => 'All Insurance Plans', 'items' => $plans ?? []],
                 ];
             @endphp
