@@ -145,9 +145,8 @@ class DrugRequests extends Base
 
     public function render()
     {
-        $patients = Patient::with('user')->get();
         $drugGenerics = DrugGeneric::orderBy('name')->get();
-        
+
         $drugRequests = DrugRequest::query()
             ->with(['patient.user', 'drug', 'generic', 'user', 'store'])
             ->when(auth()->user()->hasRole('patient'), function ($query) {
@@ -168,6 +167,6 @@ class DrugRequests extends Base
             ->orderBy('bill_ref')
             ->paginate($this->perPage);
 
-        return view('livewire.drug-requests', compact('drugRequests', 'patients', 'drugGenerics'));
+        return view('livewire.drug-requests', compact('drugRequests', 'drugGenerics'));
     }
 }

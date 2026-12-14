@@ -16,7 +16,7 @@
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 </div>
 
-<form method="POST" data-modal-form data-refresh=".tab-pane.active .remote-tab-content"
+<form method="POST" data-modal-form
       action="{{ route('app.insurance.transfer', $billing) }}" id="authorize-transfer-form">
     @csrf
     <div class="modal-body">

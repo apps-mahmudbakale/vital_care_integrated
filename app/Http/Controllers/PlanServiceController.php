@@ -14,6 +14,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class PlanServiceController extends Controller
 {
+    private const PER_PAGE = 25;
+
     private array $categories = [
         'lab'           => 'Lab',
         'pharmacy'      => 'Pharmacy',
@@ -45,22 +47,104 @@ class PlanServiceController extends Controller
 
     public function index(Request $request)
     {
-        $plans = HmoPlan::orderBy('name')->get();
-
         $selectedPlan = $request->filled('plan_id')
             ? HmoPlan::findOrFail($request->integer('plan_id'))
             : HmoPlan::where('is_insurance', false)->orderBy('id')->first()
               ?? HmoPlan::orderBy('id')->first();
 
-        $items = ServiceItem::with([
-            'serviceable',
-            'costs' => fn ($q) => $q->where('plan_id', $selectedPlan->id),
-        ])->get();
+        // One paginator per category — each reads its own {category}_page from the URL
+        // so a page refresh restores every table to exactly where it was.
+        $tables = collect($this->categories)->map(
+            fn ($label, $category) => $this->categoryItems(
+                $selectedPlan,
+                $category,
+                trim((string) $request->query('q', ''))
+            )
+        );
 
-        $itemsByCategory = $items->groupBy('category');
-
-        return view('config.plan-services', compact('plans', 'selectedPlan', 'itemsByCategory'))
+        return view('config.plan-services', compact('selectedPlan', 'tables'))
             ->with('categories', $this->categories);
+    }
+
+    /**
+     * A single category table — returns partial HTML for AJAX, or the full
+     * index page when accessed directly (so the table URL is bookmarkable).
+     */
+    public function table(Request $request, string $category)
+    {
+        abort_unless(array_key_exists($category, $this->categories), 404);
+
+        $selectedPlan = HmoPlan::findOrFail($request->integer('plan_id'));
+        $search       = trim((string) $request->query('q', ''));
+        $items        = $this->categoryItems($selectedPlan, $category, $search);
+
+        // AJAX request — return only the table partial
+        if ($request->ajax() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
+            return view('settings.plans.category-table', compact('selectedPlan', 'category', 'items'))
+                ->with('categories', $this->categories);
+        }
+
+        // Direct browser request — render the full page with this category's
+        // pane already on the correct page so the URL is fully shareable.
+        $tables = collect($this->categories)->map(
+            fn ($label, $cat) => $this->categoryItems(
+                $selectedPlan,
+                $cat,
+                $cat === $category ? $search : ''
+            )
+        );
+
+        return view('config.plan-services', compact('selectedPlan', 'tables'))
+            ->with('categories', $this->categories);
+    }
+
+    /** Modal: add service form */
+    public function createModal(Request $request)
+    {
+        $plans        = HmoPlan::orderBy('name')->get();
+        $selectedPlan = $request->filled('plan_id')
+            ? HmoPlan::findOrFail($request->integer('plan_id'))
+            : HmoPlan::where('is_default', true)->first() ?? $plans->first();
+
+        return view('config.plan-services.add-modal', [
+            'categories'   => $this->categories,
+            'selectedPlan' => $selectedPlan,
+            'plans'        => $plans,
+            'storeUrl'     => route('app.config.plan-services.store'),
+            'ajaxUrl'      => route('app.config.plan-services.serviceables'),
+        ]);
+    }
+
+    private function categoryItems(HmoPlan $plan, string $category, string $search = '')
+    {
+        $pageParam = "{$category}_page";
+
+        return ServiceItem::with([
+            'serviceable',
+            'costs' => fn ($q) => $q->where('plan_id', $plan->id),
+        ])
+            ->where('category', $category)
+            ->when($search !== '', fn ($q) => $q->where('description', 'like', '%' . addcslashes($search, '%_\\') . '%'))
+            ->orderBy('description')
+            ->paginate(self::PER_PAGE, ['*'], $pageParam)
+            ->withPath(route('app.config.plan-services.table', $category))
+            ->appends(array_filter(['plan_id' => $plan->id, 'q' => $search], fn ($v) => $v !== ''));
+    }
+
+    public function importExportView(Request $request)
+    {
+    }
+
+    public function importExport(Request $request)
+    {
+    }
+
+    public function planForm(){
+        $groups = \App\Models\HmoGroup::orderBy('name')->get();
+        return view('settings.plans.hmo-new', [
+            'groups' => $groups,
+            'storeUrl' => route('app.settings.plans.store'),
+        ]);
     }
 
     /**
@@ -68,8 +152,30 @@ class PlanServiceController extends Controller
      */
     public function plans()
     {
-        $plans = HmoPlan::withCount('serviceItemCosts')->orderBy('name')->get();
-        return view('settings.plans', compact('plans'));
+        $plans  = HmoPlan::with('hmoGroup')->withCount('serviceItemCosts')->orderBy('name')->get();
+        $groups = \App\Models\HmoGroup::orderBy('name')->get();
+        return view('settings.plans', compact('plans', 'groups'));
+    }
+
+    /** Modal: new plan form */
+    public function createPlan()
+    {
+        $groups = \App\Models\HmoGroup::orderBy('name')->get();
+        return view('settings.plans.hmo-new', [
+            'groups'     => $groups,
+            'storeUrl'   => route('app.settings.plans.store'),
+        ]);
+    }
+
+    /** Modal: edit plan form */
+    public function editPlan(HmoPlan $plan)
+    {
+        $groups = \App\Models\HmoGroup::orderBy('name')->get();
+        return view('settings.plans.hmo-edit', [
+            'plan'      => $plan,
+            'groups'    => $groups,
+            'updateUrl' => route('app.settings.plans.update', $plan->id),
+        ]);
     }
 
     /**
@@ -78,30 +184,46 @@ class PlanServiceController extends Controller
     public function storePlan(Request $request)
     {
         $validated = $request->validate([
-            'name'           => 'required|string|max:255|unique:hmo_plans,name',
-            'code'           => 'nullable|string|max:50|unique:hmo_plans,code',
-            'is_insurance'   => 'boolean',
-            'is_default'     => 'boolean',
-            'coverage_limit' => 'nullable|numeric|min:0',
+            'name'              => 'required|string|max:255|unique:hmo_plans,name',
+            'code'              => 'nullable|string|max:50|unique:hmo_plans,code',
+            'hmo_id'            => 'nullable|integer|exists:hmo_groups,id',
+            'phone'             => 'nullable|string|max:50',
+            'email'             => 'nullable|email|max:255',
+            'address'           => 'nullable|string|max:500',
+            'is_insurance'      => 'boolean',
+            'is_default'        => 'boolean',
+            'coverage_limit'    => 'nullable|numeric|min:0',
+            'enrollment_amount' => 'nullable|numeric|min:0',
+            'max_no'            => 'nullable|integer|min:1',
         ]);
 
         DB::transaction(function () use ($request, $validated) {
             $isDefault = $request->boolean('is_default');
-
             if ($isDefault) {
                 HmoPlan::where('is_default', true)->update(['is_default' => false]);
             }
-
             HmoPlan::create([
-                'name'           => $validated['name'],
-                'code'           => $validated['code'] ?? null,
-                'is_insurance'   => $request->boolean('is_insurance'),
-                'is_default'     => $isDefault,
-                'coverage_limit' => $validated['coverage_limit'] ?? null,
+                'name'              => $validated['name'],
+                'code'              => $validated['code'] ?? null,
+                'hmo_id'            => $validated['hmo_id'] ?? null,
+                'phone'             => $validated['phone'] ?? null,
+                'email'             => $validated['email'] ?? null,
+                'address'           => $validated['address'] ?? null,
+                'is_insurance'      => $request->boolean('is_insurance'),
+                'is_default'        => $isDefault,
+                'coverage_limit'    => $validated['coverage_limit'] ?? null,
+                'enrollment_amount' => $validated['enrollment_amount'] ?? null,
+                'max_no'            => $validated['max_no'] ?? null,
             ]);
         });
 
-        return redirect()->back()->with('success', "Plan \"{$validated['name']}\" created.");
+        $message = "Plan \"{$validated['name']}\" created.";
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     /**
@@ -159,11 +281,17 @@ class PlanServiceController extends Controller
     public function updatePlan(Request $request, HmoPlan $plan)
     {
         $validated = $request->validate([
-            'name'           => 'required|string|max:255',
-            'code'           => 'nullable|string|max:50|unique:hmo_plans,code,' . $plan->id,
-            'is_insurance'   => 'boolean',
-            'is_default'     => 'boolean',
-            'coverage_limit' => 'nullable|numeric|min:0',
+            'name'              => 'required|string|max:255',
+            'code'              => 'nullable|string|max:50|unique:hmo_plans,code,' . $plan->id,
+            'hmo_id'            => 'nullable|integer|exists:hmo_groups,id',
+            'phone'             => 'nullable|string|max:50',
+            'email'             => 'nullable|email|max:255',
+            'address'           => 'nullable|string|max:500',
+            'is_insurance'      => 'boolean',
+            'is_default'        => 'boolean',
+            'coverage_limit'    => 'nullable|numeric|min:0',
+            'enrollment_amount' => 'nullable|numeric|min:0',
+            'max_no'            => 'nullable|integer|min:1',
         ]);
 
         DB::transaction(function () use ($request, $plan, $validated) {
@@ -171,40 +299,66 @@ class PlanServiceController extends Controller
             if ($isDefault) {
                 HmoPlan::where('is_default', true)->where('id', '!=', $plan->id)->update(['is_default' => false]);
             }
-
             $plan->update([
-                'name'           => $validated['name'],
-                'code'           => $validated['code'] ?? null,
-                'is_insurance'   => $request->boolean('is_insurance'),
-                'is_default'     => $isDefault,
-                'coverage_limit' => $validated['coverage_limit'] ?? null,
+                'name'              => $validated['name'],
+                'code'              => $validated['code'] ?? null,
+                'hmo_id'            => $validated['hmo_id'] ?? null,
+                'phone'             => $validated['phone'] ?? null,
+                'email'             => $validated['email'] ?? null,
+                'address'           => $validated['address'] ?? null,
+                'is_insurance'      => $request->boolean('is_insurance'),
+                'is_default'        => $isDefault,
+                'coverage_limit'    => $validated['coverage_limit'] ?? null,
+                'enrollment_amount' => $validated['enrollment_amount'] ?? null,
+                'max_no'            => $validated['max_no'] ?? null,
             ]);
         });
 
-        return redirect()->back()->with('success', 'Plan updated.');
-    }    /**
-     * Return unregistered serviceables for a given category (AJAX, for Add Service modal).
+        $message = 'Plan updated.';
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message]);
+        }
+
+        return redirect()->back()->with('success', $message);
+    }
+
+    /**
+     * Return services for a given category that are NOT already on the given plan.
+     * Used by the Add Service modal search.
      */
     public function serviceablesByCategory(Request $request)
     {
-        $category = $request->validate([
+        $params = $request->validate([
             'category' => 'required|in:' . implode(',', array_keys($this->categories)),
-        ])['category'];
+            'plan_id'  => 'nullable|integer|exists:hmo_plans,id',
+            'q'        => 'nullable|string|max:100',
+        ]);
 
-        if (!isset($this->modelMap[$category])) {
-            return response()->json([]);
+        $category = $params['category'];
+        $planId   = $params['plan_id'] ?? null;
+        $q        = trim((string) ($params['q'] ?? ''));
+
+        // IDs already on this plan
+        $alreadyOnPlan = $planId
+            ? ServiceItemCost::where('plan_id', $planId)->pluck('service_item_id')->flip()
+            : collect();
+
+        // All service items in this category
+        $query = ServiceItem::where('category', $category)
+            ->orderBy('description');
+
+        if ($q !== '') {
+            $query->where('description', 'like', '%' . addcslashes($q, '%_\\') . '%');
         }
 
-        $modelClass = $this->modelMap[$category];
-
-        $usedIds = ServiceItem::where('category', $category)
-            ->whereNotNull('serviceable_id')
-            ->where('serviceable_type', $modelClass)
-            ->pluck('serviceable_id');
-
-        $items = $modelClass::whereNotIn('id', $usedIds)
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        $items = $query->get(['id', 'description'])->map(function ($item) use ($alreadyOnPlan) {
+            return [
+                'id'         => $item->id,
+                'name'       => $item->description,
+                'on_plan'    => $alreadyOnPlan->has($item->id),
+            ];
+        });
 
         return response()->json($items);
     }
@@ -251,7 +405,13 @@ class PlanServiceController extends Controller
             );
         }
 
-        return redirect()->back()->with('success', "Service item \"{$item->description}\" added successfully.");
+        $message = "Service item \"{$item->description}\" added successfully.";
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     /**
@@ -320,14 +480,16 @@ class PlanServiceController extends Controller
     }
 
     /**
-     * Bulk-increment prices for all items in a category by a given percentage.
+     * Bulk-increment (or decrement) prices for all items in a category by a given percentage.
+     * Positive values increase prices, negative values decrease them.
+     * Prices are clamped to a minimum of 0 — they can never go negative.
      */
     public function bulkIncrement(Request $request)
     {
         $validated = $request->validate([
             'plan_id'  => 'required|integer|exists:hmo_plans,id',
             'category' => 'required|in:' . implode(',', array_keys($this->categories)),
-            'percent'  => 'required|numeric|min:0',
+            'percent'  => 'required|numeric|min:-100|max:100|not_in:0',
         ]);
 
         ServiceItemCost::whereHas(
@@ -336,9 +498,102 @@ class PlanServiceController extends Controller
         )
             ->where('plan_id', $validated['plan_id'])
             ->each(fn (ServiceItemCost $c) => $c->update([
-                'price' => round($c->price * (1 + $validated['percent'] / 100), 2),
+                'price' => max(0, round($c->price * (1 + $validated['percent'] / 100), 2)),
             ]));
 
-        return redirect()->back()->with('success', "Prices incremented by {$validated['percent']}% successfully.");
+        $direction = $validated['percent'] > 0 ? 'incremented' : 'decremented';
+        $abs       = abs($validated['percent']);
+
+        return redirect()->back()->with('success', "Prices {$direction} by {$abs}% successfully.");
+    }
+
+    /**
+     * Bulk-set co-pay for all items in a category to a fixed percentage (0–100).
+     */
+    public function bulkCopay(Request $request)
+    {
+        $validated = $request->validate([
+            'plan_id'  => 'required|integer|exists:hmo_plans,id',
+            'category' => 'required|in:' . implode(',', array_keys($this->categories)),
+            'co_pay'   => 'required|integer|min:0|max:100',
+        ]);
+
+        ServiceItemCost::whereHas(
+            'serviceItem',
+            fn ($q) => $q->where('category', $validated['category'])
+        )
+            ->where('plan_id', $validated['plan_id'])
+            ->update(['co_pay' => $validated['co_pay']]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => "Co-pay set to {$validated['co_pay']}% for all {$validated['category']} services."]);
+        }
+
+        return redirect()->back()->with('success', "Co-pay set to {$validated['co_pay']}% for all {$validated['category']} services.");
+    }
+
+    // -------------------------------------------------------------------------
+    // HMO Group CRUD
+    // -------------------------------------------------------------------------
+
+    /** Modal: new group form */
+    public function createGroup()
+    {
+        return view('settings.plans.hmo-group-new', [
+            'storeUrl' => route('app.settings.hmo-groups.store'),
+        ]);
+    }
+
+    /** Modal: edit group form */
+    public function editGroup(\App\Models\HmoGroup $group)
+    {
+        return view('settings.plans.hmo-group-edit', [
+            'group'     => $group,
+            'updateUrl' => route('app.settings.hmo-groups.update', $group->id),
+        ]);
+    }
+
+    public function storeGroup(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255|unique:hmo_groups,name',
+        ]);
+
+        \App\Models\HmoGroup::create($validated);
+
+        $message = "Group \"{$validated['name']}\" created.";
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message]);
+        }
+
+        return redirect()->route('app.settings.plans.index')->with('success', $message);
+    }
+
+    public function updateGroup(Request $request, \App\Models\HmoGroup $group)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255|unique:hmo_groups,name,' . $group->id,
+        ]);
+
+        $group->update($validated);
+
+        $message = "Group \"{$validated['name']}\" updated.";
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message]);
+        }
+
+        return redirect()->route('app.settings.plans.index')->with('success', $message);
+    }
+
+    public function destroyGroup(\App\Models\HmoGroup $group)
+    {
+        // Detach plans from the group first (set hmo_id to null) so plans are not deleted
+        HmoPlan::where('hmo_id', $group->id)->update(['hmo_id' => null]);
+        $name = $group->name;
+        $group->delete();
+
+        return redirect()->route('app.settings.plans.index')->with('success', "Group \"{$name}\" deleted.");
     }
 }

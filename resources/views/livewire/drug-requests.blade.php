@@ -12,11 +12,8 @@
             <div class="row g-3 align-items-end">
                 <div class="col-md-4" wire:ignore>
                     <label class="form-label">Search Patient</label>
-                    <select id="patient-select-idx" class="form-select select2" data-placeholder="Select a patient">
+                    <select id="patient-select-idx" class="form-select select2" data-placeholder="Search by name, hospital no. or phone…">
                         <option value=""></option>
-                        @foreach($patients as $patient)
-                        <option value="{{ $patient->id }}">{{ $patient->user->FullName() }} ({{ $patient->hospital_no }})</option>
-                        @endforeach
                     </select>
                 </div>
                 <div class="col-md-3">
@@ -126,11 +123,47 @@
         function initPatientSelect2() {
             const $sel = $('#patient-select-idx');
             if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
-            $sel.select2({ placeholder: 'Search Patient...', allowClear: true, width: '100%' })
-                .on('change', function () {
-                    const cmp = getDrugComponent();
-                    if (cmp) cmp.set('patientId', $(this).val() || '');
-                });
+            $sel.select2({
+                placeholder: 'Search by name, hospital no. or phone…',
+                allowClear: true,
+                width: '100%',
+                minimumInputLength: 2,
+                ajax: {
+                    url: '{{ route("app.patients.search") }}',
+                    dataType: 'json',
+                    delay: 300,
+                    data: function (params) { return { q: params.term }; },
+                    processResults: function (data) {
+                        return {
+                            results: data.map(function (p) {
+                                return {
+                                    id: p.id,
+                                    text: p.name + ' (' + p.hospital_no + ')',
+                                    name: p.name,
+                                    hospital_no: p.hospital_no,
+                                    phone: p.phone || '',
+                                };
+                            })
+                        };
+                    },
+                    cache: true,
+                },
+                templateResult: function (p) {
+                    if (p.loading || !p.name) return p.text;
+                    return $('<div class="d-flex flex-column py-1">' +
+                        '<span class="fw-semibold">' + p.name + '</span>' +
+                        '<small class="text-muted">' +
+                            '<i class="ti tabler-id-badge me-1"></i>' + p.hospital_no +
+                            (p.phone ? ' &nbsp;|&nbsp; <i class="ti tabler-phone me-1"></i>' + p.phone : '') +
+                        '</small></div>');
+                },
+                templateSelection: function (p) {
+                    return p.name ? p.name + ' (' + p.hospital_no + ')' : p.text;
+                },
+            }).on('change', function () {
+                const cmp = getDrugComponent();
+                if (cmp) cmp.set('patientId', $(this).val() || '');
+            });
         }
 
         // ── new request modal: patient select2 ───────────────────────────────
@@ -138,10 +171,43 @@
             const $sel = $('#new-drug-patient-select');
             if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
             $sel.select2({
-                placeholder: 'Search by name or hospital number...',
+                placeholder: 'Search by name, hospital no. or phone…',
                 allowClear: true,
                 width: '100%',
-                dropdownParent: $('#newDrugRequestModal')
+                dropdownParent: $('#newDrugRequestModal'),
+                minimumInputLength: 2,
+                ajax: {
+                    url: '{{ route("app.patients.search") }}',
+                    dataType: 'json',
+                    delay: 300,
+                    data: function (params) { return { q: params.term }; },
+                    processResults: function (data) {
+                        return {
+                            results: data.map(function (p) {
+                                return {
+                                    id: p.id,
+                                    text: p.name + ' — ' + p.hospital_no + (p.phone ? ' — ' + p.phone : ''),
+                                    name: p.name,
+                                    hospital_no: p.hospital_no,
+                                    phone: p.phone || '',
+                                };
+                            })
+                        };
+                    },
+                    cache: true,
+                },
+                templateResult: function (p) {
+                    if (p.loading || !p.name) return p.text;
+                    return $('<div class="d-flex flex-column py-1">' +
+                        '<span class="fw-semibold">' + p.name + '</span>' +
+                        '<small class="text-muted">' +
+                            '<i class="ti tabler-id-badge me-1"></i>' + p.hospital_no +
+                            (p.phone ? ' &nbsp;|&nbsp; <i class="ti tabler-phone me-1"></i>' + p.phone : '') +
+                        '</small></div>');
+                },
+                templateSelection: function (p) {
+                    return p.name ? p.name + ' (' + p.hospital_no + ')' : p.text;
+                },
             }).on('change', function () {
                 const cmp = getDrugComponent();
                 if (cmp) cmp.call('setNewRequestPatient', $(this).val() || null);
@@ -344,11 +410,8 @@
                     <!-- Patient Search -->
                     <div class="mb-4" wire:ignore>
                         <label class="form-label fw-semibold">Select Patient <span class="text-danger">*</span></label>
-                        <select id="new-drug-patient-select" style="width:100%">
+                        <select id="new-drug-patient-select" class="form-select" style="width:100%">
                             <option value=""></option>
-                            @foreach($patients as $patient)
-                                <option value="{{ $patient->id }}">{{ $patient->user->FullName() }} ({{ $patient->hospital_no }})</option>
-                            @endforeach
                         </select>
                         @error('newRequestPatientId') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                     </div>

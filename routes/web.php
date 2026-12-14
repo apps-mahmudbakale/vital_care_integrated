@@ -65,6 +65,8 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('trix/attachments', [\App\Http\Controllers\TrixAttachmentController::class, 'store'])->name('trix.attachments');
     Route::resource('users', UserController::class);
     Route::resource('roles', RoleController::class);
+    // Search must be registered BEFORE the resource so it isn't swallowed by patients/{patient}
+    Route::get('patients/search', [\App\Http\Controllers\PatientController::class, 'search'])->name('patients.search');
     Route::resource('patients', \App\Http\Controllers\PatientController::class);
     Route::post('patients/{patient}/wallet/fund', [\App\Http\Controllers\WalletController::class, 'fund'])->name('patients.wallet.fund');
     Route::post('patients/{patient}/wallet/set-limit', [\App\Http\Controllers\WalletController::class, 'setLimit'])->name('patients.wallet.set-limit');
@@ -185,11 +187,16 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('debtors', [\App\Http\Controllers\InsuranceBillingController::class, 'debtors'])->name('debtors');
         Route::get('debtors/tab', [\App\Http\Controllers\InsuranceBillingController::class, 'debtorsTab'])->name('debtors.tab');
         Route::get('bills/tab', [\App\Http\Controllers\InsuranceBillingController::class, 'billsTab'])->name('bills.tab');
+        Route::get('review/tab', [\App\Http\Controllers\InsuranceBillingController::class, 'reviewTab'])->name('review.tab');
         Route::post('bulk', [\App\Http\Controllers\InsuranceBillingController::class, 'bulk'])->name('bulk');
         Route::get('{billing}/authorize', [\App\Http\Controllers\InsuranceBillingController::class, 'authoriseForm'])->name('authorize');
         Route::post('{billing}/authorize', [\App\Http\Controllers\InsuranceBillingController::class, 'authorise'])->name('authorize.store');
         Route::post('{billing}/transfer', [\App\Http\Controllers\InsuranceBillingController::class, 'transfer'])->name('transfer');
         Route::post('{billing}/cancel', [\App\Http\Controllers\InsuranceBillingController::class, 'cancel'])->name('cancel');
+        Route::get(
+            '/services-report',
+            [\App\Http\Controllers\InsuranceBillingController::class, 'servicesReport']
+        )->name('services-report');
     });
 
     Route::get('billing/sponsors', [\App\Http\Controllers\SponsorBillingController::class, 'index'])->name('billing.sponsors');
@@ -206,6 +213,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('billing/new-payment', [\App\Http\Controllers\BillingController::class, 'newPaymentForm'])->name('billing.new-payment');
     Route::post('billing/new-payment', [\App\Http\Controllers\BillingController::class, 'storeNewPayment'])->name('billing.new-payment.store');
     Route::get('billing/refunds', [\App\Http\Controllers\BillingController::class, 'refunds'])->name('billing.refunds');
+    Route::get('billing/proformas', [\App\Http\Controllers\BillingController::class, 'proformas'])->name('billing.proformas');
     Route::post('billing/refunds/{refundRequest}/resolve', [\App\Http\Controllers\BillingController::class, 'resolveRefund'])->name('billing.refunds.resolve');
     Route::post('billing/refunds/{refundRequest}/decline', [\App\Http\Controllers\BillingController::class, 'declineRefund'])->name('billing.refunds.decline');
     Route::resource('billing', \App\Http\Controllers\BillingController::class);
@@ -228,7 +236,6 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
 
     // Helper AJAX endpoints used by the pharmacy new-request modal
     Route::get('drug-generics-list', [\App\Http\Controllers\DrugRequestController::class, 'genericsList'])->name('drug-generics.list');
-    Route::get('patients/search',    [\App\Http\Controllers\PatientController::class, 'search'])->name('patients.search');
 
     Route::get('consumable-requests/create/{patient}', [\App\Http\Controllers\ConsumableRequestController::class, 'create'])->name('consumable-requests.create');
 
@@ -383,10 +390,19 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
 
         // Plans (replaces HMO group/plan manager in settings)
         Route::get('plans', [PlanServiceController::class, 'plans'])->name('plans.index');
+        Route::get('plans/create', [PlanServiceController::class, 'createPlan'])->name('plans.create');
+        Route::get('plans/create/new', [PlanServiceController::class, 'planForm'])->name('plan.form');
+        Route::get('plans/{plan}/edit', [PlanServiceController::class, 'editPlan'])->name('plans.edit');
         Route::post('plans', [PlanServiceController::class, 'storePlan'])->name('plans.store');
         Route::put('plans/{plan}', [PlanServiceController::class, 'updatePlan'])->name('plans.update');
         Route::delete('plans/{plan}', [PlanServiceController::class, 'destroyPlan'])->name('plans.destroy');
         Route::post('plans/{plan}/copy', [PlanServiceController::class, 'copyPlan'])->name('plans.copy');
+        // HMO Groups
+        Route::get('hmo-groups/create', [PlanServiceController::class, 'createGroup'])->name('hmo-groups.create');
+        Route::get('hmo-groups/{group}/edit', [PlanServiceController::class, 'editGroup'])->name('hmo-groups.edit');
+        Route::post('hmo-groups', [PlanServiceController::class, 'storeGroup'])->name('hmo-groups.store');
+        Route::put('hmo-groups/{group}', [PlanServiceController::class, 'updateGroup'])->name('hmo-groups.update');
+        Route::delete('hmo-groups/{group}', [PlanServiceController::class, 'destroyGroup'])->name('hmo-groups.destroy');
     });
 
     // License & Feature Unlock
@@ -406,7 +422,11 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('plan-services/{plan}/export', [PlanServiceController::class, 'export'])->name('plan-services.export');
         Route::post('plan-services/{plan}/import', [PlanServiceController::class, 'import'])->name('plan-services.import');
         Route::post('plan-services/bulk-increment', [PlanServiceController::class, 'bulkIncrement'])->name('plan-services.bulk-increment');
+        Route::post('plan-services/bulk-copay', [PlanServiceController::class, 'bulkCopay'])->name('plan-services.bulk-copay');
         Route::put('plan-services/{cost}', [PlanServiceController::class, 'update'])->name('plan-services.update')->where('cost', '[0-9]+');
+        Route::get('plan-services/create-modal', [PlanServiceController::class, 'createModal'])->name('plan-services.create-modal');
+        Route::get('plan-services/table/{category}', [PlanServiceController::class, 'table'])
+            ->name('plan-services.table');
     });
 
     // RIS Routes

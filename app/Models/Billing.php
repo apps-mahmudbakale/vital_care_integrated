@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use App\Models\Branch;
+
 
 class Billing extends Model
 {
@@ -160,5 +164,37 @@ class Billing extends Model
     public function isReviewable(): bool
     {
         return $this->is_insurance_bill && !$this->is_approved && $this->status !== self::STATUS_VOID;
+    }
+
+    public function scopeOutstandingByPatient(Builder $query, array $filters = []): Builder
+    {
+        $paid = DB::table('payments')
+            ->selectRaw('billing_id, SUM(paying_amount) AS paid')
+            ->groupBy('billing_id');
+
+        return $query->from('billings as b')
+            ->join('patients as pat', 'pat.id', '=', 'b.user_id')
+            ->join('users as u', 'u.id', '=', 'pat.user_id')
+            ->leftJoin('hmo_plans as p', 'p.id', '=', 'pat.hmo_plan_id')
+            ->leftJoinSub($paid, 'paid', 'paid.billing_id', '=', 'b.id')
+            ->whereRaw('COALESCE(b.is_insurance_bill, 0) = 0')
+            ->whereNotIn('b.status', ['paid', 'void'])
+            ->when($filters['branch_id']  ?? null, fn ($q, $v) => $q->where('b.branch_id', $v))
+            ->when($filters['patient_id'] ?? null, fn ($q, $v) => $q->where('pat.id', $v))
+            ->when($filters['plan_id']    ?? null, fn ($q, $v) => $q->where('p.id', $v))
+            ->selectRaw("
+                pat.id AS patient_id, pat.hospital_no,
+                CONCAT(u.firstname, ' ', u.lastname) AS patient_name, u.phone,
+                p.id AS plan_id, p.name AS plan_name, p.code AS plan_code,
+                IF(p.id IS NULL, 'No Plan', IF(p.is_insurance = 1, 'Insurance', 'Private')) AS plan_type,
+                COUNT(b.id) AS bill_count,
+                GROUP_CONCAT(b.id ORDER BY b.id SEPARATOR ',') AS billing_ids,
+                SUM(COALESCE(b.payable_amount, b.amount)) AS total_billed,
+                COALESCE(SUM(paid.paid), 0) AS total_paid,
+                ROUND(SUM(COALESCE(b.payable_amount, b.amount)) - COALESCE(SUM(paid.paid), 0), 2) AS outstanding
+            ")
+            ->groupBy('pat.id', 'u.id', 'p.id')
+            ->having('outstanding', '>', 0)
+            ->orderByDesc('outstanding');
     }
 }

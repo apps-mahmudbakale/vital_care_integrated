@@ -14,6 +14,9 @@ class HmoPlan extends Model
     protected $fillable = [
         'name',
         'code',
+        'phone',
+        'email',
+        'address',
         'hmo_id',
         'enrollment_amount',
         'signup_amount',

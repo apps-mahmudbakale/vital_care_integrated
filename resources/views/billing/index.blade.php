@@ -47,8 +47,7 @@
                         data-bs-target="#{{ $key }}"
                         type="button"
                         role="tab"
-                        aria-selected="{{ $loop->first ? 'true' : 'false' }}"
-                        data-remote="{{ $billingTabUrls[$key] ?? '' }}">
+                        aria-selected="{{ $loop->first ? 'true' : 'false' }}">
                         {{ $label }}
                     </button>
                 </li>
@@ -64,172 +63,8 @@
         <div class="tab-pane fade show active" id="debtors" role="tabpanel">
 
             <div class="card shadow-sm border-0">
-
-                {{-- Filters --}}
-                <div class="card-header bg-white border-bottom">
-                    <form method="GET" action="" id="debtorFilterForm">
-                        <div class="row g-3">
-
-                            <div class="col-md-4">
-                                <label for="branch_id" class="form-label">
-                                    Filter By Branch
-                                </label>
-
-                                <select name="branch_id" id="branch_id"
-                                        class="form-select select2-debtor-filter"
-                                        data-placeholder="All branches">
-                                    <option value="">All Branches</option>
-                                    @foreach($branches ?? [] as $branch)
-                                        <option value="{{ $branch->id }}"
-                                            {{ request('branch_id') == $branch->id ? 'selected' : '' }}>
-                                            {{ $branch->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <div class="col-md-4">
-                                <label for="patient_id" class="form-label">
-                                    Filter By Patient
-                                </label>
-
-                                <select name="patient_id" id="patient_id"
-                                        class="form-select select2-debtor-filter"
-                                        data-placeholder="Search patient...">
-                                    <option value="">All Patients</option>
-                                    @foreach($patients ?? [] as $patient)
-                                        <option value="{{ $patient->id }}"
-                                            {{ request('patient_id') == $patient->id ? 'selected' : '' }}>
-                                            {{ $patient->user->firstname ?? '' }}
-                                            {{ $patient->user->lastname ?? '' }}
-                                            ({{ $patient->hospital_no ?? '' }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <div class="col-md-4">
-                                <label for="plan_id" class="form-label">
-                                    Filter By Insurance Plan
-                                </label>
-
-                                <select name="plan_id" id="plan_id"
-                                        class="form-select select2-debtor-filter"
-                                        data-placeholder="All insurance plans">
-                                    <option value="">All Insurance Plans</option>
-                                    @foreach($plans ?? [] as $plan)
-                                        <option value="{{ $plan->id }}"
-                                            {{ request('plan_id') == $plan->id ? 'selected' : '' }}>
-                                            {{ $plan->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-
-                {{-- Debtors table --}}
-                <div class="table-responsive" id="debtorsTableContainer">
-
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Patient</th>
-                                <th>Primary Insurance Plan</th>
-                                <th class="text-end">Outstanding Amount</th>
-                                <th class="text-end">Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            @forelse($debtors ?? [] as $debtor)
-
-                                @php
-                                    $patient = $debtor->patient ?? null;
-                                    $user = $patient->user ?? null;
-
-                                    $patientName = trim(
-                                        ($user->firstname ?? '') . ' ' .
-                                        ($user->lastname ?? '')
-                                    );
-
-                                    $outstanding = $debtor->outstanding_amount ?? 0;
-                                    $paymentUrl = $debtor->payment_url ?? '';
-                                @endphp
-
-                                <tr>
-                                    <td>
-                                        <div class="fw-semibold">
-                                            @if($patient)
-                                                <a href="{{ route('app.patients.show', $patient) }}"
-                                                   class="text-decoration-none">
-                                                    {{ $patientName ?: 'Unknown Patient' }}
-                                                </a>
-                                            @else
-                                                {{ $patientName ?: 'Unknown Patient' }}
-                                            @endif
-                                        </div>
-                                        <small class="text-muted">
-                                            {{ $patient->hospital_no ?? 'N/A' }}
-                                        </small>
-                                    </td>
-
-                                    <td>
-                                        {{ $debtor->plan->name ?? 'PRIVATE - Self Pay' }}
-                                    </td>
-
-                                    <td class="text-end fw-semibold">
-                                        ₦{{ number_format((float) $outstanding, 2) }}
-                                    </td>
-
-                                    <td class="text-end">
-                                        <div class="dropdown">
-                                            <button type="button"
-                                                    class="btn btn-sm p-0 border-0 bg-transparent shadow-none"
-                                                    data-bs-toggle="dropdown"
-                                                    aria-expanded="false">
-                                                <i class="icon-base ti tabler-dots-vertical icon-md"></i>
-                                            </button>
-
-                                            <ul class="dropdown-menu dropdown-menu-end">
-                                                @if($paymentUrl)
-                                                    <li>
-                                                        <button type="button"
-                                                                class="dropdown-item"
-                                                                data-bs-toggle="modal"
-                                                                data-bs-target="#global-modal"
-                                                                data-url="{{ $paymentUrl }}">
-                                                            <i class="ti tabler-cash me-2"></i>
-                                                            Receive Payment
-                                                        </button>
-                                                    </li>
-                                                @endif
-                                            </ul>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                            @empty
-                                <tr>
-                                    <td colspan="4" class="text-center py-5">
-                                        <i class="ti tabler-receipt fs-1 text-muted"></i>
-                                        <p class="text-muted mb-0 mt-2">
-                                            No outstanding debtors found.
-                                        </p>
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-
-                    @if(isset($debtors) && method_exists($debtors, 'links'))
-                        <div class="card-footer bg-white">
-                            {{ $debtors->appends(request()->query())->links() }}
-                        </div>
-                    @endif
-
-                </div>
+                @include('billing.partials.debtor-filters')
+                @include('billing.partials.debtor-table')
             </div>
         </div>
 
@@ -436,22 +271,63 @@
             </div>
         </div>
 
-        {{-- OTHER TABS: CONTENT LOADED REMOTELY --}}
-        @foreach(array_filter(array_keys($tabs), fn ($key) => !in_array($key, ['debtors', 'creditors'], true)) as $key)
-            <div class="tab-pane fade"
-                 id="{{ $key }}"
-                 role="tabpanel">
+        {{-- INSURANCE DEBTORS --}}
+        <div class="tab-pane fade" id="insurance-debtors" role="tabpanel">
 
-                <div class="card shadow-sm border-0">
-                    <div class="card-body remote-tab-content">
-                        <div class="text-center py-5 text-muted">
-                            Select this tab to load its content.
-                        </div>
-                    </div>
-                </div>
+            @include('insurance.partials.debtors-tab', [
+                'debtorSummary' => $debtorSummary,
+                'selectedPlan' => $selectedPlan,
+            ])
 
-            </div>
-        @endforeach
+        </div>
+
+        {{-- BILLS AWAITING REVIEW --}}
+        <div class="tab-pane fade" id="review" role="tabpanel">
+
+            @include('insurance.partials.bills-review-tab', [
+                'summary' => $reviewSummary,
+                'filterAction' => $reviewFilterAction,
+                'filterOptions' => $reviewFilterOptions,
+                'filters' => $reviewFilters,
+                'billings' => $reviewBillings,
+                'isReview' => true,
+                'mode' => 'review',
+            ])
+
+        </div>
+
+        {{-- INSURANCE BILLS --}}
+        <div class="tab-pane fade" id="insurance-bills" role="tabpanel">
+
+            @include('insurance.partials.bills-tab', [
+                'summary' => $insuranceBillsSummary,
+                'filterAction' => $insuranceBillsFilterAction,
+                'filterOptions' => $insuranceBillsFilterOptions,
+                'filters' => $insuranceBillsFilters,
+                'billings' => $insuranceBills,
+                'isReview' => false,
+                'mode' => 'insurance',
+            ])
+
+        </div>
+
+        {{-- PROFORMA INVOICES --}}
+        <div class="tab-pane fade" id="proforma" role="tabpanel">
+
+            @include('billing.partials.proforma-list', [
+                'proformas' => $proformas,
+            ])
+
+        </div>
+
+        {{-- REFUNDS TO APPROVE --}}
+        <div class="tab-pane fade" id="refunds" role="tabpanel">
+
+            @include('billing.partials/refunds-list', [
+                'refunds' => $refunds,
+            ])
+
+        </div>
 
     </div>
 </div>
@@ -509,19 +385,10 @@
        padding: 0.1rem !important;
     }
 
-    .billing-loading {
-        min-height: 200px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-direction: column;
-        gap: 12px;
-        color: #697a8d;
-    }
 </style>
 
-{{-- Remote tab loading --}}
 @push('scripts')
+
 <script>
     $(function () {
 
@@ -542,104 +409,35 @@
             });
         });
 
-        /**
-         * Keep track of tabs already loaded.
-         * This prevents unnecessary requests when switching tabs.
-         */
-        const loadedTabs = {};
+    });
+    $(function () {
+        const $form = $('#debtorFilterForm');
 
-        $('#billingTabs button[data-bs-toggle="tab"]').on('shown.bs.tab', function (event) {
+        $('.select2-debtor-filter').each(function () {
+            $(this).select2({ placeholder: $(this).data('placeholder'), allowClear: true, width: '100%' });
+        });
 
-            const tabButton = $(event.target);
-            const target = tabButton.attr('data-bs-target');
-            const remoteUrl = tabButton.data('remote');
-
-            if (!remoteUrl || remoteUrl === '#') {
-                return;
-            }
-
-            if (loadedTabs[target]) {
-                return;
-            }
-
-            const tabPane = $(target);
-            const contentContainer = tabPane.find('.remote-tab-content');
-
-            contentContainer.html(`
-                <div class="billing-loading">
-                    <div class="spinner-border text-success" role="status"></div>
-                    <span>Loading content...</span>
-                </div>
-            `);
-
-            $.ajax({
-                url: remoteUrl,
-                type: 'GET',
-                dataType: 'html',
-
-                success: function (response) {
-                    contentContainer.html(response);
-                    loadedTabs[target] = true;
-
-                    // Allow any scripts or plugins in the loaded content
-                    // to be initialized by the page where necessary.
-                },
-
-                error: function (xhr) {
-                    contentContainer.html(`
-                        <div class="text-center py-5">
-                            <i class="ti tabler-alert-circle fs-1 text-danger"></i>
-                            <p class="mt-2 mb-2">
-                                Unable to load this section.
-                            </p>
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-primary retry-tab">
-                                Try Again
-                            </button>
-                        </div>
-                    `);
-                }
+        function loadDebtors(url) {
+            $('#debtorsTableContainer').css('opacity', .5);
+            $.get(url, null, function (html) {
+                $('#debtorsTableContainer').replaceWith(html);
+                history.replaceState(null, '', url);
+            }).fail(function () {
+                $('#debtorsTableContainer').css('opacity', 1);
+                alert('Could not load debtors. Please try again.');
             });
+        }
 
+        // Filter change
+        $form.on('change', 'select', function () {
+            loadDebtors($form.attr('action') || window.location.pathname + '?' + $form.serialize());
         });
 
-        // Retry a failed tab request
-        $(document).on('click', '.retry-tab', function () {
-            const activeTab = $('#billingTabs .nav-link.active');
-            const target = activeTab.attr('data-bs-target');
-
-            delete loadedTabs[target];
-            activeTab.trigger('shown.bs.tab');
+        // Pagination links (the container is replaced, so delegate from document)
+        $(document).on('click', '#debtorsTableContainer .pagination a', function (e) {
+            e.preventDefault();
+            loadDebtors($(this).attr('href'));
         });
-
-        // After a modal save that asked for a refresh (authorise / transfer a bill),
-        // swap the content of the currently active billing tab. This keeps the
-        // bills awaiting review / insurance bills lists in sync without a reload.
-        $(document).on('global-modal:saved', function (e, payload) {
-            const $container = payload && payload.target ? $(payload.target).first() : $();
-            const pane = $container.closest('.tab-pane');
-            const paneId = pane.attr('id');
-            const billingTabIds = ['debtors', 'creditors', 'insurance-debtors', 'review', 'insurance-bills', 'proforma', 'refunds'];
-            const isBillingTabPane = billingTabIds.includes(paneId);
-
-            if (isBillingTabPane) {
-                const tabButton = $('#billingTabs button[data-bs-target="#' + paneId + '"]');
-                const remoteUrl = tabButton.data('remote');
-
-                if (remoteUrl) {
-                    $.get(remoteUrl, function (html) {
-                        $container.html(html);
-                    });
-                }
-                return;
-            }
-
-            // Modals opened outside of a billing tab keep their own refresh behaviour.
-            if (payload && payload.form && payload.form.attr && payload.form.attr('id') === 'authorize-transfer-form') {
-                window.location.reload();
-            }
-        });
-
     });
 </script>
 @endpush

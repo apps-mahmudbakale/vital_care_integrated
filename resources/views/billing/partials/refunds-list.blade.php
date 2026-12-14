@@ -77,7 +77,7 @@
 
 <script>
     (function () {
-        const $container = $('#refunds .remote-tab-content');
+        const $container = $('#refunds');
 
         $container.off('click.refunds', '.refund-action-btn').on('click.refunds', '.refund-action-btn', function () {
             const btn = $(this);
@@ -96,15 +96,6 @@
                             window.notifyFromPayload(res.notify);
                         } else if (res && res.notify && window.toastr) {
                             toastr[res.notify.type || 'success'](res.notify.message || 'Done');
-                        }
-
-                        const tabBtn = $('#billingTabs button[data-bs-target="#refunds"]');
-                        const remoteUrl = tabBtn.data('remote');
-                        if (remoteUrl) {
-                            $container.html('<div class="billing-loading"><div class="spinner-border text-success" role="status"></div><span>Loading content...</span></div>');
-                            $.get(remoteUrl, function (html) {
-                                $container.html(html);
-                            });
                         }
                     },
                     error: function (xhr) {

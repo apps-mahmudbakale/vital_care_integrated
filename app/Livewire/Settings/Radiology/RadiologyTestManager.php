@@ -2,14 +2,17 @@
 
 namespace App\Livewire\Settings\Radiology;
 
+use App\Imports\RadiologyTestsImport;
 use App\Models\RadiologyCategory;
 use App\Models\RadiologyTest;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
 
 class RadiologyTestManager extends Component
 {
-    use WithPagination;
+    use WithFileUploads, WithPagination;
 
     protected $paginationTheme = 'bootstrap';
 
@@ -19,16 +22,26 @@ class RadiologyTestManager extends Component
     public $description;
     public $template;
 
-    public $search = '';
-    public $editingId = null;
-    public $deletingId = null;
+    public string $search = '';
+    public ?int $editingId = null;
+    public ?int $deletingId = null;
+
+    // Import
+    public $excelFile;
+    public bool $isImporting = false;
+    public array $importSummary = [
+        'created'            => 0,
+        'updated'            => 0,
+        'categories_created' => 0,
+        'failures'           => [],
+    ];
 
     protected $rules = [
         'radiology_category_id' => 'required|exists:radiology_categories,id',
-        'name' => 'required|min:2|max:255',
-        'price' => 'required|numeric|min:0',
+        'name'        => 'required|min:2|max:255',
+        'price'       => 'required|numeric|min:0',
         'description' => 'nullable|string',
-        'template' => 'nullable|string',
+        'template'    => 'nullable|string',
     ];
 
     public function updatedSearch()
@@ -111,6 +124,48 @@ class RadiologyTestManager extends Component
         $this->template = '';
         $this->editingId = null;
         $this->resetErrorBag();
+    }
+
+    public function importExcel(): void
+    {
+        $this->validateOnly('excelFile', [
+            'excelFile' => 'required|file|mimes:xlsx,xls,csv|max:10240',
+        ]);
+
+        $this->isImporting = true;
+
+        try {
+            $import = new RadiologyTestsImport();
+            Excel::import($import, $this->excelFile->getRealPath());
+
+            $this->importSummary = [
+                'created'            => $import->getCreated(),
+                'updated'            => $import->getUpdated(),
+                'categories_created' => $import->getCategoriesCreated(),
+                'failures'           => $import->getFailures(),
+            ];
+
+            $this->excelFile = null;
+            $this->resetPage();
+
+            $this->dispatch('notify', [
+                'type'    => 'success',
+                'message' => sprintf(
+                    'Radiology tests imported: %d created, %d updated, %d categories created.',
+                    $this->importSummary['created'],
+                    $this->importSummary['updated'],
+                    $this->importSummary['categories_created'],
+                ),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+            $this->dispatch('notify', [
+                'type'    => 'error',
+                'message' => 'Import failed. Please check the file and try again.',
+            ]);
+        } finally {
+            $this->isImporting = false;
+        }
     }
 
     public function render()

@@ -23,6 +23,7 @@ use App\Services\Billing\BillQueryService;
 use App\Services\Billing\SponsorSettlementService;
 use App\Services\ServiceRequestHandler;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class BillingController extends Controller
 {
@@ -35,6 +36,17 @@ class BillingController extends Controller
    */
   public function index(Request $request)
   {
+    DB::statement('SET SESSION group_concat_max_len = 1000000');
+    $debtors = Billing::outstandingByPatient($request->only(['branch_id', 'patient_id', 'plan_id']))
+                ->toBase()               // plain rows, no model hydration for aggregate data
+                ->paginate(20)
+                ->withQueryString();
+
+            // AJAX refresh returns only the table partial
+            if ($request->ajax()) {
+                return view('billing.partials.debtor-table', compact('debtors'));
+            }
+
     $billings = Billing::with(['patient.user', 'user'])->latest()->paginate(20);
 
     $filters = $request->only(['branch_id', 'patient_id', 'plan_id', 'page']);
@@ -46,24 +58,65 @@ class BillingController extends Controller
       'page' => $request->input('creditor_page'),
     ];
 
+    // Outstanding insurance sponsor balances for the Insurance Debtors tab.
+    $debtorSummary = array_values(array_filter(
+      $this->bills->planSummary(),
+      fn (array $row) => ($row['balance'] ?? 0) > 0,
+    ));
+
+    $selectedPlan = $request->filled('plan_id') ? HmoPlan::find((int) $request->input('plan_id')) : null;
+
+    // Proforma (quotation) invoices for sponsors with outstanding balances.
+    $proformas = collect($this->buildProformas());
+
+    // Refunds awaiting approval.
+    $refunds = RefundRequest::with(['patient.user', 'requester'])
+      ->where('status', RefundRequest::STATUS_PENDING)
+      ->latest()
+      ->paginate(20);
+
+    // Bills awaiting review tab data.
+    $reviewFilters = [];
+    $reviewSummary = $this->bills->totals(BillQueryService::MODE_REVIEW, $reviewFilters);
+    $reviewBillings = $this->bills->paginate(BillQueryService::MODE_REVIEW, $reviewFilters);
+    $reviewFilterOptions = ['plans' => $this->bills->plans(), 'categories' => $this->bills->categories()];
+    $reviewFilterAction = $request->url();
+
+    // Insurance bills tab data.
+    $insuranceBillsFilters = [];
+    $insuranceBillsSummary = $this->bills->totals(BillQueryService::MODE_INSURANCE, $insuranceBillsFilters);
+    $insuranceBills = $this->bills->paginate(BillQueryService::MODE_INSURANCE, $insuranceBillsFilters);
+    $insuranceBillsFilterOptions = ['plans' => $this->bills->plans(), 'categories' => $this->bills->categories()];
+    $insuranceBillsFilterAction = $request->url();
+
     return view('billing.index', [
+    'debtors'  => $debtors,
+                'branches' => Branch::orderBy('name')->get(['id', 'name']),
+                'plans'    => HmoPlan::orderBy('name')->get(['id', 'name']),
+                'patients' => Patient::with('user:id,firstname,lastname')->get(['id', 'user_id', 'hospital_no']),
       'billings' => $billings,
-      // Cynox's /billing/debtors/private equivalent.
-      'debtors' => $this->bills->privateDebtors($filters),
       // Patient wallet credits plus sponsor plans in credit.
       'creditors' => $this->bills->creditors($creditorFilters),
-      'branches' => Branch::orderBy('name')->get(),
-      'patients' => Patient::with('user')->get()->sortBy(
-        fn (Patient $patient) => strtolower(trim(($patient->user->firstname ?? '') . ' ' . ($patient->user->lastname ?? '')))
-      )->values(),
-      'plans' => HmoPlan::orderBy('name')->get(),
       'newPaymentUrl' => route('app.billing.new-payment'),
-      'billingTabUrls' => [
-        'insurance-debtors' => route('app.insurance.debtors.tab'),
-        'review' => route('app.insurance.bills.tab', ['mode' => BillQueryService::MODE_REVIEW]),
-        'insurance-bills' => route('app.insurance.bills.tab', ['mode' => BillQueryService::MODE_INSURANCE]),
-        'refunds' => route('app.billing.refunds'),
-      ],
+      // Insurance Debtors tab (Cynox-style outstanding sponsor balances).
+      'debtorSummary' => $debtorSummary,
+      'selectedPlan' => $selectedPlan,
+      // Bills awaiting review tab data.
+      'reviewSummary' => $reviewSummary,
+      'reviewFilterAction' => $reviewFilterAction,
+      'reviewFilterOptions' => $reviewFilterOptions,
+      'reviewFilters' => $reviewFilters,
+      'reviewBillings' => $reviewBillings,
+      // Insurance bills tab data.
+      'insuranceBillsSummary' => $insuranceBillsSummary,
+      'insuranceBillsFilterAction' => $insuranceBillsFilterAction,
+      'insuranceBillsFilterOptions' => $insuranceBillsFilterOptions,
+      'insuranceBillsFilters' => $insuranceBillsFilters,
+      'insuranceBills' => $insuranceBills,
+      // Proforma invoices for sponsors with outstanding balances.
+      'proformas' => $proformas,
+      // Refunds awaiting approval.
+      'refunds' => $refunds,
     ]);
   }
 
@@ -151,9 +204,9 @@ class BillingController extends Controller
   public function paymentForm($ref)
   {
       $itemIds = request('items') ? explode(',', request('items')) : [];
-      
+
       $query = Billing::query()->unsettled();
-      
+
       if (!empty($itemIds)) {
           $query->whereIn('id', $itemIds);
       } elseif ($ref !== 'bulk') {
@@ -163,7 +216,7 @@ class BillingController extends Controller
       }
 
       $items = $query->get();
-      
+
       if ($items->isEmpty()) {
           return redirect()->back()->with('error', 'Selected items are already paid or invalid.');
       }
@@ -175,7 +228,7 @@ class BillingController extends Controller
       $walletBalance = $patient?->wallet?->balance ?? 0;
       $creditAvailable = $patient?->wallet?->available_credit ?? 0;
       $creditExpiry = $patient?->wallet?->credit_expires_at;
-      
+
       return view('billing.payment', compact('amount', 'items', 'billing', 'ref', 'cashpoints', 'walletBalance', 'creditAvailable', 'creditExpiry'));
   }
 
@@ -254,9 +307,9 @@ class BillingController extends Controller
   public function receipt($ref)
   {
       $itemIds = request('items') ? explode(',', request('items')) : [];
-      
+
       $query = Billing::query();
-      
+
       if (!empty($itemIds)) {
           $query->whereIn('id', $itemIds);
       } elseif ($ref !== 'bulk') {
@@ -264,9 +317,9 @@ class BillingController extends Controller
       } else {
            return redirect()->back()->with('error', 'No items selected for receipt.');
       }
-      
+
       $items = $query->get();
-      
+
       if ($items->isEmpty()) {
           return redirect()->back()->with('error', 'No items found for receipt.');
       }
@@ -274,26 +327,26 @@ class BillingController extends Controller
       $billing = $items->first();
       $amount = $items->sum(fn (Billing $b) => (float) ($b->payable_amount ?? $b->amount));
       $payment = Payment::where('bill_ref', $ref)->latest()->first();
-      
+
       // If payment not found by ref (e.g. bulk), assume full amount paid or try to find by item's ref
       if (!$payment && $billing->bill_ref) {
            $payment = Payment::where('bill_ref', $billing->bill_ref)->latest()->first();
       }
-      
+
       return view('billing.receipt', compact('items', 'billing', 'amount', 'payment', 'ref'));
   }
 
   public function invoice($ref)
   {
       $itemIds = request('items') ? explode(',', request('items')) : [];
-      
+
       // For invoice, we might want to allow passing specific IDs from different refs if needed,
       // but usually invoices are per ref. However, based on the request, we can select items.
       // If we are coming from patient profile with "bulk" selection, $ref might be 'bulk' or a specific one.
       // If 'bulk', we rely solely on itemIds.
-      
+
       $query = Billing::query();
-      
+
       if (!empty($itemIds)) {
           $query->whereIn('id', $itemIds);
       } elseif ($ref !== 'bulk') {
@@ -301,16 +354,16 @@ class BillingController extends Controller
       } else {
            return redirect()->back()->with('error', 'No items selected for invoice.');
       }
-      
+
       $items = $query->get();
-      
+
       if ($items->isEmpty()) {
           return redirect()->back()->with('error', 'No items found.');
       }
 
       $billing = $items->first();
       $amount = $items->sum(fn (Billing $b) => (float) ($b->payable_amount ?? $b->amount));
-      
+
       return view('billing.invoice', compact('items', 'billing', 'amount', 'ref'));
   }
 
@@ -460,6 +513,21 @@ class BillingController extends Controller
     ]);
   }
 
+  /**
+   * Proforma (quotation) invoices for sponsors with outstanding balances.
+   *
+   * Layout-free content for the billing screen's "Pro Forma Invoices" tab. A
+   * proforma is raised whenever a sponsor plan still owes money (Plan.balance >
+   * 0); the outstanding covered share becomes the quotation amount.
+   */
+  public function proformas(Request $request)
+  {
+      return view('billing.partials.proforma-list', [
+          'proformas' => collect($this->buildProformas()),
+          'plans' => $this->bills->plans(),
+      ]);
+  }
+
   public function refunds(Request $request)
   {
       $refunds = RefundRequest::with(['patient.user', 'requester'])
@@ -539,5 +607,31 @@ class BillingController extends Controller
       return response()->json([
           'notify' => ['type' => 'success', 'message' => 'Refund has been declined.'],
       ]);
+  }
+
+  /**
+   * Proforma (quotation) invoices for sponsors with outstanding balances.
+   */
+  private function buildProformas(): array
+  {
+      $summary = array_values(array_filter(
+          $this->bills->planSummary(),
+          fn (array $row) => ($row['balance'] ?? 0) > 0,
+      ));
+
+      return collect($summary)->map(function (array $row) {
+          $plan = $row['plan'];
+
+          return [
+              'plan_id' => $row['plan_id'],
+              'plan_name' => $plan?->name ?? 'Unknown plan',
+              'bills' => (int) $row['bills'],
+              'covered' => (float) $row['covered'],
+              'payable' => (float) $row['payable'],
+              'paid' => (float) $row['paid'],
+              'balance' => (float) $row['balance'],
+              'quote_no' => 'PF-' . $row['plan_id'],
+          ];
+      })->values()->all();
   }
 }

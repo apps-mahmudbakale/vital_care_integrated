@@ -19,7 +19,7 @@
                             <div class="col-md-4">
                                 <label class="form-label" for="firstname">First Name <span
                                         class="text-danger">*</span></label>
-                                <input type="text" name="firstname" value="{{ old('firstname') ?? $data->first_name }}" id="firstname"
+                                <input type="text" name="firstname" value="{{ old('firstname') ?? $data->firstname }}" id="firstname"
                                     class="form-control @error('firstname') is-invalid @enderror" placeholder="First Name">
                                 @if ($errors->has('firstname'))
                                     <div class="text-danger">
@@ -29,13 +29,13 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label" for="middlename">Middle Name</label>
-                                <input type="text" name="middlename" value="{{ old('middlename') ?? $data->middle_name }}" id="middlename"
+                                <input type="text" name="middlename" value="{{ old('middlename') ?? $data->middlename }}" id="middlename"
                                     class="form-control" placeholder="Midddle Name">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label" for="lastname">Last Name <span
                                         class="text-danger">*</span></label>
-                                <input type="text" name="lastname" value="{{ old('lastname') ??  $data->last_name }}" id="lastname"
+                                <input type="text" name="lastname" value="{{ old('lastname') ??  $data->lastname }}" id="lastname"
                                     class="form-control  @error('lastname') is-invalid @enderror" placeholder="Last Name">
                                 @if ($errors->has('lastname'))
                                     <div class="text-danger">
@@ -316,96 +316,92 @@
                                     </div>
                                 @endif
                             </div>
-                            @if (app(App\Settings\SystemSettings::class)->insurance_billers)
-                                {{-- ── Insurance / HMO Section ──────────────────────────────────────── --}}
-                                <div class="col-12 mt-2 mb-1">
-                                    <h6 class="text-muted fw-semibold border-bottom pb-2">
-                                        <i class="ti tabler-shield-check me-1"></i> Insurance / HMO
-                                    </h6>
-                                </div>
 
-                                {{-- Step 1: Insurance Provider (HMO Group) --}}
-                                <div class="col-md-4"
-                                     x-data="{
-                                        groupId: '{{ old('hmo_id') ?? '' }}',
-                                        planId: '{{ old('hmo_plan_id') ?? '' }}',
-                                        groups: {{ $hmoGroups->map(fn($g) => [
-                                            'id'    => $g->id,
-                                            'name'  => $g->name,
-                                            'plans' => $g->plans->map(fn($p) => ['id' => $p->id, 'name' => $p->name])->values(),
-                                        ])->values()->toJson() }},
-                                        get filteredPlans() {
-                                            if (!this.groupId) return [];
-                                            const g = this.groups.find(g => g.id == this.groupId);
-                                            return g ? g.plans : [];
-                                        },
-                                        changeGroup() {
-                                            this.planId = '';
-                                        }
-                                     }"
-                                     x-on:change-group.window="groupId = $event.detail; planId = ''">
-                                    <label class="form-label" for="hmo_group_select">Insurance Provider</label>
-                                    <select id="hmo_group_select"
-                                            name="hmo_id"
-                                            class="form-control"
-                                            x-model="groupId"
-                                            x-on:change="changeGroup()">
-                                        <option value="">-- Select Provider --</option>
-                                        <template x-for="group in groups" :key="group.id">
-                                            <option :value="group.id" x-text="group.name"></option>
-                                        </template>
-                                    </select>
+@if (app(App\Settings\SystemSettings::class)->insurance_billers)
+    <div class="col-12 mt-2 mb-1">
+        <h6 class="text-muted fw-semibold border-bottom pb-2">
+            <i class="ti tabler-shield-check me-1"></i>
+            HMO Information
+        </h6>
+    </div>
 
-                                    {{-- Step 2: Plan (filtered by group) --}}
-                                    <label class="form-label mt-3" for="hmo_plan_id">Insurance Plan</label>
-                                    <select id="hmo_plan_id"
-                                            name="hmo_plan_id"
-                                            class="form-control"
-                                            x-model="planId"
-                                            :disabled="!groupId">
-                                        <option value="">-- Select Plan --</option>
-                                        <template x-for="plan in filteredPlans" :key="plan.id">
-                                            <option :value="plan.id" x-text="plan.name"></option>
-                                        </template>
-                                    </select>
-                                    <small class="text-muted" x-show="!groupId">Select a provider first to see available plans.</small>
-                                </div>
+    {{-- Active Plan --}}
+    <div class="col-md-1">
+        <div class="form-check mt-4">
+            <input type="checkbox"
+                   name="hmo_is_active"
+                   id="hmo_is_active"
+                   value="1"
+                   class="form-check-input"
+                   {{ old('hmo_is_active', 1) ? 'checked' : '' }}>
+            <label class="form-check-label text-nowrap" for="hmo_is_active">
+                Active
+            </label>
+        </div>
+    </div>
 
-                                <div class="col-md-4">
-                                    <label class="form-label" for="dependent">Dependent?</label>
-                                    <select name="dependent" id="dependent" class="form-control">
-                                        <option value="No" {{ old('dependent', 'No') == 'No' ? 'selected' : '' }}>No</option>
-                                        <option value="Yes" {{ old('dependent') == 'Yes' ? 'selected' : '' }}>Yes</option>
-                                    </select>
-                                </div>
+    {{-- Default Plan --}}
+    <div class="col-md-1">
+        <div class="form-check mt-4">
+            <input type="checkbox"
+                   name="hmo_is_default"
+                   id="hmo_is_default"
+                   value="1"
+                   class="form-check-input"
+                   {{ old('hmo_is_default') ? 'checked' : '' }}>
+            <label class="form-check-label text-nowrap" for="hmo_is_default">
+                Default
+            </label>
+        </div>
+    </div>
 
-                                <div class="col-md-4">
-                                    <label class="form-label" for="principal_id">Principal ID</label>
-                                    <input type="text" name="principal_id" id="principal_id"
-                                           value="{{ old('principal_id') }}"
-                                           class="form-control" placeholder="HMO Principal ID">
-                                </div>
+    {{-- HMO Plan --}}
+    <div class="col-md-3">
+        <label class="form-label" for="hmo_plan_id">HMO Plan</label>
+        <select name="hmo_plan_id" id="hmo_plan_id" class="form-control">
+            <option value="">Select Plan</option>
+            @foreach ($hmoPlans as $plan)
+                <option value="{{ $plan->id }}"
+                    {{ (old('hmo_plan_id', $defaultPlan?->id)) == $plan->id ? 'selected' : '' }}>
+                    {{ $plan->name }}
+                </option>
+            @endforeach
+        </select>
+    </div>
 
-                                <div class="col-md-4">
-                                    <label class="form-label" for="member_no">Member No.</label>
-                                    <input type="text" name="member_no" id="member_no"
-                                           value="{{ old('member_no') }}"
-                                           class="form-control" placeholder="HMO Membership Number">
-                                </div>
+    {{-- Principal ID --}}
+    <div class="col-md-3">
+        <label class="form-label" for="principal_id">Principal ID</label>
+        <input type="text"
+               name="principal_id"
+               id="principal_id"
+               value="{{ old('principal_id') }}"
+               class="form-control"
+               placeholder="Principal ID">
+    </div>
 
-                                <div class="col-md-8">
-                                    <label class="form-label" for="plan_validity_range">Plan Validity Period</label>
-                                    <input type="text" id="plan_validity_range" class="form-control"
-                                           placeholder="Select start and end date">
-                                    <input type="hidden" name="plan_valid_from" id="plan_valid_from"
-                                           value="{{ old('plan_valid_from') }}">
-                                    <input type="hidden" name="plan_valid_to" id="plan_valid_to"
-                                           value="{{ old('plan_valid_to') }}">
-                                    <small class="text-muted">Single-day range = same start and end date. Clear to leave both blank (no expiry).</small>
-                                    @error('plan_valid_from') <div class="text-danger small">{{ $message }}</div> @enderror
-                                    @error('plan_valid_to') <div class="text-danger small">{{ $message }}</div> @enderror
-                                </div>
-                            @endif
+    {{-- Enrollee ID --}}
+    <div class="col-md-2">
+        <label class="form-label" for="enrollee_id">Enrollee ID</label>
+        <input type="text"
+               name="enrollee_id"
+               id="enrollee_id"
+               value="{{ old('enrollee_id') }}"
+               class="form-control"
+               placeholder="Enrollee ID">
+    </div>
+
+    {{-- Expiry Date --}}
+    <div class="col-md-2">
+        <label class="form-label" for="hmo_expiry_date">Expiry Date</label>
+        <input type="date"
+               name="hmo_expiry_date"
+               id="hmo_expiry_date"
+               value="{{ old('hmo_expiry_date') }}"
+               class="form-control">
+    </div>
+@endif
+
                         </div>
                         <div class="pt-4">
                             <button type="submit" class="btn btn-primary me-sm-2 me-1">Submit</button>

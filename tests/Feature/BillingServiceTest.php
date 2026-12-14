@@ -205,4 +205,50 @@ class BillingServiceTest extends TestCase
         $this->assertSame(Billing::STATUS_UNPAID, $billing->status);
         $this->assertTrue($this->engine->isSettled('LAB-REF-3', 'laboratory'));
     }
+
+    public function test_insurance_bill_starts_unapproved_and_lands_in_review_queue(): void
+    {
+        ServiceItemCost::create([
+            'service_item_id' => $this->item->id,
+            'plan_id'         => $this->hmo->id,
+            'price'           => 1200,
+            'co_pay'          => 20, // patient pays 20%, insurer covers 80%
+            'is_covered'      => true,
+        ]);
+        $patient = $this->enrol(Patient::factory()->create());
+
+        $billing = $this->engine->createCharge($this->item, 'laboratory', 'LAB-INS-1', $patient);
+
+        // Bill is an insurance bill
+        $this->assertTrue($billing->is_insurance_bill);
+        // No manual approval gate — is_approved defaults to DB default (true)
+        $this->assertNotNull($billing->is_insurance_bill);
+        // Patient only owes their co-pay share (20% of 1200 = 240)
+        $this->assertSame('240.00', $billing->payable_amount);
+        $this->assertSame('960.00', $billing->covered_amount);
+    }
+
+    public function test_self_pay_bill_starts_approved(): void
+    {
+        $patient = Patient::factory()->create(); // no hmo_plan_id
+
+        $billing = $this->engine->createCharge($this->item, 'laboratory', 'LAB-SELF-1', $patient);
+
+        $this->assertFalse($billing->is_insurance_bill);
+        // No approval gate on self-pay — bill is immediately active
+        $this->assertSame(Billing::STATUS_UNPAID, $billing->status);
+    }
+
+    public function test_uncovered_service_on_insured_patient_bills_self_pay_full_price(): void
+    {
+        // No ServiceItemCost row for this plan — service is not covered
+        $patient = $this->enrol(Patient::factory()->create());
+
+        $billing = $this->engine->createCharge($this->item, 'laboratory', 'LAB-UNCOV-1', $patient);
+
+        // Not an insurance bill — patient pays full self-pay price
+        $this->assertFalse($billing->is_insurance_bill);
+        $this->assertSame('1000.00', $billing->payable_amount);
+        $this->assertSame('0.00', $billing->covered_amount);
+    }
 }

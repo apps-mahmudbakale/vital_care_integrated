@@ -52,19 +52,24 @@ class InsuranceBillingController extends Controller
 
         $data = $this->pageData($request, BillQueryService::MODE_DEBTORS);
 
+
         return view('insurance.partials.debtors-tab', array_merge($data, ['debtorSummary' => $summary]));
     }
 
     /**
-     * Layout-free review/bills tab content for the billing screen.
+     * Layout-free Insurance Bills tab content for the billing screen.
      */
     public function billsTab(Request $request)
     {
-        $mode = $request->get('mode') === BillQueryService::MODE_REVIEW
-            ? BillQueryService::MODE_REVIEW
-            : BillQueryService::MODE_INSURANCE;
+        return view('insurance.partials.bills-tab', $this->pageData($request, BillQueryService::MODE_INSURANCE));
+    }
 
-        return view('insurance.partials.bills-tab', $this->pageData($request, $mode));
+    /**
+     * Layout-free Bills Awaiting Review tab content for the billing screen.
+     */
+    public function reviewTab(Request $request)
+    {
+        return view('insurance.partials.bills-review-tab', $this->pageData($request, BillQueryService::MODE_REVIEW));
     }
 
     /**
@@ -260,4 +265,37 @@ class InsuranceBillingController extends Controller
             'isReview' => $mode === BillQueryService::MODE_REVIEW,
         ];
     }
+
+
+/**
+ * Display all services received by patients under insurance.
+ */
+public function servicesReport(Request $request)
+{
+    $filters = $request->only([
+        'plan_id',
+        'patient_id',
+        'category',
+        'start',
+        'stop',
+        'approval',
+        'status',
+        'search',
+    ]);
+
+    $report = $this->bills->insuranceServicesReport(
+        $filters,
+        50
+    );
+
+    return view('insurance.services-report', array_merge(
+        $report,
+        [
+            'filters' => $filters,
+            'plans' => $this->bills->plans(),
+            'categories' => $this->bills->categories(),
+        ]
+    ));
+}
+
 }

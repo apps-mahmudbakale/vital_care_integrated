@@ -13,6 +13,7 @@ class Ward extends Model
         'name',
         'location',
         'description',
+        'nursing_charge',
     ];
 
     public function beds()

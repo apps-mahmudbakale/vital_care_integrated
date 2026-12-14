@@ -9,7 +9,7 @@ use App\Models\Scopes\BranchScope;
 class PatientController extends Controller
 {
     /**
-     * AJAX: search patients by name or hospital number (JSON).
+     * AJAX: search patients by name, hospital number or phone (JSON).
      */
     public function search(Request $request)
     {
@@ -19,11 +19,18 @@ class PatientController extends Controller
             return response()->json([]);
         }
 
+        $like = "%{$q}%";
+
         $patients = \App\Models\Patient::with('user')
-            ->where(function ($query) use ($q) {
-                $query->where('hospital_no', 'like', "%$q%")
-                    ->orWhereHas('user', fn ($u) => $u->where('firstname', 'like', "%$q%")
-                        ->orWhere('lastname', 'like', "%$q%"));
+            ->where(function ($query) use ($like) {
+                $query->where('hospital_no', 'like', $like)
+                      ->orWhere('phone', 'like', $like)
+                      ->orWhereHas('user', fn ($u) => $u
+                          ->where('firstname', 'like', $like)
+                          ->orWhere('lastname', 'like', $like)
+                          ->orWhere('phone', 'like', $like)
+                          ->orWhereRaw("CONCAT(firstname, ' ', lastname) LIKE ?", [$like])
+                      );
             })
             ->orderByDesc('id')
             ->limit(50)
@@ -32,6 +39,7 @@ class PatientController extends Controller
                 'id'          => $patient->id,
                 'name'        => $patient->user?->FullName(),
                 'hospital_no' => $patient->hospital_no,
+                'phone'       => $patient->phone ?? $patient->user?->phone,
             ]);
 
         return response()->json($patients);
@@ -59,9 +67,9 @@ class PatientController extends Controller
         // Data placeholder for pre-filling, e.g. from a temporary registration
         $data = request('temp_id') ? \App\Models\Patient::find(request('temp_id')) : (object)[
             'id' => '',
-            'first_name' => '',
-            'middle_name' => '',
-            'last_name' => '',
+            'firstname' => '',
+            'middlename' => '',
+            'lastname' => '',
             'email' => '',
             'phone' => '',
             'gender' => '',
@@ -69,12 +77,22 @@ class PatientController extends Controller
             'religion_id' => '',
             'marital_status' => '',
             'occupation' => '',
+            'tribe' => '',
+            'disability' => '',
             'state_of_residence' => '',
             'lga_of_residence' => '',
             'residential_address' => '',
+            'next_of_kin_name' => '',
+            'next_of_kin_relationship' => '',
+            'next_of_kin_phone' => '',
+            'next_of_kin_address' => '',
         ];
 
-        return view('patients.create', compact('settings', 'religions', 'hmoGroups', 'hmoPlans', 'states', 'data'));
+        // Resolve the default plan so the create form pre-selects it
+        $defaultPlan = \App\Models\HmoPlan::where('is_default', true)->first()
+            ?? \App\Models\HmoPlan::where('is_insurance', false)->orderBy('id')->first();
+
+        return view('patients.create', compact('settings', 'religions', 'hmoGroups', 'hmoPlans', 'states', 'data', 'defaultPlan'));
     }
 
     public function store(Request $request)
@@ -165,8 +183,9 @@ class PatientController extends Controller
             'next_of_kin_relationship' => $validated['next_of_kin_relationship'],
             'next_of_kin_phone' => $validated['next_of_kin_phone'],
             'next_of_kin_address' => $validated['next_of_kin_address'],
-            'hmo_id' => $validated['hmo_id'] ?? null,
-            'hmo_plan_id' => $validated['hmo_plan_id'] ?? null,
+            'hmo_id'      => $validated['hmo_id'] ?? null,
+            // If no plan was selected, assign the default plan automatically
+            'hmo_plan_id' => $validated['hmo_plan_id'] ?? \App\Models\HmoPlan::where('is_default', true)->value('id'),
             'dependent' => $validated['dependent'] ?? null,
             'principal_id' => $validated['principal_id'] ?? null,
             'member_no' => $validated['member_no'] ?? null,
@@ -226,11 +245,14 @@ class PatientController extends Controller
             'next_of_kin_phone' => 'required|string|max:255',
             'next_of_kin_address' => 'required|string',
             'hmo_plan_id' => 'nullable|exists:hmo_plans,id',
+            'hmo_id' => 'nullable|exists:hmo_groups,id',
             'dependent' => 'nullable|string',
             'principal_id' => 'nullable|string',
             'member_no' => 'nullable|string|max:255',
+            'enrollee_id' => 'nullable|string|max:255',
             'plan_valid_from' => 'nullable|date',
             'plan_valid_to' => 'nullable|date|after_or_equal:plan_valid_from',
+            'hmo_expiry_date' => 'nullable|date',
         ]);
 
         $patient->user->update([
@@ -260,9 +282,9 @@ class PatientController extends Controller
             'hmo_id' => $validated['hmo_id'] ?? null,
             'dependent' => $validated['dependent'] ?? null,
             'principal_id' => $validated['principal_id'] ?? null,
-            'member_no' => $validated['member_no'] ?? null,
+            'member_no' => $validated['enrollee_id'] ?? $validated['member_no'] ?? null,
             'plan_valid_from' => $validated['plan_valid_from'] ?? null,
-            'plan_valid_to' => $validated['plan_valid_to'] ?? null,
+            'plan_valid_to' => $validated['plan_valid_to'] ?? $validated['hmo_expiry_date'] ?? null,
         ]);
 
         return redirect()->route('app.patients.show', $patient->id)->with('success', 'Patient updated successfully.');
