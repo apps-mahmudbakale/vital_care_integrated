@@ -11,8 +11,13 @@ class ServiceItem extends Model
     protected $fillable = [
         'description',
         'category',
+        'is_primary',
         'serviceable_type',
         'serviceable_id',
+    ];
+
+    protected $casts = [
+        'is_primary' => 'boolean',
     ];
 
     public function serviceable(): MorphTo

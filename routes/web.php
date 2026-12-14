@@ -423,6 +423,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::post('plan-services/{plan}/import', [PlanServiceController::class, 'import'])->name('plan-services.import');
         Route::post('plan-services/bulk-increment', [PlanServiceController::class, 'bulkIncrement'])->name('plan-services.bulk-increment');
         Route::post('plan-services/bulk-copay', [PlanServiceController::class, 'bulkCopay'])->name('plan-services.bulk-copay');
+        Route::post('plan-services/load-all', [PlanServiceController::class, 'loadAllServices'])->name('plan-services.load-all');
         Route::put('plan-services/{cost}', [PlanServiceController::class, 'update'])->name('plan-services.update')->where('cost', '[0-9]+');
         Route::get('plan-services/create-modal', [PlanServiceController::class, 'createModal'])->name('plan-services.create-modal');
         Route::get('plan-services/table/{category}', [PlanServiceController::class, 'table'])

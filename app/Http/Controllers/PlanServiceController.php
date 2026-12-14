@@ -386,6 +386,7 @@ class PlanServiceController extends Controller
             'serviceable_id' => 'nullable|integer',
             'description'    => 'required_without:serviceable_id|nullable|string|max:255',
             'price'          => 'nullable|numeric|min:0',
+            'is_primary'     => 'nullable|boolean',
         ]);
 
         $category      = $validated['category'];
@@ -407,6 +408,13 @@ class PlanServiceController extends Controller
                 'serviceable_type' => null,
                 'serviceable_id'   => null,
             ]);
+        }
+
+        // The modal always submits is_primary (hidden 0 + checkbox 1); other
+        // callers that omit it keep the item's current/default value.
+        if ($request->exists('is_primary')) {
+            $item->is_primary = $request->boolean('is_primary');
+            $item->save();
         }
 
         // Always seed a self-pay cost record
@@ -543,6 +551,93 @@ class PlanServiceController extends Controller
         }
 
         return redirect()->back()->with('success', "Co-pay set to {$validated['co_pay']}% for all {$validated['category']} services.");
+    }
+
+    /**
+     * Load every catalog service onto a plan: ensures each serviceable model has
+     * a ServiceItem, then creates the missing ServiceItemCost rows priced at each
+     * service's default price (serviceable->price, falling back to the self-pay
+     * plan tariff, then 0).
+     */
+    public function loadAllServices(Request $request)
+    {
+        $validated = $request->validate([
+            'plan_id' => 'required|integer|exists:hmo_plans,id',
+        ]);
+
+        $plan = HmoPlan::findOrFail($validated['plan_id']);
+
+        $created = DB::transaction(function () use ($plan) {
+            // 1. Ensure every catalog service has a ServiceItem entry
+            foreach ($this->modelMap as $category => $modelClass) {
+                $modelClass::query()
+                    ->select('id', 'name', 'price')
+                    ->chunkById(200, function ($records) use ($modelClass, $category) {
+                        foreach ($records as $record) {
+                            ServiceItem::firstOrCreate(
+                                [
+                                    'serviceable_type' => $modelClass,
+                                    'serviceable_id'   => $record->id,
+                                ],
+                                [
+                                    'description' => $record->name ?? 'Unknown',
+                                    'category'    => $category,
+                                ]
+                            );
+                        }
+                    });
+            }
+
+            // 2. Create cost rows for items missing one on this plan
+            $onPlan = ServiceItemCost::where('plan_id', $plan->id)
+                ->pluck('service_item_id')
+                ->flip();
+
+            $defaultPlan = $this->defaultPlan();
+            $defaultPrices = $defaultPlan
+                ? ServiceItemCost::where('plan_id', $defaultPlan->id)
+                    ->pluck('price', 'service_item_id')
+                : collect();
+
+            $created = 0;
+
+            ServiceItem::with('serviceable')
+                ->whereNotIn('id', $onPlan->keys())
+                ->chunkById(200, function ($items) use (&$created, $plan, $defaultPrices) {
+                    $rows = $items->map(fn (ServiceItem $item) => [
+                        'service_item_id' => $item->id,
+                        'plan_id'         => $plan->id,
+                        'price'           => (float) ($item->serviceable?->price
+                            ?? $defaultPrices->get($item->id)
+                            ?? 0),
+                        'follow_up'       => 0,
+                        'theatre'         => 0,
+                        'anaesthesia'     => 0,
+                        'surgeon'         => 0,
+                        'other'           => 0,
+                        'co_pay'          => 100,
+                        'capitated'       => 0,
+                        'is_covered'      => 1,
+                        'created_at'      => now(),
+                        'updated_at'      => now(),
+                    ])->all();
+
+                    if ($rows) {
+                        ServiceItemCost::insert($rows);
+                        $created += count($rows);
+                    }
+                });
+
+            return $created;
+        });
+
+        $message = "Loaded {$created} service" . ($created === 1 ? '' : 's') . " onto \"{$plan->name}\" using default prices.";
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message, 'created' => $created]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     private function defaultPlan(): ?HmoPlan

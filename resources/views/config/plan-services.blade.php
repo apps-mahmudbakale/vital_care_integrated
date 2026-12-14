@@ -31,6 +31,14 @@
                         @endforeach
                     </ul>
                 </div>
+                <form method="POST" action="{{ route('app.config.plan-services.load-all') }}"
+                      onsubmit="return confirm('Load ALL catalog services onto {{ $selectedPlan->name }} using default prices? Existing prices will not be overwritten.');">
+                    @csrf
+                    <input type="hidden" name="plan_id" value="{{ $selectedPlan->id }}">
+                    <button class="btn btn-sm btn-outline-success" type="submit">
+                        <i class="ti tabler-stack-2 me-1"></i> Load All Services
+                    </button>
+                </form>
                 <button class="btn btn-sm btn-outline-primary" id="importBtn" type="button">
                     <i class="ti tabler-upload me-1"></i> Import
                 </button>
