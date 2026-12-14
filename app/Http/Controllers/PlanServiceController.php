@@ -124,6 +124,8 @@ class PlanServiceController extends Controller
             'costs' => fn ($q) => $q->where('plan_id', $plan->id),
         ])
             ->where('category', $category)
+            // Only services actually priced on this plan are listed
+            ->whereHas('costs', fn ($q) => $q->where('plan_id', $plan->id))
             ->when($search !== '', fn ($q) => $q->where('description', 'like', '%' . addcslashes($search, '%_\\') . '%'))
             ->orderBy('description')
             ->paginate(self::PER_PAGE, ['*'], $pageParam)
