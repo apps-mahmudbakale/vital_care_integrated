@@ -2,7 +2,7 @@
     <h5 class="modal-title" id="modalTitle">Make Payment for Bill #{{ $ref }}</h5>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 </div>
-<form action="{{ route('app.billing.process_payment') }}" method="POST">
+<form action="{{ route('app.billing.process_payment') }}" method="POST" id="processPaymentForm">
     @csrf
     <div class="modal-body">
         <input type="hidden" name="bill_ref" value="{{ $ref }}">
@@ -177,6 +177,70 @@
     }
 
     methodSelect?.addEventListener('change', handleMethodChange);
+})();
+</script>
+
+<script>
+(function() {
+    const form = document.getElementById('processPaymentForm');
+    if (!form) return;
+
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        const submitBtn = form.querySelector('[type="submit"]');
+        const originalHtml = submitBtn ? submitBtn.innerHTML : '';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Processing…';
+        }
+
+        fetch(form.action, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+            },
+            body: new FormData(form),
+        })
+        .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+        .then(({ ok, data }) => {
+            if (ok && data.receipt_url) {
+                const receiptWindow = window.open(data.receipt_url, '_blank');
+                if (!receiptWindow) {
+                    // Popup blocked — fall back to navigating this tab.
+                    window.location.href = data.receipt_url;
+                    return;
+                }
+                window.location.reload();
+                return;
+            }
+
+            const msg = (data.errors ? Object.values(data.errors).flat().join(' ') : null)
+                      || data.message || 'Payment failed. Please try again.';
+            const notice = document.getElementById('payment-notice');
+            const noticeText = document.getElementById('payment-notice-text');
+            if (notice && noticeText) {
+                noticeText.textContent = msg;
+                notice.className = 'alert alert-danger mb-3';
+            } else {
+                alert(msg);
+            }
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalHtml;
+            }
+        })
+        .catch(() => {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalHtml;
+            }
+            alert('Payment failed. Please try again.');
+        });
+    });
 })();
 </script>
     </div>

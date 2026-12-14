@@ -50,7 +50,8 @@ class HmoPlan extends Model
 
     public function isSelfPay(): bool
     {
-        return !$this->is_insurance;
+        // The default plan is always the self-pay plan
+        return $this->is_default || !$this->is_insurance;
     }
 
     public function servicePrices()

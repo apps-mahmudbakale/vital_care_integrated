@@ -307,6 +307,13 @@
                 headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
                 success: function(res) {
                     notifyFromPayload(res && res.notify);
+                    if (res && res.receipt_url) {
+                        const receiptWindow = window.open(res.receipt_url, '_blank');
+                        if (!receiptWindow) {
+                            window.location.href = res.receipt_url;
+                            return;
+                        }
+                    }
                     if (res && res.redirect) {
                         modal.modal('hide');
                         window.location.href = res.redirect;

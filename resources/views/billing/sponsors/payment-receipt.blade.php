@@ -83,5 +83,10 @@
             Thank you. This receipt acknowledges payment received from {{ $plan->name }}.
         </p>
     </div>
+    <script>
+        window.addEventListener('load', function () {
+            setTimeout(function () { window.print(); }, 500);
+        });
+    </script>
 </body>
 </html>
