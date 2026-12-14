@@ -12,6 +12,7 @@
     {{-- hidden fields submitted with the form --}}
     <input type="hidden" name="category"       id="addSvcCategoryHidden">
     <input type="hidden" name="serviceable_id" id="addSvcServiceableHidden">
+    <input type="hidden" name="is_primary" value="0">
 
     <div class="modal-body">
 
@@ -81,6 +82,15 @@
             <div class="form-text">Sets the self-pay / private plan price.</div>
         </div>
 
+        {{-- Primary / secondary toggle --}}
+        <div class="mb-0 d-none" id="addSvcPrimaryWrap">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="is_primary" id="addSvcIsPrimary" value="1" checked>
+                <label class="form-check-label fw-semibold" for="addSvcIsPrimary">Primary service</label>
+            </div>
+            <div class="form-text">Turn off if this is a secondary service under the plan.</div>
+        </div>
+
     </div>
 
     <div class="modal-footer">
@@ -112,6 +122,7 @@
     const descWrap        = document.getElementById('addSvcDescWrap');
     const descInput       = document.getElementById('addSvcDescription');
     const priceWrap       = document.getElementById('addSvcPriceWrap');
+    const primaryWrap     = document.getElementById('addSvcPrimaryWrap');
     const submitBtn       = document.getElementById('addSvcSubmitBtn');
 
     let debounceTimer = null;
@@ -126,6 +137,7 @@
         descInput.value   = '';
         descInput.required = false;
         priceWrap.classList.add('d-none');
+        primaryWrap.classList.add('d-none');
         submitBtn.classList.add('d-none');
         selectedBadge.classList.add('d-none');
     }
@@ -149,6 +161,7 @@
         }
 
         priceWrap.classList.remove('d-none');
+        primaryWrap.classList.remove('d-none');
         submitBtn.classList.remove('d-none');
     }
 
@@ -165,6 +178,7 @@
         if (priceInput) priceInput.value = 0;
 
         priceWrap.classList.remove('d-none');
+        primaryWrap.classList.remove('d-none');
         submitBtn.classList.remove('d-none');
     }
 
@@ -279,6 +293,7 @@
         descWrap.classList.add('d-none');
         descInput.required = false;
         priceWrap.classList.add('d-none');
+        primaryWrap.classList.add('d-none');
         submitBtn.classList.add('d-none');
 
         debounceTimer = setTimeout(() => fetchServices(q), 280);

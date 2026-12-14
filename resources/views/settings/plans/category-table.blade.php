@@ -8,7 +8,6 @@
         'theatre'     => $showProcedureCols ? 'Theatre' : null,
         'anaesthesia' => $showProcedureCols ? 'Anaesthesia' : null,
         'surgeon'     => $showProcedureCols ? 'Surgeon' : null,
-        'other'       => 'Other',
         'co_pay'      => 'Co-Pay%',
     ]);
 @endphp
@@ -86,6 +85,11 @@
                                 <input form="{{ $formId }}" type="checkbox" name="{{ $name }}" value="1"
                                        class="form-check-input" @checked($cost?->{$name} ?? $default)>
                             </div>
+                            @if($name === 'is_covered')
+                                <span class="badge mt-1 {{ $item->is_primary ? 'bg-label-primary' : 'bg-label-secondary' }}">
+                                    {{ $item->is_primary ? 'Primary' : 'Secondary' }}
+                                </span>
+                            @endif
                         </td>
                     @endforeach
                     <td>
