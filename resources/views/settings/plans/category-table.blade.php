@@ -57,8 +57,7 @@
             <tr>
                 <th>Service</th>
                 @foreach($fields as $label) <th>{{ $label }}</th> @endforeach
-                <th title="If unchecked, patient pays the self-pay price regardless of their plan.">Covered</th>
-                <th>Capitated</th>
+                <th>Type</th>
                 <th width="50">Save</th>
             </tr>
         </thead>
@@ -79,28 +78,28 @@
                                    @else step="0.01" style="width:90px;" @endif>
                         </td>
                     @endforeach
-                    @foreach(['is_covered' => true, 'capitated' => false] as $name => $default)
-                        <td class="text-center">
-                            <div class="form-check d-flex justify-content-center mb-0">
-                                <input form="{{ $formId }}" type="checkbox" name="{{ $name }}" value="1"
-                                       class="form-check-input" @checked($cost?->{$name} ?? $default)>
-                            </div>
-                            @if($name === 'is_covered')
-                                <span class="badge mt-1 {{ $item->is_primary ? 'bg-label-primary' : 'bg-label-secondary' }}">
-                                    {{ $item->is_primary ? 'Primary' : 'Secondary' }}
-                                </span>
-                            @endif
-                        </td>
-                    @endforeach
+                    <td class="text-center">
+                        <input form="{{ $formId }}" type="hidden" name="is_covered" value="{{ $cost?->is_covered ? 1 : 0 }}">
+                        <input form="{{ $formId }}" type="hidden" name="capitated" value="{{ $cost?->capitated ? 1 : 0 }}">
+                        <span class="badge {{ $item->is_primary ? 'bg-label-primary' : 'bg-label-secondary' }}">
+                            {{ $item->is_primary ? 'Primary' : 'Secondary' }}
+                        </span>
+                    </td>
                     <td>
-                        <button form="{{ $formId }}" type="submit" class="btn btn-sm btn-primary">
-                            <i class="ti tabler-device-floppy"></i>
-                        </button>
+                        <div class="d-flex gap-1">
+                            <button form="{{ $formId }}" type="submit" class="btn btn-sm btn-primary">
+                                <i class="ti tabler-device-floppy"></i>
+                            </button>
+                            <button type="submit" form="item-delete-{{ $item->id }}" class="btn btn-sm btn-outline-danger"
+                                    onclick="return confirm('Remove this service from {{ $selectedPlan->name }}?');">
+                                <i class="ti tabler-trash"></i>
+                            </button>
+                        </div>
                     </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="{{ count($fields) + 4 }}" class="text-center py-5 text-muted">
+                    <td colspan="{{ count($fields) + 3 }}" class="text-center py-5 text-muted">
                         {{ request()->filled('q') ? 'No services match your search.' : 'No ' . ($categories[$category] ?? $category) . ' services yet.' }}
                     </td>
                 </tr>
@@ -121,6 +120,11 @@
         @csrf
         @method('PUT')
         <input type="hidden" name="service_item_id" value="{{ $item->id }}">
+        <input type="hidden" name="plan_id" value="{{ $selectedPlan->id }}">
+    </form>
+    <form id="item-delete-{{ $item->id }}" method="POST" action="{{ route('app.config.plan-services.detach', $item->id) }}">
+        @csrf
+        @method('DELETE')
         <input type="hidden" name="plan_id" value="{{ $selectedPlan->id }}">
     </form>
 @endforeach

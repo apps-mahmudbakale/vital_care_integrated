@@ -20,10 +20,11 @@ class PlanLoadAllServicesTest extends TestCase
     private function act()
     {
         Permission::firstOrCreate(['name' => 'read-billing', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'read-settings', 'guard_name' => 'web']);
         $branch = Branch::factory()->create(['is_active' => true]);
         $user = User::factory()->create();
         $user->branches()->attach($branch->id);
-        $user->givePermissionTo('read-billing');
+        $user->givePermissionTo(['read-billing', 'read-settings']);
 
         return $this->actingAs($user)->withSession(['active_branch_id' => $branch->id]);
     }
@@ -122,5 +123,125 @@ class PlanLoadAllServicesTest extends TestCase
         $this->assertTrue(
             ServiceItem::where('description', 'Primary Counselling')->firstOrFail()->is_primary
         );
+    }
+
+    public function test_add_service_prices_item_onto_selected_plan(): void
+    {
+        HmoPlan::create([
+            'name' => 'Self Pay', 'is_insurance' => false, 'is_default' => true,
+        ]);
+        $plan = HmoPlan::create(['name' => 'Target Plan', 'is_insurance' => true]);
+
+        $this->act()->postJson(route('app.config.plan-services.store'), [
+            'category'    => 'consultation',
+            'description' => 'Plan Only Service',
+            'price'       => 7500,
+            'plan_id'     => $plan->id,
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $item = ServiceItem::where('description', 'Plan Only Service')->firstOrFail();
+
+        $this->assertEquals(
+            7500,
+            (float) ServiceItemCost::where('service_item_id', $item->id)
+                ->where('plan_id', $plan->id)->firstOrFail()->price
+        );
+    }
+
+    public function test_detach_removes_service_from_plan_only(): void
+    {
+        $selfPay = HmoPlan::create([
+            'name' => 'Self Pay', 'is_insurance' => false, 'is_default' => true,
+        ]);
+        $plan = HmoPlan::create(['name' => 'Target Plan', 'is_insurance' => true]);
+
+        $item = ServiceItem::create([
+            'description' => 'Removable Service',
+            'category' => 'consultation',
+        ]);
+
+        foreach ([$selfPay->id, $plan->id] as $planId) {
+            ServiceItemCost::create([
+                'service_item_id' => $item->id,
+                'plan_id' => $planId,
+                'price' => 1000,
+                'co_pay' => 100,
+            ]);
+        }
+
+        $this->act()->delete(route('app.config.plan-services.detach', $item->id), [
+            'plan_id' => $plan->id,
+        ])->assertRedirect();
+
+        // Plan row gone, self-pay row and catalogue item remain
+        $this->assertNull(
+            ServiceItemCost::where('service_item_id', $item->id)->where('plan_id', $plan->id)->first()
+        );
+        $this->assertNotNull(ServiceItem::find($item->id));
+        $this->assertNotNull(
+            ServiceItemCost::where('service_item_id', $item->id)->where('plan_id', $selfPay->id)->first()
+        );
+    }
+
+    public function test_copy_plan_overrides_target_prices_and_filters_by_category(): void
+    {
+        $source = HmoPlan::create(['name' => 'Source Plan', 'is_insurance' => true]);
+        $target = HmoPlan::create(['name' => 'Target Plan', 'is_insurance' => true]);
+
+        $itemA = ServiceItem::create(['description' => 'Svc A', 'category' => 'lab']);
+        $itemB = ServiceItem::create(['description' => 'Svc B', 'category' => 'radiology']);
+
+        ServiceItemCost::create([
+            'service_item_id' => $itemA->id, 'plan_id' => $source->id,
+            'price' => 1000, 'co_pay' => 80, 'is_covered' => true,
+        ]);
+        ServiceItemCost::create([
+            'service_item_id' => $itemB->id, 'plan_id' => $source->id,
+            'price' => 2000, 'co_pay' => 90, 'is_covered' => true,
+        ]);
+        // Target already prices Svc A differently — must be overridden
+        ServiceItemCost::create([
+            'service_item_id' => $itemA->id, 'plan_id' => $target->id,
+            'price' => 9999, 'co_pay' => 50,
+        ]);
+
+        // Copy only the lab category with a co-pay override
+        $this->act()->post(route('app.settings.plans.copy', $source->id), [
+            'target_plan_id' => $target->id,
+            'categories'     => ['lab'],
+            'co_pay'         => 25,
+        ])->assertRedirect();
+
+        $costA = ServiceItemCost::where('service_item_id', $itemA->id)->where('plan_id', $target->id)->firstOrFail();
+        $this->assertEquals(1000, (float) $costA->price);   // overridden from 9999
+        $this->assertEquals(25, (int) $costA->co_pay);      // co-pay override applied
+
+        // Radiology item was filtered out — no row created on target
+        $this->assertNull(
+            ServiceItemCost::where('service_item_id', $itemB->id)->where('plan_id', $target->id)->first()
+        );
+
+        // No new plan was created
+        $this->assertEquals(2, HmoPlan::count());
+    }
+
+    public function test_copy_plan_without_filters_copies_all_and_keeps_source_copay(): void
+    {
+        $source = HmoPlan::create(['name' => 'Source Plan', 'is_insurance' => true]);
+        $target = HmoPlan::create(['name' => 'Target Plan', 'is_insurance' => true]);
+
+        $item = ServiceItem::create(['description' => 'Svc', 'category' => 'lab']);
+        ServiceItemCost::create([
+            'service_item_id' => $item->id, 'plan_id' => $source->id,
+            'price' => 1500, 'co_pay' => 60, 'is_covered' => true,
+        ]);
+
+        $this->act()->post(route('app.settings.plans.copy', $source->id), [
+            'target_plan_id' => $target->id,
+        ])->assertRedirect();
+
+        $cost = ServiceItemCost::where('service_item_id', $item->id)->where('plan_id', $target->id)->firstOrFail();
+        $this->assertEquals(1500, (float) $cost->price);
+        $this->assertEquals(60, (int) $cost->co_pay);
     }
 }

@@ -123,6 +123,7 @@
                                             {{-- Copy --}}
                                             <li>
                                                 <a class="dropdown-item copy-plan-btn" href="#"
+                                                   data-plan-id="{{ $plan->id }}"
                                                    data-plan-name="{{ $plan->name }}"
                                                    data-copy-url="{{ route('app.settings.plans.copy', $plan->id) }}">
                                                     <i class="ti tabler-copy me-2"></i> Copy Services to…
@@ -253,16 +254,41 @@
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info small mb-3">
-                        All service pricing from <strong id="copySourceName"></strong> will be copied to a new plan.
+                        Service pricing from <strong id="copySourceName"></strong> will be copied to the plan you choose,
+                        <strong>overriding</strong> any prices already set there.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Copy To Plan <span class="text-danger">*</span></label>
+                        <select name="target_plan_id" id="copyTargetPlan" class="form-select" required>
+                            <option value="">— Select plan —</option>
+                            @foreach($plans as $target)
+                                <option value="{{ $target->id }}">{{ $target->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Categories <span class="text-muted fw-normal">(leave all unchecked for everything)</span></label>
+                        <div class="row g-1">
+                            @foreach($categories ?? [] as $catKey => $catLabel)
+                                <div class="col-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="categories[]"
+                                               value="{{ $catKey }}" id="copyCat{{ $catKey }}">
+                                        <label class="form-check-label" for="copyCat{{ $catKey }}">{{ $catLabel }}</label>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
                     </div>
                     <div class="mb-0">
-                        <label class="form-label">New Plan Name <span class="text-danger">*</span></label>
-                        <input type="text" name="name" id="copyPlanName" class="form-control" required>
+                        <label class="form-label">Co-Pay Override <span class="text-muted fw-normal">(optional, 0–100)</span></label>
+                        <input type="number" name="co_pay" class="form-control" min="0" max="100" step="1"
+                               placeholder="Keep source co-pay if empty">
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Copy &amp; Create</button>
+                    <button type="submit" class="btn btn-primary">Copy Services</button>
                 </div>
             </form>
         </div>
@@ -330,8 +356,15 @@
     document.querySelectorAll('.copy-plan-btn').forEach(btn => {
         btn.addEventListener('click', function () {
             document.getElementById('copySourceName').textContent = this.dataset.planName;
-            document.getElementById('copyPlanName').value         = this.dataset.planName + ' (Copy)';
-            document.getElementById('copyPlanForm').action        = this.dataset.copyUrl;
+            const targetSelect = document.getElementById('copyTargetPlan');
+            targetSelect.value = '';
+            [...targetSelect.options].forEach(o => {
+                o.disabled = (o.value === this.dataset.planId);
+            });
+            document.querySelectorAll('#copyPlanModal input[name="categories[]"]').forEach(cb => cb.checked = false);
+            const coPayInput = document.querySelector('#copyPlanModal input[name="co_pay"]');
+            if (coPayInput) coPayInput.value = '';
+            document.getElementById('copyPlanForm').action = this.dataset.copyUrl;
             new bootstrap.Modal(document.getElementById('copyPlanModal')).show();
         });
     });
