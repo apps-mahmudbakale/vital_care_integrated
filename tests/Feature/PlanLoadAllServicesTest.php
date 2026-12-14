@@ -244,4 +244,24 @@ class PlanLoadAllServicesTest extends TestCase
         $this->assertEquals(1500, (float) $cost->price);
         $this->assertEquals(60, (int) $cost->co_pay);
     }
+
+    public function test_plan_services_index_only_lists_items_priced_on_the_plan(): void
+    {
+        $plan = HmoPlan::create(['name' => 'Target Plan', 'is_insurance' => true]);
+
+        $onPlan = ServiceItem::create(['description' => 'On Plan Svc', 'category' => 'lab']);
+        ServiceItemCost::create([
+            'service_item_id' => $onPlan->id, 'plan_id' => $plan->id,
+            'price' => 1000, 'co_pay' => 100,
+        ]);
+
+        // Catalogue item with no cost row on this plan must not appear
+        ServiceItem::create(['description' => 'Off Plan Svc', 'category' => 'lab']);
+
+        $this->act()
+            ->get(route('app.config.plan-services.index', ['plan_id' => $plan->id]))
+            ->assertOk()
+            ->assertSee('On Plan Svc')
+            ->assertDontSee('Off Plan Svc');
+    }
 }
