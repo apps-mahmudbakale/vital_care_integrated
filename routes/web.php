@@ -398,6 +398,8 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::delete('plans/{plan}', [PlanServiceController::class, 'destroyPlan'])->name('plans.destroy');
         Route::post('plans/{plan}/copy', [PlanServiceController::class, 'copyPlan'])->name('plans.copy');
         // HMO Groups
+        Route::get('hmo-groups/create', [PlanServiceController::class, 'createGroup'])->name('hmo-groups.create');
+        Route::get('hmo-groups/{group}/edit', [PlanServiceController::class, 'editGroup'])->name('hmo-groups.edit');
         Route::post('hmo-groups', [PlanServiceController::class, 'storeGroup'])->name('hmo-groups.store');
         Route::put('hmo-groups/{group}', [PlanServiceController::class, 'updateGroup'])->name('hmo-groups.update');
         Route::delete('hmo-groups/{group}', [PlanServiceController::class, 'destroyGroup'])->name('hmo-groups.destroy');

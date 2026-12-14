@@ -59,6 +59,22 @@
                    step="0.01" min="0" placeholder="Leave blank for no limit">
         </div>
 
+        {{-- Enrollment + Max beneficiaries --}}
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label class="form-label">Enrollment Amount (₦)</label>
+                <input type="number" name="enrollment_amount" class="form-control"
+                       step="0.01" min="0" placeholder="0.00">
+                <div class="form-text">One-off fee charged when a patient enrols on this plan.</div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Max Beneficiaries</label>
+                <input type="number" name="max_no" class="form-control"
+                       min="1" step="1" placeholder="Leave blank for unlimited">
+                <div class="form-text">Maximum number of patients allowed on this plan.</div>
+            </div>
+        </div>
+
         {{-- Toggles --}}
         <div class="mb-2">
             <div class="form-check form-switch">

@@ -362,7 +362,7 @@
             <option value="">Select Plan</option>
             @foreach ($hmoPlans as $plan)
                 <option value="{{ $plan->id }}"
-                    {{ old('hmo_plan_id') == $plan->id ? 'selected' : '' }}>
+                    {{ (old('hmo_plan_id', $defaultPlan?->id)) == $plan->id ? 'selected' : '' }}>
                     {{ $plan->name }}
                 </option>
             @endforeach

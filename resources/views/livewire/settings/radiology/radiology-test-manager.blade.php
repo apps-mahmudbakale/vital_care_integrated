@@ -15,6 +15,18 @@
                         <li><a class="dropdown-item" href="javascript:void(0)" wire:click="create">
                             <i class="ti tabler-plus me-1"></i> Add Radiology Test
                         </a></li>
+                        <li>
+                            <label class="dropdown-item cursor-pointer mb-0">
+                                <i class="ti tabler-upload me-1"></i> Import from Excel
+                                <input type="file" wire:model="excelFile" accept=".xlsx,.xls,.csv" class="d-none">
+                            </label>
+                        </li>
+                        <li>
+                            <a class="dropdown-item text-muted small" href="#"
+                               onclick="event.preventDefault(); alert('Columns: name, category, price, description')">
+                                <i class="ti tabler-info-circle me-1"></i> Import format
+                            </a>
+                        </li>
                         <li><a class="dropdown-item" href="javascript:void(0)" onclick="location.reload()">
                             <i class="ti tabler-refresh me-1"></i> Refresh
                         </a></li>
@@ -22,6 +34,45 @@
                 </div>
             </div>
         </div>
+
+        {{-- Import progress / result --}}
+        @if($isImporting)
+            <div class="card-body py-2">
+                <div class="alert alert-info mb-0 d-flex align-items-center gap-2">
+                    <span class="spinner-border spinner-border-sm"></span> Importing radiology tests…
+                </div>
+            </div>
+        @elseif($importSummary['created'] || $importSummary['updated'] || count($importSummary['failures']))
+            <div class="card-body py-2">
+                <div class="alert alert-success mb-1 py-2">
+                    Import complete — {{ $importSummary['created'] }} created,
+                    {{ $importSummary['updated'] }} updated
+                    @if($importSummary['categories_created'])
+                        , {{ $importSummary['categories_created'] }} category(s) auto-created
+                    @endif.
+                    <button type="button" class="btn-close float-end"
+                            wire:click="$set('importSummary', ['created'=>0,'updated'=>0,'categories_created'=>0,'failures'=>[]])"></button>
+                </div>
+                @foreach($importSummary['failures'] as $f)
+                    <div class="alert alert-warning py-1 mb-1 small">Row {{ $f['row'] }}: {{ $f['reason'] }}</div>
+                @endforeach
+            </div>
+        @endif
+
+        @if(isset($excelFile) && $excelFile && !$isImporting)
+            <div class="card-body py-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="small text-muted">{{ $excelFile->getClientOriginalName() }}</span>
+                    <button wire:click="importExcel" class="btn btn-sm btn-primary"
+                            wire:loading.attr="disabled">
+                        <span wire:loading wire:target="importExcel" class="spinner-border spinner-border-sm me-1"></span>
+                        Upload & Import
+                    </button>
+                    <button wire:click="$set('excelFile', null)" class="btn btn-sm btn-label-secondary">Cancel</button>
+                </div>
+            </div>
+        @endif
+
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-hover border-top">

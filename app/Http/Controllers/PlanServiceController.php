@@ -99,10 +99,20 @@ class PlanServiceController extends Controller
     }
 
     /** Modal: add service form */
-    public function createModal()
+    public function createModal(Request $request)
     {
-        return view('config.plan-services.partials.add-modal')
-            ->with('categories', $this->categories);
+        $plans        = HmoPlan::orderBy('name')->get();
+        $selectedPlan = $request->filled('plan_id')
+            ? HmoPlan::findOrFail($request->integer('plan_id'))
+            : HmoPlan::where('is_default', true)->first() ?? $plans->first();
+
+        return view('config.plan-services.add-modal', [
+            'categories'   => $this->categories,
+            'selectedPlan' => $selectedPlan,
+            'plans'        => $plans,
+            'storeUrl'     => route('app.config.plan-services.store'),
+            'ajaxUrl'      => route('app.config.plan-services.serviceables'),
+        ]);
     }
 
     private function categoryItems(HmoPlan $plan, string $category, string $search = '')
@@ -174,15 +184,17 @@ class PlanServiceController extends Controller
     public function storePlan(Request $request)
     {
         $validated = $request->validate([
-            'name'           => 'required|string|max:255|unique:hmo_plans,name',
-            'code'           => 'nullable|string|max:50|unique:hmo_plans,code',
-            'hmo_id'         => 'nullable|integer|exists:hmo_groups,id',
-            'phone'          => 'nullable|string|max:50',
-            'email'          => 'nullable|email|max:255',
-            'address'        => 'nullable|string|max:500',
-            'is_insurance'   => 'boolean',
-            'is_default'     => 'boolean',
-            'coverage_limit' => 'nullable|numeric|min:0',
+            'name'              => 'required|string|max:255|unique:hmo_plans,name',
+            'code'              => 'nullable|string|max:50|unique:hmo_plans,code',
+            'hmo_id'            => 'nullable|integer|exists:hmo_groups,id',
+            'phone'             => 'nullable|string|max:50',
+            'email'             => 'nullable|email|max:255',
+            'address'           => 'nullable|string|max:500',
+            'is_insurance'      => 'boolean',
+            'is_default'        => 'boolean',
+            'coverage_limit'    => 'nullable|numeric|min:0',
+            'enrollment_amount' => 'nullable|numeric|min:0',
+            'max_no'            => 'nullable|integer|min:1',
         ]);
 
         DB::transaction(function () use ($request, $validated) {
@@ -191,15 +203,17 @@ class PlanServiceController extends Controller
                 HmoPlan::where('is_default', true)->update(['is_default' => false]);
             }
             HmoPlan::create([
-                'name'           => $validated['name'],
-                'code'           => $validated['code'] ?? null,
-                'hmo_id'         => $validated['hmo_id'] ?? null,
-                'phone'          => $validated['phone'] ?? null,
-                'email'          => $validated['email'] ?? null,
-                'address'        => $validated['address'] ?? null,
-                'is_insurance'   => $request->boolean('is_insurance'),
-                'is_default'     => $isDefault,
-                'coverage_limit' => $validated['coverage_limit'] ?? null,
+                'name'              => $validated['name'],
+                'code'              => $validated['code'] ?? null,
+                'hmo_id'            => $validated['hmo_id'] ?? null,
+                'phone'             => $validated['phone'] ?? null,
+                'email'             => $validated['email'] ?? null,
+                'address'           => $validated['address'] ?? null,
+                'is_insurance'      => $request->boolean('is_insurance'),
+                'is_default'        => $isDefault,
+                'coverage_limit'    => $validated['coverage_limit'] ?? null,
+                'enrollment_amount' => $validated['enrollment_amount'] ?? null,
+                'max_no'            => $validated['max_no'] ?? null,
             ]);
         });
 
@@ -267,15 +281,17 @@ class PlanServiceController extends Controller
     public function updatePlan(Request $request, HmoPlan $plan)
     {
         $validated = $request->validate([
-            'name'           => 'required|string|max:255',
-            'code'           => 'nullable|string|max:50|unique:hmo_plans,code,' . $plan->id,
-            'hmo_id'         => 'nullable|integer|exists:hmo_groups,id',
-            'phone'          => 'nullable|string|max:50',
-            'email'          => 'nullable|email|max:255',
-            'address'        => 'nullable|string|max:500',
-            'is_insurance'   => 'boolean',
-            'is_default'     => 'boolean',
-            'coverage_limit' => 'nullable|numeric|min:0',
+            'name'              => 'required|string|max:255',
+            'code'              => 'nullable|string|max:50|unique:hmo_plans,code,' . $plan->id,
+            'hmo_id'            => 'nullable|integer|exists:hmo_groups,id',
+            'phone'             => 'nullable|string|max:50',
+            'email'             => 'nullable|email|max:255',
+            'address'           => 'nullable|string|max:500',
+            'is_insurance'      => 'boolean',
+            'is_default'        => 'boolean',
+            'coverage_limit'    => 'nullable|numeric|min:0',
+            'enrollment_amount' => 'nullable|numeric|min:0',
+            'max_no'            => 'nullable|integer|min:1',
         ]);
 
         DB::transaction(function () use ($request, $plan, $validated) {
@@ -284,15 +300,17 @@ class PlanServiceController extends Controller
                 HmoPlan::where('is_default', true)->where('id', '!=', $plan->id)->update(['is_default' => false]);
             }
             $plan->update([
-                'name'           => $validated['name'],
-                'code'           => $validated['code'] ?? null,
-                'hmo_id'         => $validated['hmo_id'] ?? null,
-                'phone'          => $validated['phone'] ?? null,
-                'email'          => $validated['email'] ?? null,
-                'address'        => $validated['address'] ?? null,
-                'is_insurance'   => $request->boolean('is_insurance'),
-                'is_default'     => $isDefault,
-                'coverage_limit' => $validated['coverage_limit'] ?? null,
+                'name'              => $validated['name'],
+                'code'              => $validated['code'] ?? null,
+                'hmo_id'            => $validated['hmo_id'] ?? null,
+                'phone'             => $validated['phone'] ?? null,
+                'email'             => $validated['email'] ?? null,
+                'address'           => $validated['address'] ?? null,
+                'is_insurance'      => $request->boolean('is_insurance'),
+                'is_default'        => $isDefault,
+                'coverage_limit'    => $validated['coverage_limit'] ?? null,
+                'enrollment_amount' => $validated['enrollment_amount'] ?? null,
+                'max_no'            => $validated['max_no'] ?? null,
             ]);
         });
 
@@ -306,28 +324,41 @@ class PlanServiceController extends Controller
     }
 
     /**
-     * Return unregistered serviceables for a given category (AJAX, for Add Service modal).
+     * Return services for a given category that are NOT already on the given plan.
+     * Used by the Add Service modal search.
      */
     public function serviceablesByCategory(Request $request)
     {
-        $category = $request->validate([
+        $params = $request->validate([
             'category' => 'required|in:' . implode(',', array_keys($this->categories)),
-        ])['category'];
+            'plan_id'  => 'nullable|integer|exists:hmo_plans,id',
+            'q'        => 'nullable|string|max:100',
+        ]);
 
-        if (!isset($this->modelMap[$category])) {
-            return response()->json([]);
+        $category = $params['category'];
+        $planId   = $params['plan_id'] ?? null;
+        $q        = trim((string) ($params['q'] ?? ''));
+
+        // IDs already on this plan
+        $alreadyOnPlan = $planId
+            ? ServiceItemCost::where('plan_id', $planId)->pluck('service_item_id')->flip()
+            : collect();
+
+        // All service items in this category
+        $query = ServiceItem::where('category', $category)
+            ->orderBy('description');
+
+        if ($q !== '') {
+            $query->where('description', 'like', '%' . addcslashes($q, '%_\\') . '%');
         }
 
-        $modelClass = $this->modelMap[$category];
-
-        $usedIds = ServiceItem::where('category', $category)
-            ->whereNotNull('serviceable_id')
-            ->where('serviceable_type', $modelClass)
-            ->pluck('serviceable_id');
-
-        $items = $modelClass::whereNotIn('id', $usedIds)
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        $items = $query->get(['id', 'description'])->map(function ($item) use ($alreadyOnPlan) {
+            return [
+                'id'         => $item->id,
+                'name'       => $item->description,
+                'on_plan'    => $alreadyOnPlan->has($item->id),
+            ];
+        });
 
         return response()->json($items);
     }
@@ -374,7 +405,13 @@ class PlanServiceController extends Controller
             );
         }
 
-        return redirect()->back()->with('success', "Service item \"{$item->description}\" added successfully.");
+        $message = "Service item \"{$item->description}\" added successfully.";
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     /**
@@ -499,6 +536,23 @@ class PlanServiceController extends Controller
     // HMO Group CRUD
     // -------------------------------------------------------------------------
 
+    /** Modal: new group form */
+    public function createGroup()
+    {
+        return view('settings.plans.hmo-group-new', [
+            'storeUrl' => route('app.settings.hmo-groups.store'),
+        ]);
+    }
+
+    /** Modal: edit group form */
+    public function editGroup(\App\Models\HmoGroup $group)
+    {
+        return view('settings.plans.hmo-group-edit', [
+            'group'     => $group,
+            'updateUrl' => route('app.settings.hmo-groups.update', $group->id),
+        ]);
+    }
+
     public function storeGroup(Request $request)
     {
         $validated = $request->validate([
@@ -507,11 +561,13 @@ class PlanServiceController extends Controller
 
         \App\Models\HmoGroup::create($validated);
 
+        $message = "Group \"{$validated['name']}\" created.";
+
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'HMO group created.']);
+            return response()->json(['success' => true, 'message' => $message]);
         }
 
-        return redirect()->route('app.settings.plans.index')->with('success', "Group \"{$validated['name']}\" created.");
+        return redirect()->route('app.settings.plans.index')->with('success', $message);
     }
 
     public function updateGroup(Request $request, \App\Models\HmoGroup $group)
@@ -522,11 +578,13 @@ class PlanServiceController extends Controller
 
         $group->update($validated);
 
+        $message = "Group \"{$validated['name']}\" updated.";
+
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'HMO group updated.']);
+            return response()->json(['success' => true, 'message' => $message]);
         }
 
-        return redirect()->route('app.settings.plans.index')->with('success', 'Group updated.');
+        return redirect()->route('app.settings.plans.index')->with('success', $message);
     }
 
     public function destroyGroup(\App\Models\HmoGroup $group)

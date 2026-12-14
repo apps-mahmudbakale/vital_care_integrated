@@ -88,7 +88,11 @@ class PatientController extends Controller
             'next_of_kin_address' => '',
         ];
 
-        return view('patients.create', compact('settings', 'religions', 'hmoGroups', 'hmoPlans', 'states', 'data'));
+        // Resolve the default plan so the create form pre-selects it
+        $defaultPlan = \App\Models\HmoPlan::where('is_default', true)->first()
+            ?? \App\Models\HmoPlan::where('is_insurance', false)->orderBy('id')->first();
+
+        return view('patients.create', compact('settings', 'religions', 'hmoGroups', 'hmoPlans', 'states', 'data', 'defaultPlan'));
     }
 
     public function store(Request $request)
@@ -179,8 +183,9 @@ class PatientController extends Controller
             'next_of_kin_relationship' => $validated['next_of_kin_relationship'],
             'next_of_kin_phone' => $validated['next_of_kin_phone'],
             'next_of_kin_address' => $validated['next_of_kin_address'],
-            'hmo_id' => $validated['hmo_id'] ?? null,
-            'hmo_plan_id' => $validated['hmo_plan_id'] ?? null,
+            'hmo_id'      => $validated['hmo_id'] ?? null,
+            // If no plan was selected, assign the default plan automatically
+            'hmo_plan_id' => $validated['hmo_plan_id'] ?? \App\Models\HmoPlan::where('is_default', true)->value('id'),
             'dependent' => $validated['dependent'] ?? null,
             'principal_id' => $validated['principal_id'] ?? null,
             'member_no' => $validated['member_no'] ?? null,
