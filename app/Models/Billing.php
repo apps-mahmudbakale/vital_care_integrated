@@ -172,7 +172,9 @@ class Billing extends Model
             ->selectRaw('billing_id, SUM(paying_amount) AS paid')
             ->groupBy('billing_id');
 
-        return $query->from('billings as b')
+        return $query
+            ->withoutGlobalScope(\App\Models\Scopes\BranchScope::class)
+            ->from('billings as b')
             ->join('patients as pat', 'pat.id', '=', 'b.user_id')
             ->join('users as u', 'u.id', '=', 'pat.user_id')
             ->leftJoin('hmo_plans as p', 'p.id', '=', 'pat.hmo_plan_id')

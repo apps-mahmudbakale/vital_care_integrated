@@ -344,19 +344,32 @@ class PlanServiceController extends Controller
             ? ServiceItemCost::where('plan_id', $planId)->pluck('service_item_id')->flip()
             : collect();
 
+        // Default (self-pay) plan prices keyed by service_item_id
+        $defaultPlan = $this->defaultPlan();
+        $defaultPrices = $defaultPlan
+            ? ServiceItemCost::where('plan_id', $defaultPlan->id)
+                ->pluck('price', 'service_item_id')
+            : collect();
+
         // All service items in this category
-        $query = ServiceItem::where('category', $category)
+        $query = ServiceItem::with('serviceable')
+            ->where('category', $category)
             ->orderBy('description');
 
         if ($q !== '') {
             $query->where('description', 'like', '%' . addcslashes($q, '%_\\') . '%');
         }
 
-        $items = $query->get(['id', 'description'])->map(function ($item) use ($alreadyOnPlan) {
+        $items = $query->get()->map(function ($item) use ($alreadyOnPlan, $defaultPrices) {
+            // Price resolution: default plan tariff → serviceable's own price → 0
+            $price = $defaultPrices->get($item->id)
+                ?? (float) ($item->serviceable?->price ?? 0);
+
             return [
-                'id'         => $item->id,
-                'name'       => $item->description,
-                'on_plan'    => $alreadyOnPlan->has($item->id),
+                'id'          => $item->id,
+                'name'        => $item->description,
+                'on_plan'     => $alreadyOnPlan->has($item->id),
+                'default_price' => round((float) $price, 2),
             ];
         });
 
@@ -530,6 +543,12 @@ class PlanServiceController extends Controller
         }
 
         return redirect()->back()->with('success', "Co-pay set to {$validated['co_pay']}% for all {$validated['category']} services.");
+    }
+
+    private function defaultPlan(): ?HmoPlan
+    {
+        return HmoPlan::where('is_default', true)->first()
+            ?? HmoPlan::where('is_insurance', false)->orderBy('id')->first();
     }
 
     // -------------------------------------------------------------------------

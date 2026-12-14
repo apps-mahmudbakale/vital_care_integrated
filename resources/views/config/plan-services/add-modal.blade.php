@@ -130,7 +130,7 @@
         selectedBadge.classList.add('d-none');
     }
 
-    function showSelected(id, name) {
+    function showSelected(id, name, defaultPrice) {
         svcHidden.value = id || '';
         selectedName.textContent = name;
         selectedBadge.classList.remove('d-none');
@@ -141,6 +141,12 @@
         descWrap.classList.add('d-none');
         descInput.required = false;
         descInput.value    = '';
+
+        // Auto-fill price with the service's default price
+        const priceInput = form.querySelector('[name="price"]');
+        if (priceInput && defaultPrice !== undefined && defaultPrice !== null) {
+            priceInput.value = defaultPrice;
+        }
 
         priceWrap.classList.remove('d-none');
         submitBtn.classList.remove('d-none');
@@ -153,6 +159,10 @@
         descWrap.classList.remove('d-none');
         descInput.required = true;
         descInput.value    = name;   // pre-fill with what they typed
+
+        // Reset price to 0 for new custom service
+        const priceInput = form.querySelector('[name="price"]');
+        if (priceInput) priceInput.value = 0;
 
         priceWrap.classList.remove('d-none');
         submitBtn.classList.remove('d-none');
@@ -186,11 +196,15 @@
                     </span>
                 </div>`;
             } else {
+                const priceLabel = item.default_price > 0
+                    ? `<small class="text-muted ms-2">₦${Number(item.default_price).toLocaleString('en-NG', {minimumFractionDigits:2})}</small>`
+                    : '';
                 html += `<button type="button"
                             class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 add-svc-pick"
                             data-id="${esc(String(item.id))}"
-                            data-name="${esc(item.name)}">
-                    <span>${hl(item.name, q)}</span>
+                            data-name="${esc(item.name)}"
+                            data-price="${esc(String(item.default_price ?? 0))}">
+                    <span>${hl(item.name, q)}${priceLabel}</span>
                     <i class="ti tabler-chevron-right text-muted ms-2"></i>
                 </button>`;
             }
@@ -211,7 +225,7 @@
 
         // wire pick buttons
         results.querySelectorAll('.add-svc-pick').forEach(btn => {
-            btn.addEventListener('click', () => showSelected(btn.dataset.id, btn.dataset.name));
+            btn.addEventListener('click', () => showSelected(btn.dataset.id, btn.dataset.name, btn.dataset.price));
         });
 
         const createBtn = document.getElementById('addSvcCreateNew');
