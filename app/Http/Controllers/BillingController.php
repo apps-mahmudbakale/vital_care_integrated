@@ -303,7 +303,18 @@ class BillingController extends Controller
           return redirect()->back()->with('error', $e->getMessage());
       }
 
-      return redirect()->back()->with('success', 'Payment processed successfully.');
+      // Always land on the receipt, which auto-triggers the print dialog.
+      $receiptUrl = route('app.billing.receipt', $request->bill_ref)
+          . '?items=' . implode(',', $request->billing_ids);
+
+      if ($request->expectsJson()) {
+          return response()->json([
+              'receipt_url' => $receiptUrl,
+              'notify' => ['type' => 'success', 'message' => 'Payment processed successfully.'],
+          ]);
+      }
+
+      return redirect()->to($receiptUrl);
   }
 
   public function receipt($ref)
@@ -458,8 +469,9 @@ class BillingController extends Controller
     $patient = Patient::findOrFail($validated['patient_id']);
     $keys = array_values(array_unique([$patient->id, $patient->user_id]));
     $remaining = $amount;
+    $paidBillIds = [];
 
-    \DB::transaction(function () use ($patient, $keys, $method, $reference, $notes, $validated, &$remaining) {
+    \DB::transaction(function () use ($patient, $keys, $method, $reference, $notes, $validated, &$remaining, &$paidBillIds) {
       $bills = Billing::query()
         ->unsettled()
         ->whereIn('user_id', $keys)
@@ -487,6 +499,7 @@ class BillingController extends Controller
           'notes' => $paymentNotes,
         ]);
 
+        $paidBillIds[] = $bill->id;
         $remaining = round($remaining - $slice, 2);
       }
 
@@ -509,12 +522,20 @@ class BillingController extends Controller
 
     $applied = round($amount - $remaining, 2);
 
-    return response()->json([
+    $response = [
       'notify' => [
         'type' => 'success',
         'message' => '₦' . number_format($amount, 2) . ' received. ₦' . number_format($applied, 2) . ' applied to outstanding bills.',
       ],
-    ]);
+    ];
+
+    // Bills were settled — open the receipt in a new tab, which auto-prints.
+    if ($paidBillIds) {
+      $response['receipt_url'] = route('app.billing.receipt', 'bulk')
+        . '?items=' . implode(',', array_unique($paidBillIds));
+    }
+
+    return response()->json($response);
   }
 
   /**

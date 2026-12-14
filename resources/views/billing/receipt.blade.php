@@ -149,9 +149,11 @@
 </div>
 <button id="btnPrint" class="hidden-print">Print</button>
 <script type="text/javascript">
-    window.onload = function () {
-        window.print();
-    };
+    window.addEventListener('load', function () {
+        // Give the browser a moment to finish layout/paint before printing,
+        // otherwise the print dialog can capture a blank page.
+        setTimeout(function () { window.print(); }, 500);
+    });
     document.querySelector("#btnPrint").addEventListener("click", function () {
         window.print();
     });
