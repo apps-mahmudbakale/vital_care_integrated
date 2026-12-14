@@ -14,17 +14,17 @@
                 <tr>
                     <td>
                         <div class="fw-semibold">
-                            <a href="{{ route('app.patients.show', $debtor->patient_id) }}" class="text-decoration-none">
-                                {{ trim($debtor->patient_name) ?: 'Unknown Patient' }}
+                            <a href="{{ route('app.patients.show', $debtor->patient) }}" class="text-decoration-none">
+                                {{ trim(($debtor->patient->user->firstname ?? '') . ' ' . ($debtor->patient->user->lastname ?? '')) ?: 'Unknown Patient' }}
                             </a>
                         </div>
-                        <small class="text-muted">{{ $debtor->hospital_no ?? 'N/A' }}</small>
+                        <small class="text-muted">{{ $debtor->patient->hospital_no ?? 'N/A' }}</small>
                     </td>
 
-                    <td>{{ $debtor->plan_name ?? 'PRIVATE - Self Pay' }}</td>
+                    <td>{{ $debtor->plan->name ?? 'PRIVATE - Self Pay' }}</td>
 
                     <td class="text-end fw-semibold">
-                        ₦{{ number_format((float) $debtor->outstanding, 2) }}
+                        ₦{{ number_format((float) $debtor->outstanding_amount, 2) }}
                     </td>
 
                     <td class="text-end">
@@ -37,7 +37,7 @@
                                 <li>
                                     <button type="button" class="dropdown-item"
                                             data-bs-toggle="modal" data-bs-target="#global-modal"
-                                            data-url="{{ route('app.billing.payment_form', ['ref' => 'bulk', 'items' => $debtor->billing_ids]) }}">
+                                            data-url="{{ $debtor->payment_url }}">
                                         <i class="ti tabler-cash me-2"></i> Receive Payment
                                     </button>
                                 </li>

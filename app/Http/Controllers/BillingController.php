@@ -36,11 +36,12 @@ class BillingController extends Controller
    */
   public function index(Request $request)
   {
-    DB::statement('SET SESSION group_concat_max_len = 1000000');
-    $debtors = Billing::outstandingByPatient($request->only(['branch_id', 'patient_id', 'plan_id']))
-                ->toBase()               // plain rows, no model hydration for aggregate data
-                ->paginate(20)
-                ->withQueryString();
+    $debtorPatients = null;
+    $debtors = $this->bills->privateDebtors(
+        $request->only(['branch_id', 'patient_id', 'plan_id']),
+        20,
+        $debtorPatients,
+    );
 
             // AJAX refresh returns only the table partial
             if ($request->ajax()) {
@@ -91,6 +92,7 @@ class BillingController extends Controller
 
     return view('billing.index', [
     'debtors'  => $debtors,
+    'debtorPatients' => $debtorPatients ?? collect(),
                 'branches' => Branch::orderBy('name')->get(['id', 'name']),
                 'plans'    => HmoPlan::orderBy('name')->get(['id', 'name']),
                 'patients' => Patient::with('user:id,firstname,lastname')->get(['id', 'user_id', 'hospital_no']),
@@ -326,14 +328,16 @@ class BillingController extends Controller
 
       $billing = $items->first();
       $amount = $items->sum(fn (Billing $b) => (float) ($b->payable_amount ?? $b->amount));
-      $payment = Payment::where('bill_ref', $ref)->latest()->first();
+      $payment = Payment::with(['paymentMethod', 'user', 'cashPoint'])->where('bill_ref', $ref)->latest()->first();
 
       // If payment not found by ref (e.g. bulk), assume full amount paid or try to find by item's ref
       if (!$payment && $billing->bill_ref) {
-           $payment = Payment::where('bill_ref', $billing->bill_ref)->latest()->first();
+           $payment = Payment::with(['paymentMethod', 'user', 'cashPoint'])->where('bill_ref', $billing->bill_ref)->latest()->first();
       }
 
-      return view('billing.receipt', compact('items', 'billing', 'amount', 'payment', 'ref'));
+      $settings = app(\App\Settings\SystemSettings::class);
+
+      return view('billing.receipt', compact('items', 'billing', 'amount', 'payment', 'ref', 'settings'));
   }
 
   public function invoice($ref)
