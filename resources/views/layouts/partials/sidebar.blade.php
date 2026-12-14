@@ -284,42 +284,8 @@
                         <div>Billing</div>
                     </a>
                 </li>
-                <li class="menu-item {{ request()->is('app/insurance') || request()->is('app/insurance/bills') || request()->is('app/insurance/awaiting-review') ? 'active' : '' }}">
-                    <a href="{{ route('app.insurance.bills') }}" class="menu-link">
-                        <i class="icon-base ti tabler-file-invoice icon-22px me-3"></i>
-                        <div>Insurance Bills</div>
-                        @php
-                            $reviewQueue = \App\Models\Billing::awaitingReview()->count();
-                        @endphp
-                        @if($reviewQueue > 0)
-                            <span class="badge bg-warning rounded-pill ms-auto">{{ $reviewQueue }}</span>
-                        @endif
-                    </a>
-                </li>
-                <li class="menu-item {{ request()->is('app/insurance/debtors') ? 'active' : '' }}">
-                    <a href="{{ route('app.insurance.debtors') }}" class="menu-link">
-                        <i class="icon-base ti tabler-scale icon-22px me-3"></i>
-                        <div>Insurance Debtors</div>
-                    </a>
-                </li>
-                <li class="menu-item {{ request()->is('app/billing/sponsors*') ? 'active' : '' }}">
-                    <a href="{{ route('app.billing.sponsors') }}" class="menu-link">
-                        <i class="icon-base ti tabler-building-bank icon-22px me-3"></i>
-                        <div>Sponsor Statements</div>
-                    </a>
-                </li>
                 @endcan
             @endif
-
-            {{-- Plan Services --}}
-            @can('read-billing')
-            <li class="menu-item {{ request()->is('app/settings/plans*') ? 'active' : '' }}">
-                <a href="{{ route('app.settings.plans.index') }}" class="menu-link">
-                    <i class="icon-base ti tabler-currency-dollar icon-22px me-3"></i>
-                    <div>Plan Services</div>
-                </a>
-            </li>
-            @endcan
 
             {{-- Online Consultations --}}
             @can('read-online-consultations')
