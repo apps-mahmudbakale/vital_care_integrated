@@ -124,6 +124,8 @@ class PlanServiceController extends Controller
             'costs' => fn ($q) => $q->where('plan_id', $plan->id),
         ])
             ->where('category', $category)
+            // Only services actually priced on this plan are listed
+            ->whereHas('costs', fn ($q) => $q->where('plan_id', $plan->id))
             ->when($search !== '', fn ($q) => $q->where('description', 'like', '%' . addcslashes($search, '%_\\') . '%'))
             ->orderBy('description')
             ->paginate(self::PER_PAGE, ['*'], $pageParam)
@@ -152,9 +154,10 @@ class PlanServiceController extends Controller
      */
     public function plans()
     {
-        $plans  = HmoPlan::with('hmoGroup')->withCount('serviceItemCosts')->orderBy('name')->get();
-        $groups = \App\Models\HmoGroup::orderBy('name')->get();
-        return view('settings.plans', compact('plans', 'groups'));
+        $plans      = HmoPlan::with('hmoGroup')->withCount('serviceItemCosts')->orderBy('name')->get();
+        $groups     = \App\Models\HmoGroup::orderBy('name')->get();
+        $categories = $this->categories;
+        return view('settings.plans', compact('plans', 'groups', 'categories'));
     }
 
     /** Modal: new plan form */
@@ -227,42 +230,76 @@ class PlanServiceController extends Controller
     }
 
     /**
-     * Copy all ServiceItemCost rows from one plan to another (new plan).
+     * Copy ServiceItemCost rows from one plan to another existing plan.
+     * Service items are shared catalogue entries, so only the per-plan cost
+     * rows are copied. Copied rows OVERRIDE any prices already on the target
+     * plan. Optionally filter by category and override the co-pay.
      */
     public function copyPlan(Request $request, HmoPlan $plan)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255|unique:hmo_plans,name',
-            'code' => 'nullable|string|max:50|unique:hmo_plans,code',
+            'target_plan_id' => 'required|integer|exists:hmo_plans,id',
+            'categories'     => 'nullable|array',
+            'categories.*'   => 'in:' . implode(',', array_keys($this->categories)),
+            'co_pay'         => 'nullable|integer|min:0|max:100',
         ]);
 
-        $newPlan = HmoPlan::create([
-            'name'              => $validated['name'],
-            'hmo_id'            => $plan->hmo_id,
-            'enrollment_amount' => $plan->enrollment_amount,
-            'signup_amount'     => $plan->signup_amount,
-            'max_no'            => $plan->max_no,
-            'is_insurance'      => $plan->is_insurance,
-            'coverage_limit'    => $plan->coverage_limit,
-        ]);
+        $target = HmoPlan::findOrFail($validated['target_plan_id']);
 
-        // Copy all service item costs
-        $plan->serviceItemCosts->each(function ($cost) use ($newPlan) {
-            ServiceItemCost::create([
-                'service_item_id' => $cost->service_item_id,
-                'plan_id'         => $newPlan->id,
-                'price'           => $cost->price,
-                'follow_up'       => $cost->follow_up,
-                'theatre'         => $cost->theatre,
-                'anaesthesia'     => $cost->anaesthesia,
-                'surgeon'         => $cost->surgeon,
-                'other'           => $cost->other,
-                'co_pay'          => $cost->co_pay,
-                'capitated'       => $cost->capitated,
-            ]);
+        if ($target->id === $plan->id) {
+            return redirect()->back()->with('error', 'Choose a different plan to copy into.');
+        }
+
+        $categories = $validated['categories'] ?? [];
+        $coPay      = $validated['co_pay'] ?? null;
+
+        $copied = 0;
+
+        DB::transaction(function () use ($plan, $target, $categories, $coPay, &$copied) {
+            $plan->serviceItemCosts()
+                ->whereHas('serviceItem', fn ($q) => $q->when(
+                    $categories,
+                    fn ($qq) => $qq->whereIn('category', $categories)
+                ))
+                ->orderBy('id')
+                ->chunk(200, function ($costs) use ($target, $coPay, &$copied) {
+                    foreach ($costs as $cost) {
+                        $attributes = [
+                            'price'           => $cost->price,
+                            'follow_up'       => $cost->follow_up,
+                            'theatre'         => $cost->theatre,
+                            'anaesthesia'     => $cost->anaesthesia,
+                            'surgeon'         => $cost->surgeon,
+                            'other'           => $cost->other,
+                            'capitated'       => $cost->capitated,
+                            'is_covered'      => $cost->is_covered,
+                            'co_pay'          => $coPay ?? $cost->co_pay,
+                        ];
+
+                        ServiceItemCost::updateOrCreate(
+                            [
+                                'service_item_id' => $cost->service_item_id,
+                                'plan_id'         => $target->id,
+                            ],
+                            $attributes
+                        );
+                        $copied++;
+                    }
+                });
         });
 
-        return redirect()->back()->with('success', "Plan \"{$newPlan->name}\" created with {$plan->serviceItemCosts->count()} services copied.");
+        $scope = $categories
+            ? implode(', ', array_map(fn ($c) => $this->categories[$c] ?? $c, $categories))
+            : 'all categories';
+
+        $message = "Copied {$copied} services ({$scope}) from \"{$plan->name}\" to \"{$target->name}\", overriding existing prices."
+            . ($coPay !== null ? " Co-pay set to {$coPay}%." : '');
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     /**
@@ -387,6 +424,7 @@ class PlanServiceController extends Controller
             'description'    => 'required_without:serviceable_id|nullable|string|max:255',
             'price'          => 'nullable|numeric|min:0',
             'is_primary'     => 'nullable|boolean',
+            'plan_id'        => 'nullable|integer|exists:hmo_plans,id',
         ]);
 
         $category      = $validated['category'];
@@ -426,7 +464,55 @@ class PlanServiceController extends Controller
             );
         }
 
+        // When added from the plan-services page, also price it onto that plan
+        $planId = $validated['plan_id'] ?? null;
+        if ($planId && (!$selfPay || (int) $planId !== (int) $selfPay->id)) {
+            ServiceItemCost::firstOrCreate(
+                ['service_item_id' => $item->id, 'plan_id' => $planId],
+                [
+                    'price'      => $validated['price'] ?? (float) ($item->serviceable?->price ?? 0),
+                    'co_pay'     => 100,
+                    'capitated'  => false,
+                    'is_covered' => true,
+                ]
+            );
+        }
+
         $message = "Service item \"{$item->description}\" added successfully.";
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message]);
+        }
+
+        return redirect()->back()->with('success', $message);
+    }
+
+    /**
+     * Remove a service from a plan: deletes that plan's ServiceItemCost row.
+     * If the item ends up with no cost rows on any plan, the catalogue entry
+     * is deleted too so it stops appearing in the tables.
+     */
+    public function detach(Request $request, ServiceItem $item)
+    {
+        $validated = $request->validate([
+            'plan_id' => 'required|integer|exists:hmo_plans,id',
+        ]);
+
+        $plan = HmoPlan::findOrFail($validated['plan_id']);
+        $deleted = ServiceItemCost::where('service_item_id', $item->id)
+            ->where('plan_id', $plan->id)
+            ->delete();
+
+        $description = $item->description;
+
+        if (!$item->costs()->exists()) {
+            $item->delete();
+            $message = "Service \"{$description}\" removed.";
+        } else {
+            $message = $deleted
+                ? "Service removed from \"{$plan->name}\"."
+                : "Service was not on \"{$plan->name}\".";
+        }
 
         if ($request->expectsJson()) {
             return response()->json(['success' => true, 'message' => $message]);

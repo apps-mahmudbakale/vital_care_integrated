@@ -12,6 +12,7 @@
     {{-- hidden fields submitted with the form --}}
     <input type="hidden" name="category"       id="addSvcCategoryHidden">
     <input type="hidden" name="serviceable_id" id="addSvcServiceableHidden">
+    <input type="hidden" name="plan_id"        value="{{ $selectedPlan->id }}">
     <input type="hidden" name="is_primary" value="0">
 
     <div class="modal-body">
