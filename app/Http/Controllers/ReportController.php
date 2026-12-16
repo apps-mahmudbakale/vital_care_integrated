@@ -16,7 +16,7 @@ use App\Models\DialysisMachine;
 use App\Models\DialysisSession;
 use App\Models\DialysisStation;
 use App\Models\HmoPlan;
-use App\Models\Icd10;
+use App\Models\ICD10;
 use App\Models\LabCategory;
 use App\Models\LabRequest;
 use App\Models\LabTest;
@@ -210,7 +210,7 @@ class ReportController extends Controller
             'wards' => Ward::orderBy('name')->pluck('name', 'id')->all(),
             'plans' => HmoPlan::orderBy('name')->pluck('name', 'id')->all(),
             'vitalTypes' => VitalReference::orderBy('name')->pluck('name', 'id')->all(),
-            'diagnoses' => Icd10::orderBy('number')->limit(300)->get()
+            'diagnoses' => ICD10::orderBy('number')->limit(300)->get()
                 ->mapWithKeys(fn ($icd) => [$icd->id => trim($icd->number.' - '.$icd->name)])
                 ->all(),
             'stores' => PharmacyStore::orderBy('name')->pluck('name', 'id')->all(),
@@ -314,9 +314,9 @@ class ReportController extends Controller
     {
         if ($department === 'pharmacy') {
             return [
-                $this->field('status', 'Status', $options['pharmacyStatuses']),
-                $this->field('store_id', 'Store', $options['stores']),
-                $this->field('plan_id', 'Plan', $options['plans']),
+                $this->field('status', 'Status', $options['pharmacyStatuses'], 'col-12 col-md'),
+                $this->field('store_id', 'Store', $options['stores'], 'col-12 col-md'),
+                $this->field('plan_id', 'Plan', $options['plans'], 'col-12 col-md'),
             ];
         }
 

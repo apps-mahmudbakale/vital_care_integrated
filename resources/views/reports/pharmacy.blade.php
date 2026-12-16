@@ -44,6 +44,8 @@
                 :show-branch="$is_super_admin"
                 :fields="$filterFields"
                 :tab="$tab"
+                :date-picker="$tab === 'requests'"
+                date-picker-label="Request Date"
                 :show-dates="!$isInventoryTab"
                 :print="true"
                 :export="route('app.reports.export', array_merge(['report' => $reportKey], request()->query()))"

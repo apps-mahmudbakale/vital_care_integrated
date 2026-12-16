@@ -23,7 +23,7 @@ class Diagnosis extends Model
 
     public function icd10()
     {
-        return $this->belongsTo(Icd10::class, 'icd_10_id');
+        return $this->belongsTo(ICD10::class, 'icd_10_id');
     }
 
     public function checkIn()
