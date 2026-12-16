@@ -11,6 +11,7 @@ use App\Models\CheckIn;
 use App\Models\Clinic;
 use App\Models\DentalProcedure;
 use App\Models\Diagnosis;
+use App\Models\DrugBatch;
 use App\Models\DialysisMachine;
 use App\Models\DialysisSession;
 use App\Models\DialysisStation;
@@ -22,6 +23,7 @@ use App\Models\LabTest;
 use App\Models\OphthalmologyProcedure;
 use App\Models\PaymentMethod;
 use App\Models\PharmacyStore;
+use App\Models\Patient;
 use App\Models\RadiologyCategory;
 use App\Models\RadiologyRequest;
 use App\Models\RadiologyTest;
@@ -47,59 +49,63 @@ class ReportController extends Controller
         // The dashboard is "today by default", but accepts the same validated
         // date parameters as every other report so the numbers stay comparable.
         $filter = ReportFilter::fromRequest($request, Carbon::today(), Carbon::today()->endOfDay());
+        $today = now()->toDateString(); // Current date in 'Y-m-d' format
+
+        // Fetch patients who registered today
+        $patientTodayCount = Patient::whereDate('created_at', $today)->count();
+        $patientsCount = Patient::count();
+
+        // Fetch expired drug batches
+        $expiredDrugsCount = DrugBatch::where('expiry_date', '<', $today)
+            ->where('quantity', '>', 0)
+            ->count();
+        
+        // Fetch low stock drugs
+        $lowStockDrugsCount = DrugBatch::where('quantity', '<=', 10)
+            ->where('quantity', '>', 0)
+            ->count();
+        
+
+
 
         return view('reports.index', [
             'quickStats' => $this->reports->get('dashboard')->run($filter),
             'filter' => $filter,
+            'patientTodayCount' => $patientTodayCount,
+            'patientsCount' => $patientsCount,
+            'expiredDrugsCount' => $expiredDrugsCount,
+            'lowStockDrugsCount' => $lowStockDrugsCount,
         ]);
     }
 
     public function general(Request $request)
     {
         $filter = ReportFilter::fromRequest($request);
-        $data = $this->reports->get('general')->run($filter);
-
-        $gender = $data['patients_by_gender']
-            ->mapWithKeys(fn ($row) => [$row->gender ?: 'Not recorded' => (int) $row->count])
-            ->all();
-        $genderChart = LarapexChart::pieChart()
-            ->setTitle('Patients by Gender')
-            ->setLabels(array_keys($gender))
-            ->setDataset(array_values($gender));
-
-        $daily = $data['daily_check_ins'];
-        $checkInsChart = LarapexChart::lineChart()
-            ->setTitle('Daily Check-ins')
-            ->addLine('Check-ins', $daily->pluck('count')->map(fn ($count) => (int) $count)->all())
-            ->setXAxis($daily->pluck('date')->all());
 
         $tabs = [
-            'visits' => 'Visits',
-            'registrations' => 'Registrations',
+            'visits' => 'Visits / Appointments',
             'diagnoses' => 'Diagnoses',
-            'vitals' => 'Vitals',
-            'admissions' => 'Admissions',
+            'registrations' => 'Registrations',
             'consultations' => 'Consultations',
+            'admissions' => 'Admissions',
         ];
         $tab = $this->resolveTab($request, $tabs, 'visits');
         $options = $this->dropdownOptions();
 
-        return view('reports.general', array_merge($data, [
+        return view('reports.general', [
             'filter' => $filter,
             'start_date' => $filter->start,
             'end_date' => $filter->end,
             'branches' => $filter->isSuperAdmin() ? Branch::orderBy('name')->get() : collect(),
             'selected_branch_id' => $filter->branchId,
             'is_super_admin' => $filter->isSuperAdmin(),
-            'genderChart' => $genderChart,
-            'checkInsChart' => $checkInsChart,
             'rows' => $this->reports->get('general.'.$tab)->run($filter),
             'columns' => $this->detailColumns('general.'.$tab),
             'tabs' => $tabs,
             'tab' => $tab,
             'filterFields' => $this->generalFilterFields($tab, $options),
             'options' => $options,
-        ]));
+        ]);
     }
 
     public function radiology(Request $request)
@@ -147,7 +153,6 @@ class ReportController extends Controller
         $filter = ReportFilter::fromRequest($request);
         $data = $this->reports->get('pharmacy')->run($filter);
         $options = $this->dropdownOptions();
-        $statusChart = $this->statusChart($data['requests_by_status'], 'Status Distribution');
 
         $tabs = [
             'requests' => 'Requests',
@@ -164,7 +169,6 @@ class ReportController extends Controller
             'end_date' => $filter->end,
             'branches' => $filter->isSuperAdmin() ? Branch::orderBy('name')->get() : collect(),
             'is_super_admin' => $filter->isSuperAdmin(),
-            'statusChart' => $statusChart,
             'rows' => $tab === 'requests' ? $data['rows'] : $this->reports->get($reportKey)->run($filter),
             'columns' => $this->detailColumns($reportKey),
             'reportKey' => $reportKey,
@@ -206,7 +210,9 @@ class ReportController extends Controller
             'wards' => Ward::orderBy('name')->pluck('name', 'id')->all(),
             'plans' => HmoPlan::orderBy('name')->pluck('name', 'id')->all(),
             'vitalTypes' => VitalReference::orderBy('name')->pluck('name', 'id')->all(),
-            'diagnoses' => Icd10::orderBy('name')->limit(200)->pluck('name', 'id')->all(),
+            'diagnoses' => Icd10::orderBy('number')->limit(300)->get()
+                ->mapWithKeys(fn ($icd) => [$icd->id => trim($icd->number.' - '.$icd->name)])
+                ->all(),
             'stores' => PharmacyStore::orderBy('name')->pluck('name', 'id')->all(),
             'labTests' => LabTest::orderBy('name')->pluck('name', 'id')->all(),
             'labCategories' => LabCategory::orderBy('name')->pluck('name', 'id')->all(),
@@ -256,9 +262,14 @@ class ReportController extends Controller
         ];
     }
 
-    private function field(string $name, string $label, array $options): array
+    private function field(string $name, string $label, array $options, ?string $col = null): array
     {
-        return ['name' => $name, 'label' => $label, 'options' => $options];
+        $field = ['name' => $name, 'label' => $label, 'options' => $options];
+        if ($col) {
+            $field['col'] = $col;
+        }
+
+        return $field;
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -267,7 +278,6 @@ class ReportController extends Controller
         return match ($tab) {
             'visits' => [
                 $this->field('clinic_id', 'Clinic', $options['clinics']),
-                $this->field('specialty_id', 'Specialty', $options['specialties']),
                 $this->field('status', 'Status', $options['visitStatuses']),
             ],
             'registrations' => [
@@ -275,9 +285,9 @@ class ReportController extends Controller
                 $this->field('plan_id', 'Plan', $options['plans']),
             ],
             'diagnoses' => [
-                $this->field('diagnosis_id', 'Diagnosis', $options['diagnoses']),
-                $this->field('gender', 'Gender', $options['genders']),
-                $this->field('status', 'Status', $options['diagnosisStatuses']),
+                $this->field('diagnosis_id', 'ICD', $options['diagnoses'], 'col-md-2'),
+                $this->field('gender', 'Gender', $options['genders'], 'col-md-2'),
+                $this->field('status', 'Status', $options['diagnosisStatuses'], 'col-md-2'),
             ],
             'vitals' => [
                 $this->field('vital_reference_id', 'Vital', $options['vitalTypes']),
@@ -285,14 +295,15 @@ class ReportController extends Controller
                 $this->field('abnormal', 'Reading', $options['abnormal']),
             ],
             'admissions' => [
-                $this->field('ward_id', 'Ward', $options['wards']),
-                $this->field('status', 'Status', $options['admissionStatuses']),
-                $this->field('outcome', 'Outcome', $options['outcomes']),
+                $this->field('ward_id', 'Ward', $options['wards'], 'col-12 col-md'),
+                $this->field('status', 'Status', $options['admissionStatuses'], 'col-12 col-md'),
+                $this->field('outcome', 'Outcome', $options['outcomes'], 'col-12 col-md'),
             ],
             'consultations' => [
-                $this->field('specialty_id', 'Specialty', $options['specialties']),
-                $this->field('doctor_id', 'Doctor', $options['doctors']),
-                $this->field('status', 'Status', $options['consultationStatuses']),
+                $this->field('clinic_id', 'Clinic', $options['clinics'], 'col-12 col-md'),
+                $this->field('specialty_id', 'Specialization', $options['specialties'], 'col-12 col-md'),
+                $this->field('doctor_id', 'Doctor', $options['doctors'], 'col-12 col-md'),
+                $this->field('status', 'Status', $options['consultationStatuses'], 'col-12 col-md'),
             ],
             default => [],
         };
