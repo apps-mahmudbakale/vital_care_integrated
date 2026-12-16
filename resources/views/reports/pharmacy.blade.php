@@ -12,51 +12,79 @@
         </a>
     </div>
 
-    <x-reports.filter-bar
-        :action="route('app.reports.pharmacy')"
-        :filter="$filter"
-        :branches="$branches"
-        :show-branch="$is_super_admin"
-        :fields="$filterFields"
-        :tab="$tab"
-        :show-dates="!$isInventoryTab"
-        :print="true"
-        :export="route('app.reports.export', array_merge(['report' => $reportKey], request()->query()))"
-    />
-
-    <div class="row g-4 mb-4">
-        <x-reports.summary-card label="Total Requests" :value="number_format($total_requests)" icon="tabler-pill" color="warning" />
-        <x-reports.summary-card label="Packaged" :value="number_format($packaged_requests)" icon="tabler-package" color="info" />
-        <x-reports.summary-card label="Done" :value="number_format($done_requests)" icon="tabler-circle-check" color="secondary" />
-        <x-reports.summary-card label="Pending" :value="number_format($pending_requests)" icon="tabler-clock" color="warning" />
-        <x-reports.summary-card label="Total Quantity" :value="number_format($total_quantity)" icon="tabler-box" color="primary" />
+    {{-- Tabs styled like the billing page --}}
+    <div class="report-tabs-wrapper mb-4">
+        <ul class="nav nav-tabs report-tabs" role="tablist">
+            @foreach($tabs as $key => $label)
+                <li class="nav-item" role="presentation">
+                    <a class="nav-link {{ $tab === $key ? 'active' : '' }}"
+                       href="{{ request()->fullUrlWithQuery(['tab' => $key, 'page' => 1]) }}"
+                       role="tab">
+                        {{ $label }}
+                    </a>
+                </li>
+            @endforeach
+        </ul>
     </div>
-
-    <div class="row g-4 mb-4">
-        <div class="col-md-8">
-            <div class="card h-100">
-                <div class="card-header"><h5 class="card-title mb-0">Top Drugs</h5></div>
-                <x-reports.report-table
-                    :columns="[['label' => 'Drug Name', 'key' => 'drug_name'], ['label' => 'Requests', 'key' => 'count', 'format' => 'number', 'align' => 'right'], ['label' => 'Total Qty', 'key' => 'total_quantity', 'format' => 'number', 'align' => 'right']]"
-                    :rows="$requests_by_drug->take(15)"
-                    empty="No pharmacy requests in this period."
-                />
-            </div>
-        </div>
-        <x-reports.chart-card :chart="$statusChart" title="Status Distribution" />
-    </div>
-
-    <x-reports.tab-nav :tabs="$tabs" :active="$tab" />
 
     <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="card-title mb-0">
-                {{ $tabs[$tab] }}
-                @if($isInventoryTab)<small class="text-muted fw-normal">— current stock snapshot, not date-bound</small>@endif
-            </h5>
-            <span class="badge bg-label-primary">{{ $rows->total() }} records</span>
+        <div class="card-header">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="card-title mb-0">
+                    {{ $tabs[$tab] }}
+                    @if($isInventoryTab)<small class="text-muted fw-normal">— current stock snapshot, not date-bound</small>@endif
+                </h5>
+                <span class="badge bg-label-primary">{{ $rows->total() }} records</span>
+            </div>
+            <x-reports.filter-bar
+                bare
+                :action="route('app.reports.pharmacy')"
+                :filter="$filter"
+                :branches="$branches"
+                :show-branch="$is_super_admin"
+                :fields="$filterFields"
+                :tab="$tab"
+                :show-dates="!$isInventoryTab"
+                :print="true"
+                :export="route('app.reports.export', array_merge(['report' => $reportKey], request()->query()))"
+            />
         </div>
         <x-reports.report-table :columns="$columns" :rows="$rows" />
     </div>
 </div>
+
+<style>
+    .report-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        white-space: nowrap;
+        border-bottom: 1px solid #e5e7eb;
+        scrollbar-width: thin;
+    }
+
+    .report-tabs .nav-link {
+        color: #697a8d;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        padding: 12px 16px;
+        font-weight: 500;
+    }
+
+    .report-tabs .nav-link:hover {
+        color: #198754;
+    }
+
+    .report-tabs .nav-link.active {
+        color: #198754;
+        background: transparent;
+        border-bottom: 2px solid #198754;
+        font-weight: 600;
+    }
+
+    .report-tabs-wrapper {
+        overflow: hidden;
+    }
+</style>
 @endsection

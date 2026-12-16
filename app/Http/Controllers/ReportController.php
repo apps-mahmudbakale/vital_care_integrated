@@ -153,7 +153,6 @@ class ReportController extends Controller
         $filter = ReportFilter::fromRequest($request);
         $data = $this->reports->get('pharmacy')->run($filter);
         $options = $this->dropdownOptions();
-        $statusChart = $this->statusChart($data['requests_by_status'], 'Status Distribution');
 
         $tabs = [
             'requests' => 'Requests',
@@ -170,7 +169,6 @@ class ReportController extends Controller
             'end_date' => $filter->end,
             'branches' => $filter->isSuperAdmin() ? Branch::orderBy('name')->get() : collect(),
             'is_super_admin' => $filter->isSuperAdmin(),
-            'statusChart' => $statusChart,
             'rows' => $tab === 'requests' ? $data['rows'] : $this->reports->get($reportKey)->run($filter),
             'columns' => $this->detailColumns($reportKey),
             'reportKey' => $reportKey,
