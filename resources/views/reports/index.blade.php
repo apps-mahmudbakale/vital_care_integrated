@@ -1,5 +1,32 @@
 @extends('layouts.app')
 
+@push('css')
+<style>
+    .stat-card {
+        border-radius: 12px;
+        border: none;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.08) !important;
+    }
+    .stat-icon {
+        width: 48px; height: 48px;
+        border-radius: 12px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.4rem;
+        flex-shrink: 0;
+    }
+    a.stat-card {
+        color: inherit;
+    }
+    a.stat-card:hover {
+        color: inherit;
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="container-xxl flex-grow-1 container-p-y">
     <!-- Header -->
@@ -9,296 +36,145 @@
             <p class="text-muted mb-0">View comprehensive reports across all departments</p>
         </div>
     </div>
-
-    <!-- Report Categories -->
-    <div class="row g-4">
-        <!-- General Report -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-primary">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-primary">
-                                <i class="ti tabler-chart-bar icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">General Report</h5>
-                            <small class="text-muted">Overall hospital statistics</small>
-                        </div>
+    <div class="row">
+        <div class="col-6 col-md-3">
+            <div class="card stat-card shadow-sm h-100">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-label-info">
+                        <i class="ti tabler-calendar-check text-info"></i>
                     </div>
-                    <p class="text-muted small mb-3">
-                        View patient registrations, check-ins, revenue, and overall hospital performance metrics.
-                    </p>
-                    <a href="{{ route('app.reports.general') }}" class="btn btn-primary w-100">
-                        <i class="ti tabler-eye me-1"></i> View Report
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Radiology Report -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-info">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-info">
-                                <i class="ti tabler-scan icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">Radiology Report</h5>
-                            <small class="text-muted">Imaging department analytics</small>
-                        </div>
-                    </div>
-                    <p class="text-muted small mb-3">
-                        Track radiology requests, completed studies, test distribution, and imaging department performance.
-                    </p>
-                    <a href="{{ route('app.reports.radiology') }}" class="btn btn-info w-100">
-                        <i class="ti tabler-eye me-1"></i> View Report
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Laboratory Report -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-success">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-success">
-                                <i class="ti tabler-flask icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">Laboratory Report</h5>
-                            <small class="text-muted">Lab department analytics</small>
-                        </div>
-                    </div>
-                    <p class="text-muted small mb-3">
-                        Monitor lab test requests, completed tests, test distribution, and laboratory performance metrics.
-                    </p>
-                    <a href="{{ route('app.reports.laboratory') }}" class="btn btn-success w-100">
-                        <i class="ti ti-eye me-1"></i> View Report
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Pharmacy Report -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-warning">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-warning">
-                                <i class="ti tabler-pill icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">Pharmacy Report</h5>
-                            <small class="text-muted">Pharmacy department analytics</small>
-                        </div>
-                    </div>
-                    <p class="text-muted small mb-3">
-                        View drug requests, dispensed medications, drug distribution, and pharmacy department statistics.
-                    </p>
-                    <a href="{{ route('app.reports.pharmacy') }}" class="btn btn-warning w-100">
-                        <i class="ti tabler-eye me-1"></i> View Report
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Billing Report -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-danger">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-danger">
-                                <i class="ti tabler-receipt icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">Billing Report</h5>
-                            <small class="text-muted">Financial analytics</small>
-                        </div>
-                    </div>
-                    <p class="text-muted small mb-3">
-                        Track revenue, payments, outstanding balances, payment methods, and financial performance.
-                    </p>
-                    <a href="{{ route('app.reports.billing') }}" class="btn btn-danger w-100">
-                        <i class="ti tabler-eye me-1"></i> View Report
-                    </a>
-                    <div class="d-flex gap-2 mt-2">
-                        <a href="{{ route('app.reports.billing.cancelled') }}" class="btn btn-sm btn-label-danger flex-fill">Cancelled</a>
-                        <a href="{{ route('app.reports.billing.enrollees') }}" class="btn btn-sm btn-label-danger flex-fill">Enrollees</a>
+                    <div>
+                        <div class="fs-4 fw-bold">{{ $patientTodayCount }}</div>
+                        <div class="text-muted small">Patients Today</div>
+                        <a href="#" class="text-info small">Details..</a>
                     </div>
                 </div>
             </div>
         </div>
-
-        <!-- Radiologists Report -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-secondary">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-secondary">
-                                <i class="ti tabler-stethoscope icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">Radiologists Report</h5>
-                            <small class="text-muted">Performance & earnings</small>
-                        </div>
+        <div class="col-6 col-md-3">
+            <div class="card stat-card shadow-sm h-100">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-label-primary">
+                        <i class="ti tabler-users text-primary"></i>
                     </div>
-                    <p class="text-muted small mb-3">
-                        View radiologist performance, completed reports, earnings tracking, and payment status.
-                    </p>
-                    <a href="{{ route('app.reports.radiologists') }}" class="btn btn-secondary w-100">
-                        <i class="ti tabler-eye me-1"></i> View Report
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Antenatal Report -->
-        @can('read-antenatal')
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-info">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-info">
-                                <i class="ti tabler-baby-carriage icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">Antenatal Report</h5>
-                            <small class="text-muted">ANC register &amp; visits</small>
-                        </div>
-                    </div>
-                    <p class="text-muted small mb-3">
-                        Antenatal enrollments and visits with package, status and branch filters, plus Excel exports.
-                    </p>
-                    <div class="d-flex gap-2">
-                        <a href="{{ route('app.reports.antenatal') }}" class="btn btn-info">Register</a>
-                        <a href="{{ route('app.reports.antenatal', ['tab' => 'visits']) }}" class="btn btn-label-info">Visits</a>
+                    <div>
+                        <div class="fs-4 fw-bold">{{ $patientsCount }}</div>
+                        <div class="text-muted small">Total Patients</div>
+                        <a href="#" class="text-primary small">Details..</a>
                     </div>
                 </div>
             </div>
         </div>
-        @endcan
-
-        <!-- Dental Report -->
-        @can('read-dental')
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-primary">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-primary">
-                                <i class="ti tabler-smile icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">Dental Report</h5>
-                            <small class="text-muted">Visits &amp; procedures</small>
-                        </div>
+        <div class="col-6 col-md-3">
+            <div class="card stat-card shadow-sm h-100">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-label-danger">
+                        <i class="ti tabler-pill-off text-danger"></i>
                     </div>
-                    <p class="text-muted small mb-3">
-                        Dental visits, diagnoses and performed procedures with branch and clinician filters.
-                    </p>
-                    <a href="{{ route('app.reports.dental') }}" class="btn btn-primary w-100">
-                        <i class="ti tabler-eye me-1"></i> View Report
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endcan
-
-        <!-- Ophthalmology Report -->
-        @can('read-ophthalmology')
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-primary">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-primary">
-                                <i class="ti tabler-eye icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">Ophthalmology Report</h5>
-                            <small class="text-muted">Eye clinic &amp; procedures</small>
-                        </div>
-                    </div>
-                    <p class="text-muted small mb-3">
-                        Eye clinic visits, diagnoses and performed procedures with Excel export.
-                    </p>
-                    <a href="{{ route('app.reports.ophthalmology') }}" class="btn btn-primary w-100">
-                        <i class="ti tabler-eye me-1"></i> View Report
-                    </a>
-                </div>
-            </div>
-        </div>
-        @endcan
-
-        <!-- Dialysis Report -->
-        @can('read-dialysis')
-        <div class="col-md-6 col-lg-4">
-            <div class="card h-100 border-warning">
-                <div class="card-body">
-                    <div class="d-flex align-items-center mb-3">
-                        <div class="avatar avatar-lg me-3">
-                            <span class="avatar-initial rounded bg-label-warning">
-                                <i class="ti tabler-activity icon-lg"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="mb-0">Dialysis Report</h5>
-                            <small class="text-muted">Sessions &amp; utilisation</small>
-                        </div>
-                    </div>
-                    <p class="text-muted small mb-3">
-                        Session register, treatment hours and station/machine utilisation with export.
-                    </p>
-                    <div class="d-flex gap-2">
-                        <a href="{{ route('app.reports.dialysis') }}" class="btn btn-warning">Register</a>
-                        <a href="{{ route('app.reports.dialysis', ['tab' => 'utilisation']) }}" class="btn btn-label-warning">Utilisation</a>
+                    <div>
+                        <div class="fs-4 fw-bold">{{ $expiredDrugsCount }}</div>
+                        <div class="text-muted small">Expired Drugs</div>
+                        <a href="#" class="text-danger small">Details..</a>
                     </div>
                 </div>
             </div>
         </div>
-        @endcan
+        <div class="col-6 col-md-3">
+            <div class="card stat-card shadow-sm h-100">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-label-warning">
+                        <i class="ti tabler-package-off text-warning"></i>
+                    </div>
+                    <div>
+                        <div class="fs-4 fw-bold">{{ $lowStockDrugsCount }}</div>
+                        <div class="text-muted small">Low Stock Drugs</div>
+                        <a href="#" class="text-warning small">Details..</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
-        <!-- Quick Stats (computed by the dashboard registry query, never in Blade) -->
-        <x-reports.summary-card
-            label="Today's Check-ins"
-            :value="number_format($quickStats['check_ins_today'])"
-            icon="tabler-calendar-check"
-            color="success"
-            col="col-md-6 col-lg-4"
-        />
-        <x-reports.summary-card
-            label="Today's Revenue"
-            :value="number_format($quickStats['revenue_today'], 2)"
-            prefix="₦"
-            icon="tabler-currency-naira"
-            color="info"
-            col="col-md-6 col-lg-4"
-        />
-        <x-reports.summary-card
-            label="Total Patients"
-            :value="number_format($quickStats['total_patients'])"
-            icon="tabler-users"
-            color="primary"
-            col="col-md-6 col-lg-4"
-        />
+    <h6 class="text-muted mb-3 mt-4">Report Categories</h6>
+    <div class="row gy-4">
+        <div class="col-6 col-md-4 col-lg-4">
+            <a href="{{ route('app.reports.general') }}" class="card stat-card shadow-sm h-100 text-decoration-none">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-label-primary">
+                        <i class="ti tabler-file-analytics text-primary"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">General</div>
+                        <div class="text-muted small">Visits, registrations &amp; more</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-4">
+            <a href="{{ route('app.reports.pharmacy') }}" class="card stat-card shadow-sm h-100 text-decoration-none">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-label-success">
+                        <i class="ti tabler-pill text-success"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Pharmacy</div>
+                        <div class="text-muted small">Sales, stock &amp; expiry</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-4">
+            <a href="{{ route('app.reports.laboratory') }}" class="card stat-card shadow-sm h-100 text-decoration-none">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-label-info">
+                        <i class="ti tabler-flask text-info"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Laboratory</div>
+                        <div class="text-muted small">Tests &amp; requests</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-4">
+            <a href="{{ route('app.reports.radiology') }}" class="card stat-card shadow-sm h-100 text-decoration-none">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-label-secondary">
+                        <i class="ti tabler-scan text-secondary"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Radiology</div>
+                        <div class="text-muted small">Imaging requests &amp; reports</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-4">
+            <a href="{{ route('app.procedure-orders.index') }}" class="card stat-card shadow-sm h-100 text-decoration-none">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-label-warning">
+                        <i class="ti tabler-clipboard-list text-warning"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Procedures</div>
+                        <div class="text-muted small">Procedure orders</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-4">
+            <a href="{{ route('app.reports.billing') }}" class="card stat-card shadow-sm h-100 text-decoration-none">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="stat-icon bg-label-danger">
+                        <i class="ti tabler-receipt text-danger"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold">Billing</div>
+                        <div class="text-muted small">Invoices, payments &amp; revenue</div>
+                    </div>
+                </div>
+            </a>
+        </div>
     </div>
 </div>
 @endsection

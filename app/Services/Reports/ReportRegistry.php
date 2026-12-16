@@ -345,6 +345,13 @@ final class ReportRegistry
                     'status' => 'online_consultations.status',
                 ]);
 
+                // Consultations have no clinic column: scope through the patient's visits.
+                if ($filter->has('clinic_id')) {
+                    $query->whereHas('patient.checkIns', function ($q) use ($filter) {
+                        $q->where('clinic_id', $filter->get('clinic_id'));
+                    });
+                }
+
                 return $this->paginate($query->orderByDesc('consultation_at'), $filter);
             },
             columns: ['Date', 'Patient', 'Specialty', 'Type', 'Subject', 'Doctor', 'Status'],
