@@ -104,6 +104,62 @@
     $(document).on('change', '.report-filter-form select, .report-filter-form input[type="date"]', function () {
         this.form.submit();
     });
+
+    // Bootstrap date range picker: writes hidden start_date/end_date then submits.
+    function initReportDateRange($input) {
+        if ($input.data('daterangepicker')) {
+            return;
+        }
+        const $form = $input.closest('form');
+
+        $input.daterangepicker({
+            autoUpdateInput: false,
+            autoApply: true,
+            opens: 'left',
+            startDate: moment($input.data('start'), 'YYYY-MM-DD'),
+            endDate: moment($input.data('end'), 'YYYY-MM-DD'),
+            ranges: {
+                'Today':        [moment(), moment()],
+                'Yesterday':    [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
+                'Last 7 Days':  [moment().subtract(6, 'days'), moment()],
+                'Last 30 Days': [moment().subtract(29, 'days'), moment()],
+                'This Month':   [moment().startOf('month'), moment().endOf('month')],
+                'Last Month':   [moment().subtract(1, 'month').startOf('month'), moment().subtract(1, 'month').endOf('month')],
+            },
+            locale: {
+                format: 'DD MMM YYYY',
+                cancelLabel: 'Clear',
+            },
+        }, function (start, end) {
+            $input.val(start.format('DD MMM YYYY') + ' – ' + end.format('DD MMM YYYY'));
+        });
+
+        const picker = $input.data('daterangepicker');
+        if (picker && picker.startDate && picker.endDate) {
+            $input.val(picker.startDate.format('DD MMM YYYY') + ' – ' + picker.endDate.format('DD MMM YYYY'));
+        }
+
+        $input.on('apply.daterangepicker', function (ev, p) {
+            $form.find('.report-range-start').val(p.startDate.format('YYYY-MM-DD'));
+            $form.find('.report-range-end').val(p.endDate.format('YYYY-MM-DD'));
+            $form.submit();
+        }).on('cancel.daterangepicker', function () {
+            $input.val('');
+            const p = $(this).data('daterangepicker');
+            if (p) {
+                p.startDate = null;
+                p.endDate = null;
+            }
+            $form.find('.report-range-start, .report-range-end').val('');
+            $form.submit();
+        });
+    }
+
+    $(function () {
+        $('.report-daterange').each(function () {
+            initReportDateRange($(this));
+        });
+    });
 </script>
 @endonce
 @endpush
