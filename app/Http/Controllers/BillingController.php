@@ -226,7 +226,7 @@ class BillingController extends Controller
       $amount = $items->sum(fn (Billing $item) => $item->outstanding());
       $billing = $items->first(); // For patient info
       $cashpoints = CashPoint::all();
-      $patient = $billing->patient ?? null;
+      $patient = $billing->chargePatient();
       $walletBalance = $patient?->wallet?->balance ?? 0;
       $creditAvailable = $patient?->wallet?->available_credit ?? 0;
       $creditExpiry = $patient?->wallet?->credit_expires_at;
@@ -254,7 +254,7 @@ class BillingController extends Controller
               $totalAmount = $billings->sum(fn (Billing $b) => $b->outstanding());
 
               if ($isWallet) {
-                  $patient = $billings->first()?->patient;
+                  $patient = $billings->first()?->chargePatient();
                   if (!$patient) throw new \Exception('Patient not found for wallet payment.');
                   $wallet = Wallet::firstOrCreate(['patient_id' => $patient->id], ['balance' => 0]);
                   if ($wallet->balance < $totalAmount) throw new \Exception('Insufficient wallet balance.');
@@ -271,7 +271,7 @@ class BillingController extends Controller
               }
 
               if ($isCredit) {
-                  $patient = $billings->first()?->patient;
+                  $patient = $billings->first()?->chargePatient();
                   if (!$patient) throw new \Exception('Patient not found for credit payment.');
                   $wallet = Wallet::firstOrCreate(['patient_id' => $patient->id], ['balance' => 0, 'credit_limit' => 0, 'credit_used' => 0]);
                   if (!$wallet->hasCreditActive()) throw new \Exception('Patient does not have an active credit limit.');

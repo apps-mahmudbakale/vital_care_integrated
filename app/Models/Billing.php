@@ -70,6 +70,17 @@ class Billing extends Model
         return $this->belongsTo(Patient::class, 'user_id', 'user_id');
     }
 
+    /**
+     * Resolve the patient a bill was charged to. billings.user_id is the
+     * charge key: newer rows store patients.id while legacy rows stored
+     * patients.user_id, so ->patient() alone misses patient-id-keyed bills.
+     */
+    public function chargePatient(): ?Patient
+    {
+        return Patient::find($this->user_id)
+            ?? Patient::where('user_id', $this->user_id)->first();
+    }
+
     public function payer()
     {
         return $this->belongsTo(Patient::class, 'payer_id', 'user_id');

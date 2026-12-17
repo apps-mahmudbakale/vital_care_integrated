@@ -97,6 +97,11 @@
                         } else if (res && res.notify && window.toastr) {
                             toastr[res.notify.type || 'success'](res.notify.message || 'Done');
                         }
+
+                        // Refresh the refunds fragment so the resolved row disappears.
+                        $.get('{{ route('app.billing.refunds') }}', function (html) {
+                            $container.html(html);
+                        });
                     },
                     error: function (xhr) {
                         const message = xhr.responseJSON?.notify?.message || xhr.responseJSON?.message || 'Action failed.';
