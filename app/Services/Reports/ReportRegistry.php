@@ -18,6 +18,7 @@ use App\Models\OphthalmologyProcedurePerformed;
 use App\Models\OphthalmologyRecord;
 use App\Models\OnlineConsultation;
 use App\Models\Patient;
+use App\Models\Prescription;
 use App\Models\Payment;
 use App\Models\RadiologistEarning;
 use App\Models\RadiologistProfile;
@@ -543,6 +544,46 @@ final class ReportRegistry
             view: 'reports.pharmacy',
         ));
 
+        $this->register(new ReportDefinition(
+            key: 'pharmacy.prescribed',
+            label: 'Prescribed drugs',
+            query: function (ReportFilter $filter): LengthAwarePaginator {
+                [$start, $end] = $filter->dateRange();
+
+                $query = Prescription::query()
+                    ->join('patients', 'prescriptions.patient_id', '=', 'patients.id')
+                    ->leftJoin('users as patient_users', 'patients.user_id', '=', 'patient_users.id')
+                    ->leftJoin('users as prescribers', 'prescriptions.user_id', '=', 'prescribers.id')
+                    ->leftJoin('drugs', 'prescriptions.drug_id', '=', 'drugs.id')
+                    ->select([
+                        'prescriptions.id as id',
+                        'prescriptions.created_at',
+                        'prescriptions.dosage',
+                        'prescriptions.frequency',
+                        'prescriptions.duration',
+                        'prescriptions.status',
+                        'patients.hospital_no',
+                        'patient_users.firstname',
+                        'patient_users.lastname',
+                        'drugs.name as drug_name',
+                        'prescribers.firstname as prescriber_firstname',
+                        'prescribers.lastname as prescriber_lastname',
+                    ]);
+
+                // Prescription is not BranchAware: scope through the patient.
+                $filter->applyBranchScope($query, 'patients.branch_id');
+                $query->whereBetween('prescriptions.created_at', [$start, $end]);
+                $this->applyFilters($query, $filter, [
+                    'status' => 'prescriptions.status',
+                    'user_id' => 'prescriptions.user_id',
+                ]);
+
+                return $this->paginate($query->orderByDesc('prescriptions.created_at'), $filter);
+            },
+            columns: ['Prescribed', 'Patient', 'Drug', 'Dosage', 'Frequency', 'Duration', 'Prescriber', 'Status'],
+            view: 'reports.pharmacy',
+        ));
+
         // Low stock is a current snapshot, not a date-bounded series.
         $this->register(new ReportDefinition(
             key: 'pharmacy.low_stock',
@@ -564,7 +605,7 @@ final class ReportRegistry
                     ->where('drugs.is_active', true)
                     // threshold is stored as text on some installs; cast it so
                     // SQLite and MySQL compare like with like.
-                    ->whereRaw('stock.available_stock <= CAST(drugs.threshold AS REAL)')
+                    ->whereRaw('stock.available_stock <= CAST(drugs.threshold AS DECIMAL(10,2))')
                     ->select([
                         'drugs.id as id',
                         'drugs.name as drug_name',
