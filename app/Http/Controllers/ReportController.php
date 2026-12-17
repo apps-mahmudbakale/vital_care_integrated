@@ -113,7 +113,6 @@ class ReportController extends Controller
         $filter = ReportFilter::fromRequest($request);
         $data = $this->reports->get('radiology')->run($filter);
         $options = $this->dropdownOptions();
-        $statusChart = $this->statusChart($data['requests_by_status'], 'Requests by Status');
 
         return view('reports.radiology', array_merge($data, [
             'filter' => $filter,
@@ -121,7 +120,6 @@ class ReportController extends Controller
             'end_date' => $filter->end,
             'branches' => $filter->isSuperAdmin() ? Branch::orderBy('name')->get() : collect(),
             'is_super_admin' => $filter->isSuperAdmin(),
-            'statusChart' => $statusChart,
             'columns' => $this->detailColumns('radiology'),
             'filterFields' => $this->departmentFilterFields('radiology', $options),
             'options' => $options,
@@ -133,7 +131,6 @@ class ReportController extends Controller
         $filter = ReportFilter::fromRequest($request);
         $data = $this->reports->get('laboratory')->run($filter);
         $options = $this->dropdownOptions();
-        $statusChart = $this->statusChart($data['requests_by_status'], 'Status Distribution');
 
         return view('reports.laboratory', array_merge($data, [
             'filter' => $filter,
@@ -141,7 +138,6 @@ class ReportController extends Controller
             'end_date' => $filter->end,
             'branches' => $filter->isSuperAdmin() ? Branch::orderBy('name')->get() : collect(),
             'is_super_admin' => $filter->isSuperAdmin(),
-            'statusChart' => $statusChart,
             'columns' => $this->detailColumns('laboratory'),
             'filterFields' => $this->departmentFilterFields('laboratory', $options),
             'options' => $options,
@@ -156,12 +152,13 @@ class ReportController extends Controller
 
         $tabs = [
             'requests' => 'Requests',
+            'prescribed' => 'Prescribed',
             'low_stock' => 'Low Stock',
             'expired' => 'Expired',
             'stock' => 'Stock by Store',
         ];
         $tab = $this->resolveTab($request, $tabs, 'requests');
-        $reportKey = ['low_stock' => 'pharmacy.low_stock', 'expired' => 'pharmacy.expired', 'stock' => 'pharmacy.stock'][$tab] ?? 'pharmacy';
+        $reportKey = ['prescribed' => 'pharmacy.prescribed', 'low_stock' => 'pharmacy.low_stock', 'expired' => 'pharmacy.expired', 'stock' => 'pharmacy.stock'][$tab] ?? 'pharmacy';
 
         return view('reports.pharmacy', array_merge($data, [
             'filter' => $filter,
@@ -174,11 +171,16 @@ class ReportController extends Controller
             'reportKey' => $reportKey,
             'tabs' => $tabs,
             'tab' => $tab,
-            'filterFields' => $tab === 'requests'
-                ? $this->departmentFilterFields('pharmacy', $options)
-                : $this->pharmacyStockFilterFields($options),
+            'filterFields' => match ($tab) {
+                'requests' => $this->departmentFilterFields('pharmacy', $options),
+                'prescribed' => [
+                    $this->field('status', 'Status', $options['prescriptionStatuses']),
+                    $this->field('user_id', 'Prescriber', $options['doctors']),
+                ],
+                default => $this->pharmacyStockFilterFields($options),
+            },
             'options' => $options,
-            'isInventoryTab' => $tab !== 'requests',
+            'isInventoryTab' => in_array($tab, ['low_stock', 'expired', 'stock']),
         ]));
     }
 
@@ -250,6 +252,10 @@ class ReportController extends Controller
                 'done' => 'Done',
                 'cancelled' => 'Cancelled',
             ],
+            'prescriptionStatuses' => collect(['active' => 'Active', 'completed' => 'Completed', 'cancelled' => 'Cancelled'])
+                ->merge(\App\Models\Prescription::query()->whereNotNull('status')->distinct()->orderBy('status')->pluck('status')
+                    ->mapWithKeys(fn ($status) => [$status => ucfirst(str_replace('_', ' ', $status))])->all())
+                ->all(),
             'priorities' => $priorities->mapWithKeys(fn ($priority) => [$priority => $priority])->all(),
             // Phase 5 specialty report filters.
             'packages' => AntenatalPackage::orderBy('name')->pluck('name', 'id')->all(),
@@ -321,10 +327,10 @@ class ReportController extends Controller
         }
 
         return [
-            $this->field('category', 'Category', $department === 'laboratory' ? $options['labCategories'] : $options['radiologyCategories']),
-            $this->field('test_id', 'Investigation', $department === 'laboratory' ? $options['labTests'] : $options['radiologyTests']),
-            $this->field('status', 'Status', $options['labStatuses']),
-            $this->field('priority', 'Priority', $options['priorities']),
+            $this->field('category', 'Category', $department === 'laboratory' ? $options['labCategories'] : $options['radiologyCategories'], 'col-12 col-md'),
+            $this->field('test_id', 'Investigation', $department === 'laboratory' ? $options['labTests'] : $options['radiologyTests'], 'col-12 col-md'),
+            $this->field('status', 'Status', $options['labStatuses'], 'col-12 col-md'),
+            $this->field('priority', 'Priority', $options['priorities'], 'col-12 col-md'),
         ];
     }
 
@@ -433,6 +439,17 @@ class ReportController extends Controller
                 ['label' => 'Qty', 'key' => 'quantity', 'format' => 'number', 'align' => 'right'],
                 ['label' => 'Fulfilled', 'key' => 'fulfilled_quantity', 'format' => 'number', 'align' => 'right'],
                 ['label' => 'Store', 'key' => 'store_name'],
+                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+            ],
+            'pharmacy.prescribed' => [
+                ['label' => 'Prescribed', 'key' => 'created_at', 'format' => 'datetime'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Hospital No', 'key' => 'hospital_no'],
+                ['label' => 'Drug', 'key' => 'drug_name'],
+                ['label' => 'Dosage', 'key' => 'dosage'],
+                ['label' => 'Frequency', 'key' => 'frequency'],
+                ['label' => 'Duration', 'key' => 'duration'],
+                ['label' => 'Prescriber', 'format' => 'name', 'first' => 'prescriber_firstname', 'last' => 'prescriber_lastname'],
                 ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
             ],
             'pharmacy.low_stock' => [
@@ -614,6 +631,7 @@ class ReportController extends Controller
             'laboratory',
             'radiology',
             'pharmacy',
+            'pharmacy.prescribed',
             'pharmacy.low_stock',
             'pharmacy.expired',
             'pharmacy.stock',
