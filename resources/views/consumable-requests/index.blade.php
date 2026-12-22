@@ -55,7 +55,7 @@
         </div>
     </div>
 
-    @push('page-script')
+    @push('scripts')
     <script>
         function openFillModal(requestId, billRef) {
             const modal = new bootstrap.Modal(document.getElementById('fillModal'));
@@ -83,10 +83,6 @@
                 .then(html => {
                     document.getElementById('showModalContent').innerHTML = html;
                 });
-        }
-
-        function openPrintModal(requestId) {
-            window.open(`{{ route('app.consumable-requests.index') }}/${requestId}/print?by_ref=1`, '_blank');
         }
 
         function openCancelModal(requestId) {

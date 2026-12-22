@@ -88,9 +88,6 @@
                                     <a href="javascript:;" onclick="openShowModal({{ $request->id }})" class="dropdown-item">
                                         <i class="icon-base ti tabler-eye icon-xs me-2"></i> View Details
                                     </a>
-                                    <a href="javascript:;" onclick="openPrintModal({{ $request->id }})" class="dropdown-item">
-                                        <i class="icon-base ti tabler-printer icon-xs me-2"></i> Print
-                                    </a>
                                 </div>
                             </div>
                         </td>

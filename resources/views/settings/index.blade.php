@@ -13,6 +13,7 @@
                         <form method="POST" action="{{ route('app.settings.update') }}" enctype="multipart/form-data">
                             @csrf
                             @method('PUT')
+                            <input type="hidden" name="section" value="general">
 
                             <!-- General Settings -->
                             <div class="row mb-4">
@@ -91,8 +92,18 @@
                                     </div>
                                 </div>
                             </div>
-                            
-                            <hr class="my-4">
+
+                            <div class="mt-2">
+                                <button type="submit" class="btn btn-primary">Save General Settings</button>
+                            </div>
+                        </form>
+
+                        <hr class="my-4">
+
+                        <form method="POST" action="{{ route('app.settings.update') }}" enctype="multipart/form-data">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="section" value="toggles">
 
                             <!-- Feature Toggles -->
                             @php $featureUnlocked = \App\Services\LicenseService::isFeatureUnlocked(); @endphp

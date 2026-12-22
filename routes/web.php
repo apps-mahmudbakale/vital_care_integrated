@@ -77,6 +77,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('patients/{patient}/wallet/settle-credit', [\App\Http\Controllers\WalletController::class, 'settleCredit'])->name('patients.wallet.settle-credit');
     Route::get('patients/{patient}/wallet/transactions', [\App\Http\Controllers\WalletController::class, 'transactions'])->name('patients.wallet.transactions');
     Route::get('patients/{patient}/misc-charge', [\App\Http\Controllers\BillingController::class, 'miscChargeForm'])->name('patients.misc-charge');
+    Route::get('patients/{patient}/invoices', [\App\Http\Controllers\BillingController::class, 'invoicesForm'])->name('patients.invoices');
     Route::post('patients/{patient}/misc-charge', [\App\Http\Controllers\BillingController::class, 'storeMiscCharge'])->name('patients.misc-charge.store');
     Route::get('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refundForm'])->name('billing.creditors.refund.form');
     Route::post('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refund'])->name('billing.creditors.refund.store');

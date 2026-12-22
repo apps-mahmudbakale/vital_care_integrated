@@ -376,6 +376,78 @@
         <div id="dashboard-calendar" style="min-height: 500px;"></div>
     </div>
 </div>
+
+{{-- Appointment Detail Modal --}}
+<div class="modal fade" id="dashboardApptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+        <div class="modal-content">
+            <div class="modal-header" id="dashApptModalHeader">
+                <h5 class="modal-title fw-bold">Appointment Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <div class="d-flex align-items-center mb-3 gap-3">
+                    <div class="avatar avatar-md">
+                        <span class="avatar-initial rounded-circle bg-label-primary fw-bold" id="dashApptAvatar"></span>
+                    </div>
+                    <div>
+                        <div class="fw-semibold fs-6" id="dashApptPatientName"></div>
+                        <small class="text-muted" id="dashApptHospitalNo"></small>
+                    </div>
+                    <span class="badge ms-auto" id="dashApptStatusBadge"></span>
+                </div>
+                <hr class="my-2">
+                <div class="row g-2 small">
+                    <div class="col-6">
+                        <div class="text-muted mb-1"><i class="ti tabler-clock me-1"></i>Start</div>
+                        <div class="fw-medium" id="dashApptStart"></div>
+                    </div>
+                    <div class="col-6">
+                        <div class="text-muted mb-1"><i class="ti tabler-clock-off me-1"></i>End</div>
+                        <div class="fw-medium" id="dashApptEnd"></div>
+                    </div>
+                    <div class="col-6 mt-2">
+                        <div class="text-muted mb-1"><i class="ti tabler-stethoscope me-1"></i>Type</div>
+                        <div class="fw-medium" id="dashApptType"></div>
+                    </div>
+                    <div class="col-6 mt-2">
+                        <div class="text-muted mb-1"><i class="ti tabler-building-hospital me-1"></i>Clinic</div>
+                        <div class="fw-medium" id="dashApptClinic"></div>
+                    </div>
+                    <div class="col-6 mt-2">
+                        <div class="text-muted mb-1"><i class="ti tabler-microscope me-1"></i>Specialty</div>
+                        <div class="fw-medium" id="dashApptSpecialty"></div>
+                    </div>
+                    <div class="col-6 mt-2">
+                        <div class="text-muted mb-1"><i class="ti tabler-refresh me-1"></i>Visit Type</div>
+                        <div class="fw-medium" id="dashApptFollowUp"></div>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <div class="text-muted mb-1"><i class="ti tabler-user me-1"></i>Scheduled By</div>
+                        <div class="fw-medium" id="dashApptCreator"></div>
+                    </div>
+                    <div class="col-12 mt-2" id="dashApptFeeRow">
+                        <div class="text-muted mb-1"><i class="ti tabler-receipt me-1"></i>Consultation Fee</div>
+                        <div class="fw-semibold text-primary" id="dashApptFee"></div>
+                    </div>
+                </div>
+                <div class="mt-3" id="dashApptNotesRow" style="display:none;">
+                    <div class="text-muted small mb-1"><i class="ti tabler-notes me-1"></i>Notes</div>
+                    <div class="p-2 rounded bg-light small" id="dashApptNotes"></div>
+                </div>
+            </div>
+            <div class="modal-footer gap-2">
+                <button type="button" class="btn btn-label-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                <button type="button" id="dashApptEditBtn" class="btn btn-warning btn-sm d-none">
+                    <i class="ti tabler-edit me-1"></i> Edit
+                </button>
+                <a href="{{ route('app.appointments.index') }}" class="btn btn-primary btn-sm">
+                    <i class="ti tabler-calendar me-1"></i> Open Appointments
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
 @endcan
 @endif
 
@@ -469,8 +541,84 @@ document.addEventListener('DOMContentLoaded', function () {
         },
         height: 'auto',
         events: '{{ route("app.appointments.events") }}',
-        eventClick: function () {
-            window.location.href = '{{ route("app.appointments.index") }}';
+        eventClick: function (info) {
+            info.jsEvent.preventDefault();
+
+            const p  = info.event.extendedProps;
+            const id = info.event.id;
+
+            const statusColors = {
+                'Scheduled':   { bg: '#7367f0', text: '#fff' },
+                'Checked-in':  { bg: '#00bad1', text: '#fff' },
+                'In Progress': { bg: '#ff9f43', text: '#fff' },
+                'Completed':   { bg: '#28c76f', text: '#fff' },
+                'Cancelled':   { bg: '#ea5455', text: '#fff' },
+            };
+            const color = statusColors[p.status] || { bg: '#a8aaae', text: '#fff' };
+
+            document.getElementById('dashApptModalHeader').style.borderBottom = '3px solid ' + color.bg;
+
+            const names = (p.patient_name || '').split(' ');
+            const initials = names.length >= 2
+                ? names[0][0] + names[names.length - 1][0]
+                : (names[0] || 'P').substring(0, 2);
+            document.getElementById('dashApptAvatar').textContent = initials.toUpperCase();
+
+            document.getElementById('dashApptPatientName').textContent = p.patient_name;
+            document.getElementById('dashApptHospitalNo').textContent  = 'ID: ' + (p.hospital_no || '—');
+            document.getElementById('dashApptStart').textContent       = p.is_all_day ? 'All Day' : p.start_formatted;
+            document.getElementById('dashApptEnd').textContent         = p.is_all_day ? 'All Day' : p.end_formatted;
+            document.getElementById('dashApptType').textContent        = p.appointment_type;
+            document.getElementById('dashApptClinic').textContent      = p.clinic;
+            document.getElementById('dashApptSpecialty').textContent   = p.specialty;
+            document.getElementById('dashApptFollowUp').textContent    = p.is_follow_up ? 'Follow-Up' : 'New Visit';
+            document.getElementById('dashApptCreator').textContent     = p.creator_name;
+
+            const badge = document.getElementById('dashApptStatusBadge');
+            badge.textContent      = p.status;
+            badge.style.background = color.bg;
+            badge.style.color      = color.text;
+
+            document.getElementById('dashApptFee').textContent = '₦' + parseFloat(p.consult_price || 0).toLocaleString('en-NG', { minimumFractionDigits: 2 });
+
+            const notesRow = document.getElementById('dashApptNotesRow');
+            if (p.notes && p.notes.trim() !== '') {
+                document.getElementById('dashApptNotes').textContent = p.notes;
+                notesRow.style.display = '';
+            } else {
+                notesRow.style.display = 'none';
+            }
+
+            // Edit — only for the user who created the appointment
+            const editBtn = document.getElementById('dashApptEditBtn');
+            const newEditBtn = editBtn.cloneNode(true);
+            editBtn.parentNode.replaceChild(newEditBtn, editBtn);
+
+            if (parseInt(p.created_by_id) === {{ auth()->id() }}) {
+                newEditBtn.classList.remove('d-none');
+                newEditBtn.addEventListener('click', function () {
+                    const detailModal = bootstrap.Modal.getInstance(document.getElementById('dashboardApptModal'));
+                    if (detailModal) detailModal.hide();
+
+                    const editUrl = '{{ url("app/appointments") }}/' + id + '/edit';
+                    const globalModal = document.getElementById('global-modal');
+                    if (globalModal) {
+                        const content = globalModal.querySelector('.modal-content');
+                        if (content) {
+                            content.innerHTML = '<div class="p-5 text-center"><div class="spinner-border text-primary" role="status"></div></div>';
+                            bootstrap.Modal.getOrCreateInstance(globalModal).show();
+                        }
+                        fetch(editUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                            .then(r => r.text())
+                            .then(html => { if (content) content.innerHTML = html; })
+                            .catch(() => { if (content) content.innerHTML = '<div class="alert alert-danger m-3">Failed to load the edit form.</div>'; });
+                    }
+                });
+            } else {
+                newEditBtn.classList.add('d-none');
+            }
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('dashboardApptModal')).show();
         }
     });
     calendar.render();

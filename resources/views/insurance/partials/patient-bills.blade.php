@@ -71,11 +71,16 @@
             <a href="{{ request()->fullUrl() }}#bills" class="btn btn-sm btn-icon btn-label-secondary" title="Refresh">
                 <i class="ti tabler-refresh"></i>
             </a>
-            <a href="{{ route('app.billing.index') }}" target="_blank" class="btn btn-sm btn-label-secondary">
-                <i class="ti tabler-file-invoice me-1"></i> Invoices
-            </a>
             @if(!empty($billActions['patient_id']))
-                <a href="{{ route('app.patients.misc-charge', $billActions['patient_id']) }}{{ $billActions['admission_id'] ? '?admission_id=' . $billActions['admission_id'] : '' }}"
+                <a href="javascript:void(0)"
+                   data-url="{{ route('app.patients.invoices', $billActions['patient_id']) }}{{ $billActions['admission_id'] ? '?admission_id=' . $billActions['admission_id'] : '' }}"
+                   class="btn btn-sm btn-label-secondary" data-bs-toggle="modal" data-bs-target="#global-modal">
+                    <i class="ti tabler-file-invoice me-1"></i> Invoices
+                </a>
+            @endif
+            @if(!empty($billActions['patient_id']))
+                <a href="javascript:void(0)"
+                   data-url="{{ route('app.patients.misc-charge', $billActions['patient_id']) }}{{ $billActions['admission_id'] ? '?admission_id=' . $billActions['admission_id'] : '' }}"
                    class="btn btn-sm btn-label-primary" data-bs-toggle="modal" data-bs-target="#global-modal">
                     <i class="ti tabler-plus me-1"></i> Misc Charge
                 </a>

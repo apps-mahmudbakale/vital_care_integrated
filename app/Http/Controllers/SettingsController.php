@@ -14,28 +14,34 @@ class SettingsController extends Controller
 
     public function update(Request $request, SystemSettings $settings)
     {
+        // The settings page posts each card as its own form with a section
+        // marker; requests without one (legacy/other callers) update everything.
+        $section = $request->input('section', 'all');
+
         // General Settings
-        $settings->system_name = $request->input('system_name');
-        $settings->system_email = $request->input('system_email');
-        $settings->system_phone = $request->input('system_phone');
-        $settings->system_address = $request->input('system_address');
-        $settings->hospital_number_prefix = $request->input('hospital_number_prefix');
-        $settings->auto_checkin = $request->boolean('auto_checkin');
-        $settings->insurance_billers = $request->boolean('insurance_billers');
-        $settings->clinic_type = $request->input('clinic_type');
+        if (in_array($section, ['all', 'general'], true)) {
+            $settings->system_name = $request->input('system_name');
+            $settings->system_email = $request->input('system_email');
+            $settings->system_phone = $request->input('system_phone');
+            $settings->system_address = $request->input('system_address');
+            $settings->hospital_number_prefix = $request->input('hospital_number_prefix');
+            $settings->auto_checkin = $request->boolean('auto_checkin');
+            $settings->insurance_billers = $request->boolean('insurance_billers');
+            $settings->clinic_type = $request->input('clinic_type');
 
-        if ($request->hasFile('system_logo')) {
-            $path = $request->file('system_logo')->store('settings', 'public');
-            $settings->system_logo = 'storage/' . $path;
-        }
+            if ($request->hasFile('system_logo')) {
+                $path = $request->file('system_logo')->store('settings', 'public');
+                $settings->system_logo = 'storage/' . $path;
+            }
 
-        if ($request->hasFile('ris_logo')) {
-            $path = $request->file('ris_logo')->store('settings', 'public');
-            $settings->ris_logo = 'storage/' . $path;
+            if ($request->hasFile('ris_logo')) {
+                $path = $request->file('ris_logo')->store('settings', 'public');
+                $settings->ris_logo = 'storage/' . $path;
+            }
         }
 
         // Feature Toggles — only update if unlocked
-        if (\App\Services\LicenseService::isFeatureUnlocked()) {
+        if (in_array($section, ['all', 'toggles'], true) && \App\Services\LicenseService::isFeatureUnlocked()) {
             $settings->show_laboratory = $request->boolean('show_laboratory');
             $settings->show_pharmacy = $request->boolean('show_pharmacy');
             $settings->show_radiology = $request->boolean('show_radiology');

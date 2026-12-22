@@ -674,6 +674,41 @@ class BillingController extends Controller
       ]);
   }
 
+  /**
+   * Modal listing the patient's invoices (one per bill_ref) with print links.
+   */
+  public function invoicesForm(Patient $patient)
+  {
+      $admissionId = request('admission_id');
+
+      $invoices = Billing::query()
+          ->where('user_id', $patient->id)
+          ->when($admissionId, fn ($q) => $q->where('admission_id', $admissionId))
+          ->whereNotIn('status', [Billing::STATUS_VOID])
+          ->orderByDesc('created_at')
+          ->get()
+          ->groupBy(fn (Billing $b) => $b->bill_ref ?: ('no-ref-' . $b->id))
+          ->map(function ($rows) {
+              $first = $rows->first();
+
+              return [
+                  'bill_ref' => $first->bill_ref,
+                  'date'     => $rows->min('created_at'),
+                  'items'    => $rows->count(),
+                  'services' => $rows->pluck('service')->filter()->unique()->take(3)->implode(', '),
+                  'total'    => round($rows->sum(fn (Billing $b) => (float) ($b->payable_amount ?? $b->amount)), 2),
+              ];
+          })
+          ->sortByDesc('date')
+          ->values();
+
+      return view('billing.partials.patient-invoices', [
+          'patient'   => $patient->loadMissing('user'),
+          'invoices'  => $invoices,
+          'admissionId' => $admissionId,
+      ]);
+  }
+
   public function storeMiscCharge(Request $request, Patient $patient)
   {
       $validated = $request->validate([
