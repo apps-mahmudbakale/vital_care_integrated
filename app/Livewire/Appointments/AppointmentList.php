@@ -85,11 +85,16 @@ class AppointmentList extends Component
                 'check_in_date'       => now(),
             ]);
 
-            // 2. Charge consultation fee (plan tariff + co-pay handled by BillingService)
+            // 2. Charge consultation fee if booking didn't already raise one
+            //    (appointments created before booking-time charging have none).
             $specialty = $appointment->specialty;
             $patient = $appointment->patient;
 
-            if ($specialty && $patient) {
+            $alreadyCharged = Billing::where('service', 'like', 'consultation:%')
+                ->where('bill_ref', 'like', 'CONSULT-' . $appointment->id . '-%')
+                ->exists();
+
+            if ($specialty && $patient && ! $alreadyCharged) {
                 $billRef = 'CONSULT-' . $appointment->id . '-' . now()->timestamp;
 
                 app(\App\Services\Billing\BillingService::class)->createCharge(

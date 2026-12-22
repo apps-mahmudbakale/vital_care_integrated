@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Appointment;
 use App\Models\AppointmentType;
+use App\Models\Billing;
 use App\Models\Clinic;
 use App\Models\Patient;
 use App\Models\Specialty;
+use App\Services\Billing\BillingService;
+use App\Services\Billing\RequestChargeService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -50,6 +53,8 @@ class AppointmentController extends Controller
         $validated['status']     = 'Scheduled';
 
         $appointment = Appointment::create($validated);
+
+        $this->raiseConsultationCharge($appointment);
 
         if ($request->ajax()) {
             return response()->json([
@@ -166,6 +171,11 @@ class AppointmentController extends Controller
 
         $appointment->update($validated);
 
+        if ($appointment->status === 'Scheduled'
+            && $appointment->wasChanged(['specialty_id', 'is_follow_up'])) {
+            $this->refreshConsultationCharge($appointment);
+        }
+
         if ($request->ajax()) {
             return response()->json([
                 'message' => 'Appointment updated successfully.',
@@ -177,5 +187,48 @@ class AppointmentController extends Controller
         }
 
         return redirect()->route('app.appointments.index')->with('success', 'Appointment updated successfully.');
+    }
+
+    /**
+     * Raise the consultation charge for the appointment's specialty so the
+     * fee is on the patient's bill from booking, not only at check-in.
+     */
+    private function raiseConsultationCharge(Appointment $appointment): void
+    {
+        $specialty = $appointment->specialty;
+        $patient   = $appointment->patient;
+
+        if (! $specialty || ! $patient) {
+            return;
+        }
+
+        app(BillingService::class)->createCharge(
+            $specialty,
+            'consultation',
+            'CONSULT-' . $appointment->id . '-' . now()->timestamp,
+            $patient,
+            1,
+            ['follow_up' => (bool) $appointment->is_follow_up]
+        );
+    }
+
+    /**
+     * Void the outstanding consultation charge(s) and raise a fresh one after
+     * the specialty or follow-up flag changed on a still-scheduled visit.
+     */
+    private function refreshConsultationCharge(Appointment $appointment): void
+    {
+        $refs = Billing::where('service', 'like', 'consultation:%')
+            ->where('bill_ref', 'like', 'CONSULT-' . $appointment->id . '-%')
+            ->where('status', '!=', Billing::STATUS_VOID)
+            ->pluck('bill_ref')
+            ->unique();
+
+        $void = app(RequestChargeService::class);
+        foreach ($refs as $ref) {
+            $void->voidForBillRef($ref, 'consultation', 'Appointment details changed');
+        }
+
+        $this->raiseConsultationCharge($appointment);
     }
 }

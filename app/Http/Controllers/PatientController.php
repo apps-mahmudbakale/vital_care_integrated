@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Billing;
+use App\Models\Patient;
 use App\Models\Scopes\BranchScope;
+use App\Services\Billing\BillingService;
+use App\Services\Billing\PriceBreakdown;
 
 class PatientController extends Controller
 {
@@ -196,6 +199,8 @@ class PatientController extends Controller
         // Assign a default role if needed, e.g. 'Patient'
         // $user->assignRole('Patient');
 
+        $this->chargeEnrollmentFee($patient);
+
         return redirect()->route('app.patients.index')->with('success', 'Patient registered successfully. Hospital ID: ' . $patient->hospital_no);
     }
 
@@ -262,6 +267,8 @@ class PatientController extends Controller
             'phone' => $validated['phone'],
         ]);
 
+        $previousPlanId = $patient->hmo_plan_id;
+
         $patient->update([
             'middlename' => $request->middlename,
             'date_of_birth' => $validated['date_of_birth'],
@@ -286,6 +293,8 @@ class PatientController extends Controller
             'plan_valid_from' => $validated['plan_valid_from'] ?? null,
             'plan_valid_to' => $validated['plan_valid_to'] ?? $validated['hmo_expiry_date'] ?? null,
         ]);
+
+        $this->chargeEnrollmentFee($patient, $previousPlanId);
 
         return redirect()->route('app.patients.show', $patient->id)->with('success', 'Patient updated successfully.');
     }
@@ -336,5 +345,47 @@ class PatientController extends Controller
         $patient->delete();
 
         return redirect()->route('app.patients.index')->with('success', 'Patient profile deleted successfully.');
+    }
+
+    /**
+     * Raise the plan's enrollment fee as a patient charge when the patient is
+     * enrolled on a self-pay (private) plan. Insurance (HMO) plans are excluded
+     * because their enrollment fee is settled between the facility and the HMO.
+     * Pass $previousPlanId on updates so the fee is only charged when the plan
+     * actually changes.
+     */
+    private function chargeEnrollmentFee(Patient $patient, ?int $previousPlanId = null): void
+    {
+        $plan = $patient->hmo_plan_id ? \App\Models\HmoPlan::find($patient->hmo_plan_id) : null;
+
+        if (! $plan || ! $plan->isSelfPay() || (float) $plan->enrollment_amount <= 0) {
+            return;
+        }
+
+        if ($previousPlanId !== null && (int) $previousPlanId === (int) $plan->id) {
+            return;
+        }
+
+        $fee = (float) $plan->enrollment_amount;
+
+        app(BillingService::class)->createCharge(
+            $plan,
+            'enrollment',
+            'ENROLL-' . $patient->id . '-' . now()->timestamp,
+            $patient,
+            1,
+            [
+                'label'     => 'Enrollment Fee',
+                'breakdown' => new PriceBreakdown(
+                    gross: $fee,
+                    covered: 0.0,
+                    payable: $fee,
+                    coPay: 100,
+                    planId: $plan->id,
+                    coveredByPlan: false,
+                    serviceItemId: null,
+                ),
+            ]
+        );
     }
 }
