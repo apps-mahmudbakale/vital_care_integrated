@@ -24,6 +24,8 @@ use App\Models\OphthalmologyProcedure;
 use App\Models\PaymentMethod;
 use App\Models\PharmacyStore;
 use App\Models\Patient;
+use App\Models\Procedure;
+use App\Models\ProcedureOrder;
 use App\Models\RadiologyCategory;
 use App\Models\RadiologyRequest;
 use App\Models\RadiologyTest;
@@ -263,6 +265,9 @@ class ReportController extends Controller
                 ->mapWithKeys(fn ($enrollment) => [$enrollment->id => $enrollment->enrollment_no])->all(),
             'dentalProcedures' => DentalProcedure::orderBy('name')->pluck('name', 'id')->all(),
             'ophthalmologyProcedures' => OphthalmologyProcedure::orderBy('name')->pluck('name', 'id')->all(),
+            'procedures' => Procedure::orderBy('name')->pluck('name', 'id')->all(),
+            'procedureStatuses' => ProcedureOrder::query()->whereNotNull('status')->distinct()->orderBy('status')->pluck('status')
+                ->mapWithKeys(fn ($status) => [$status => ucfirst(str_replace('_', ' ', $status))])->all(),
             'stations' => DialysisStation::orderBy('name')->pluck('name', 'id')->all(),
             'machines' => DialysisMachine::orderBy('serial_no')->pluck('serial_no', 'id')->all(),
         ];
@@ -440,6 +445,15 @@ class ReportController extends Controller
                 ['label' => 'Fulfilled', 'key' => 'fulfilled_quantity', 'format' => 'number', 'align' => 'right'],
                 ['label' => 'Store', 'key' => 'store_name'],
                 ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+            ],
+            'procedures' => [
+                ['label' => 'Date', 'key' => 'created_at', 'format' => 'human'],
+                ['label' => 'Patient', 'format' => 'name'],
+                ['label' => 'Hospital No', 'key' => 'hospital_no'],
+                ['label' => 'Procedure', 'key' => 'procedure_name'],
+                ['label' => 'ICD', 'key' => 'icd_code'],
+                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+                ['label' => 'Clinician', 'format' => 'name', 'first' => 'performer_firstname', 'last' => 'performer_lastname'],
             ],
             'pharmacy.prescribed' => [
                 ['label' => 'Prescribed', 'key' => 'created_at', 'format' => 'datetime'],
@@ -635,6 +649,7 @@ class ReportController extends Controller
             'pharmacy.low_stock',
             'pharmacy.expired',
             'pharmacy.stock',
+            'procedures',
             'billing',
             'revenue',
             'cashpoint-revenue',
@@ -664,9 +679,26 @@ class ReportController extends Controller
                 $this->field('status', 'Status', $this->billingStatusOptions()),
                 $this->field('service', 'Service', $this->serviceOptions()),
             ],
-            'dailyChart' => $this->barChart('Daily Revenue', $data['daily_revenue'], 'date', 'total'),
-            'methodChart' => $this->donutChart('Payment Methods', $data['payments_by_method'], 'method_name', 'total'),
         ]));
+    }
+
+    public function procedures(Request $request)
+    {
+        $filter = ReportFilter::fromRequest($request);
+        $options = $this->dropdownOptions();
+
+        return view('reports.procedures', [
+            'filter' => $filter,
+            'rows' => $this->reports->get('procedures')->run($filter),
+            'columns' => $this->detailColumns('procedures'),
+            'branches' => $filter->isSuperAdmin() ? Branch::orderBy('name')->get() : collect(),
+            'is_super_admin' => $filter->isSuperAdmin(),
+            'filterFields' => [
+                $this->field('procedure_id', 'Procedure', $options['procedures'], 'col-md'),
+                $this->field('status', 'Status', $options['procedureStatuses'], 'col-md'),
+                $this->field('user_id', 'Clinician', $options['doctors'], 'col-md'),
+            ],
+        ]);
     }
 
     public function radiologists(Request $request)

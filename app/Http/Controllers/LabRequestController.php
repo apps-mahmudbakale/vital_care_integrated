@@ -178,7 +178,23 @@ class LabRequestController extends Controller
 
     public function destroy(LabRequest $labRequest)
     {
-        $labRequest->delete();
-        return back()->with('success', 'Lab request deleted successfully.');
+        return $this->cancel($labRequest);
+    }
+
+    public function cancel(LabRequest $labRequest)
+    {
+        if (in_array($labRequest->status, ['completed', 'cancelled'], true)) {
+            return back()->with('error', 'This request can no longer be cancelled.');
+        }
+
+        $labRequest->update(['status' => 'cancelled']);
+
+        app(\App\Services\Billing\RequestChargeService::class)->voidForBillRef(
+            $labRequest->request_ref,
+            ['laboratory', 'lab'],
+            'Lab request cancelled'
+        );
+
+        return back()->with('success', 'Lab request cancelled and charges reversed.');
     }
 }

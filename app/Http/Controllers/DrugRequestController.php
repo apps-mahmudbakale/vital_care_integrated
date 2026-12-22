@@ -586,6 +586,12 @@ class DrugRequestController extends Controller
 
         $drugRequest->update(['status' => 'cancelled', 'notes' => $data['reason']]);
 
+        app(\App\Services\Billing\RequestChargeService::class)->voidForBillRef(
+            $drugRequest->bill_ref,
+            'pharmacy',
+            'Prescription cancelled: ' . $data['reason']
+        );
+
         try {
             \App\Services\PharmacyAuditService::logPrescriptionCancelled($drugRequest->id, $drugRequest->patient_id, $data['reason']);
         } catch (\Throwable $e) {
@@ -653,11 +659,13 @@ class DrugRequestController extends Controller
                 'notes'              => $data['reason'],
             ]);
 
-            // Reverse the outstanding pharmacy billing line for this prescription
-            \App\Models\Billing::where('bill_ref', $drugRequest->bill_ref)
-                ->where('service', 'LIKE', 'pharmacy:%')
-                ->where('status', 0)
-                ->delete();
+            // Reverse the pharmacy billing lines for this prescription
+            // (voids unpaid charges, auto-refunds anything already collected)
+            app(\App\Services\Billing\RequestChargeService::class)->voidForBillRef(
+                $drugRequest->bill_ref,
+                'pharmacy',
+                'Prescription returned: ' . $data['reason']
+            );
         });
 
         try {
@@ -678,13 +686,26 @@ class DrugRequestController extends Controller
 
     public function destroy(DrugRequest $drugRequest)
     {
-        if (request('bulk_ids')) {
-            $ids = explode(',', request('bulk_ids'));
-            DrugRequest::whereIn('id', $ids)->delete();
-        } else {
-            $drugRequest->delete();
+        // Deletion is disabled: requests are cancelled so charges can be reversed.
+        $data = request()->validate(['reason' => 'nullable|string|max:500']);
+
+        if (in_array($drugRequest->status, ['done', 'cancelled'], true)) {
+            return redirect()->back()->with('error', 'This prescription can no longer be cancelled.');
         }
-        
-        return redirect()->back()->with('drug_request_deleted', true);
+
+        $dispensed = (int) ($drugRequest->fulfilled_quantity ?? 0);
+        if ($dispensed > 0) {
+            return redirect()->back()->with('error', 'Medication has already been dispensed. Use "Return Drug" instead.');
+        }
+
+        $drugRequest->update(['status' => 'cancelled', 'notes' => $data['reason'] ?? 'Cancelled via delete action']);
+
+        app(\App\Services\Billing\RequestChargeService::class)->voidForBillRef(
+            $drugRequest->bill_ref,
+            'pharmacy',
+            'Prescription cancelled'
+        );
+
+        return redirect()->back()->with('success', 'Prescription cancelled and charges reversed.');
     }
 }

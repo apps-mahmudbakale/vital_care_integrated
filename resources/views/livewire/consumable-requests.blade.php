@@ -17,7 +17,8 @@
                     <select wire:model.live="status" class="form-select">
                         <option value="">All Status</option>
                         <option value="pending">Pending</option>
-                        <option value="dispensed">Dispensed</option>
+                        <option value="packaged">Packaged</option>
+                        <option value="done">Done</option>
                         <option value="cancelled">Cancelled</option>
                     </select>
                 </div>
@@ -49,7 +50,7 @@
                         <td>{{ $request->consumable->name }}</td>
                         <td>{{ $request->quantity }}</td>
                         <td>
-                            <span class="badge bg-label-{{ $request->status == 'dispensed' ? 'success' : ($request->status == 'cancelled' ? 'danger' : 'warning') }}">
+                            <span class="badge bg-label-{{ $request->status == 'done' ? 'success' : ($request->status == 'packaged' ? 'info' : ($request->status == 'cancelled' ? 'danger' : 'warning')) }}">
                                 {{ ucfirst($request->status) }}
                             </span>
                         </td>
@@ -62,7 +63,26 @@
                                 <div class="dropdown-menu dropdown-menu-end">
                                     @if($request->status == 'pending')
                                     <a href="javascript:;" class="dropdown-item text-primary" onclick="openFillModal({{ $request->id }}, '{{ $request->bill_ref }}')">
-                                        <i class="icon-base ti tabler-box icon-xs me-2"></i> Fill Request
+                                        <i class="icon-base ti tabler-box icon-xs me-2"></i> Package Request
+                                    </a>
+                                    @endif
+                                    @if($request->status == 'packaged')
+                                    <form action="{{ route('app.consumable-requests.complete', $request->id) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="dropdown-item text-success">
+                                            <i class="icon-base ti tabler-check icon-xs me-2"></i> Mark Done
+                                        </button>
+                                    </form>
+                                    <form action="{{ route('app.consumable-requests.return', $request->id) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="dropdown-item text-warning">
+                                            <i class="icon-base ti tabler-arrow-back-up icon-xs me-2"></i> Return to Pending
+                                        </button>
+                                    </form>
+                                    @endif
+                                    @if(in_array($request->status, ['pending', 'packaged']))
+                                    <a href="javascript:;" class="dropdown-item text-danger" onclick="openCancelModal({{ $request->id }})">
+                                        <i class="icon-base ti tabler-ban icon-xs me-2"></i> Cancel Request
                                     </a>
                                     @endif
                                     <a href="javascript:;" onclick="openShowModal({{ $request->id }})" class="dropdown-item">

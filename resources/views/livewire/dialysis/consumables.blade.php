@@ -60,7 +60,7 @@
                             @php
                                 $status = $use->consumableRequest?->status ?? $use->status;
                             @endphp
-                            <span class="badge bg-label-{{ $status === 'dispensed' ? 'success' : ($status === 'cancelled' ? 'danger' : 'warning') }}">
+                            <span class="badge bg-label-{{ $status === 'done' || $status === 'dispensed' ? 'success' : ($status === 'packaged' ? 'info' : ($status === 'cancelled' ? 'danger' : 'warning')) }}">
                                 {{ ucfirst($status) }}
                             </span>
                         </td>

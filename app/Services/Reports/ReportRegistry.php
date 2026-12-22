@@ -19,6 +19,8 @@ use App\Models\OphthalmologyRecord;
 use App\Models\OnlineConsultation;
 use App\Models\Patient;
 use App\Models\Prescription;
+use App\Models\Procedure;
+use App\Models\ProcedureOrder;
 use App\Models\Payment;
 use App\Models\RadiologistEarning;
 use App\Models\RadiologistProfile;
@@ -51,6 +53,7 @@ final class ReportRegistry
         $this->registerLaboratory();
         $this->registerRadiology();
         $this->registerPharmacy();
+        $this->registerProcedures();
         $this->registerFinancial();
         $this->registerPhase5();
     }
@@ -526,7 +529,7 @@ final class ReportRegistry
                     'packaged_requests' => (clone $base)->where('drug_requests.status', 'packaged')->count(),
                     'done_requests' => (clone $base)->where('drug_requests.status', 'done')->count(),
                     'cancelled_requests' => (clone $base)->where('drug_requests.status', 'cancelled')->count(),
-                    'dispensed_requests' => (clone $base)->where('drug_requests.status', 'dispensed')->count(),
+                    'dispensed_requests' => (clone $base)->where('drug_requests.status', 'done')->count(),
                     'total_quantity' => (clone $base)->sum('drug_requests.quantity'),
                     'requests_by_drug' => (clone $base)
                         ->select(DB::raw('COALESCE(drug_generics.name, drugs.name) as drug_name'), DB::raw('COUNT(*) as count'), DB::raw('SUM(drug_requests.quantity) as total_quantity'))
@@ -709,6 +712,51 @@ final class ReportRegistry
         }
 
         return $query;
+    }
+
+    private function registerProcedures(): void
+    {
+        $this->register(new ReportDefinition(
+            key: 'procedures',
+            label: 'Procedure report',
+            query: function (ReportFilter $filter): LengthAwarePaginator {
+                [$start, $end] = $filter->dateRange();
+
+                $query = ProcedureOrder::query()
+                    ->join('patients', 'procedure_orders.patient_id', '=', 'patients.id')
+                    ->leftJoin('users as patient_users', 'patients.user_id', '=', 'patient_users.id')
+                    ->leftJoin('users as performers', 'procedure_orders.user_id', '=', 'performers.id')
+                    ->leftJoin('procedures', 'procedure_orders.procedure_id', '=', 'procedures.id')
+                    ->leftJoin('icd10s', 'procedure_orders.icd_10_id', '=', 'icd10s.id')
+                    ->select([
+                        'procedure_orders.id as id',
+                        'procedure_orders.created_at',
+                        'procedure_orders.status',
+                        'procedure_orders.start_time',
+                        'procedure_orders.end_time',
+                        'patients.hospital_no',
+                        'patient_users.firstname',
+                        'patient_users.lastname',
+                        'procedures.name as procedure_name',
+                        'icd10s.number as icd_code',
+                        'icd10s.name as icd_name',
+                        'performers.firstname as performer_firstname',
+                        'performers.lastname as performer_lastname',
+                    ]);
+
+                $filter->applyBranchScope($query, 'procedure_orders.branch_id');
+                $query->whereBetween('procedure_orders.created_at', [$start, $end]);
+                $this->applyFilters($query, $filter, [
+                    'status' => 'procedure_orders.status',
+                    'procedure_id' => 'procedure_orders.procedure_id',
+                    'user_id' => 'procedure_orders.user_id',
+                ]);
+
+                return $this->paginate($query->orderByDesc('procedure_orders.created_at'), $filter);
+            },
+            columns: ['Date', 'Patient', 'Procedure', 'ICD', 'Status', 'Clinician'],
+            view: 'reports.procedures',
+        ));
     }
 
     private function registerFinancial(): void

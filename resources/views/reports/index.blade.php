@@ -150,14 +150,14 @@
             </a>
         </div>
         <div class="col-6 col-md-4 col-lg-4">
-            <a href="{{ route('app.procedure-orders.index') }}" class="card stat-card shadow-sm h-100 text-decoration-none">
+            <a href="{{ route('app.reports.procedures') }}" class="card stat-card shadow-sm h-100 text-decoration-none">
                 <div class="card-body d-flex align-items-center gap-3">
                     <div class="stat-icon bg-label-warning">
                         <i class="ti tabler-clipboard-list text-warning"></i>
                     </div>
                     <div>
-                        <div class="fw-bold">Procedures</div>
-                        <div class="text-muted small">Procedure orders</div>
+                        <div class="fw-bold">Procedure Reports</div>
+                        <div class="text-muted small">Performed procedures</div>
                     </div>
                 </div>
             </a>

@@ -64,12 +64,12 @@ class Consumables extends Component
     public function deleteRequest($requestId)
     {
         $request = ConsumableRequest::where('procedure_order_id', $this->procedureOrder->id)
-            ->where('status', 'pending')
+            ->whereIn('status', ['pending', 'packaged'])
             ->findOrFail($requestId);
-        
-        $request->delete();
+
+        $request->update(['status' => 'cancelled']);
         $this->procedureOrder->load('consumableRequests');
-        session()->flash('success', 'Consumable request deleted.');
+        session()->flash('success', 'Consumable request cancelled.');
     }
 
     public function render()

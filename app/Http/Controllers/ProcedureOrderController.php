@@ -125,6 +125,14 @@ class ProcedureOrderController extends Controller
 
         $procedureOrder->update($updateData);
 
+        if ($validated['status'] === 'cancelled') {
+            app(\App\Services\Billing\RequestChargeService::class)->voidForBillRef(
+                'PROC-' . $procedureOrder->id,
+                'procedure',
+                'Procedure order cancelled'
+            );
+        }
+
         if (in_array($validated['status'], ['completed', 'cancelled'], true)) {
             if ($procedureOrder->queue_entry_id) {
                 \App\Models\QueueEntry::whereKey($procedureOrder->queue_entry_id)

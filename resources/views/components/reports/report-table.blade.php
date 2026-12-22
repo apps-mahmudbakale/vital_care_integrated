@@ -35,6 +35,9 @@
                             @case('time')
                                 {{ $value ? \Carbon\Carbon::parse($value)->format('h:i A') : '—' }}
                                 @break
+                            @case('human')
+                                {{ $value ? \Carbon\Carbon::parse($value)->diffForHumans() : '—' }}
+                                @break
                             @case('number')
                                 {{ number_format((float) ($value ?? 0)) }}
                                 @break

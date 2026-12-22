@@ -32,6 +32,29 @@
         </div>
     </div>
 
+    <div class="modal fade" id="cancelModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <form id="cancelRequestForm" method="POST">
+                @csrf
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Cancel Consumable Request</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-muted">The system charge for this request will be voided. If payment was already collected, an automatic refund will be issued.</p>
+                        <label class="form-label">Cancellation Reason</label>
+                        <textarea name="reason" class="form-control" rows="2" placeholder="Optional reason..."></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-danger">Cancel Request</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
     @push('page-script')
     <script>
         function openFillModal(requestId, billRef) {
@@ -64,6 +87,11 @@
 
         function openPrintModal(requestId) {
             window.open(`{{ route('app.consumable-requests.index') }}/${requestId}/print?by_ref=1`, '_blank');
+        }
+
+        function openCancelModal(requestId) {
+            document.getElementById('cancelRequestForm').action = `{{ route('app.consumable-requests.index') }}/${requestId}/cancel`;
+            new bootstrap.Modal(document.getElementById('cancelModal')).show();
         }
     </script>
     @endpush

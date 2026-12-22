@@ -16,10 +16,11 @@ class OphthalmologyController extends Controller
         return view('ophthalmology.index', compact('records'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $procedures = OphthalmologyProcedure::where('is_active', true)->get();
-        return view('ophthalmology.create', compact('procedures'));
+        $patient = $request->filled('patient_id') ? Patient::find($request->patient_id) : null;
+        return view('ophthalmology.create', compact('procedures', 'patient'));
     }
 
     public function store(Request $request)
@@ -31,8 +32,15 @@ class OphthalmologyController extends Controller
             'va_od' => 'nullable|string',
             'va_os' => 'nullable|string',
             'va_ou' => 'nullable|string',
+            'va_pinhole_od' => 'nullable|string',
+            'va_pinhole_os' => 'nullable|string',
+            'va_glasses_od' => 'nullable|string',
+            'va_glasses_os' => 'nullable|string',
+            'va_disabilities' => 'nullable|string',
+            'va_comment' => 'nullable|string',
             'refraction_od' => 'nullable|string',
             'refraction_os' => 'nullable|string',
+            'refraction' => 'nullable|array',
             'iop_od' => 'nullable|numeric',
             'iop_os' => 'nullable|numeric',
             'slit_lamp_findings' => 'nullable|string',
@@ -46,11 +54,14 @@ class OphthalmologyController extends Controller
             'prescriptions' => 'nullable|array',
         ]);
 
+        $data = collect($validated)->except('refraction', 'procedures', 'prescriptions')->all();
+        $data['refraction_data'] = $validated['refraction'] ?? null;
+
         $record = OphthalmologyRecord::create([
             'patient_id' => $validated['patient_id'],
             'branch_id' => session('active_branch_id'),
             'user_id' => auth()->id(),
-            ...$validated,
+            ...$data,
         ]);
 
         // Add procedures
@@ -73,20 +84,20 @@ class OphthalmologyController extends Controller
             ->with('success', 'Ophthalmology record created successfully.');
     }
 
-    public function show(OphthalmologyRecord $record)
+    public function show(OphthalmologyRecord $ophthalmology)
     {
-        $record->load(['patient', 'user', 'proceduresPerformed.procedure', 'prescriptions']);
-        return view('ophthalmology.show', compact('record'));
+        $ophthalmology->load(['patient', 'user', 'proceduresPerformed.procedure', 'prescriptions']);
+        return view('ophthalmology.show', compact('ophthalmology'));
     }
 
-    public function edit(OphthalmologyRecord $record)
+    public function edit(OphthalmologyRecord $ophthalmology)
     {
         $procedures = OphthalmologyProcedure::where('is_active', true)->get();
-        $record->load(['proceduresPerformed', 'prescriptions']);
-        return view('ophthalmology.edit', compact('record', 'procedures'));
+        $ophthalmology->load(['proceduresPerformed', 'prescriptions']);
+        return view('ophthalmology.edit', compact('ophthalmology', 'procedures'));
     }
 
-    public function update(Request $request, OphthalmologyRecord $record)
+    public function update(Request $request, OphthalmologyRecord $ophthalmology)
     {
         $validated = $request->validate([
             'visit_date' => 'required|date',
@@ -94,8 +105,15 @@ class OphthalmologyController extends Controller
             'va_od' => 'nullable|string',
             'va_os' => 'nullable|string',
             'va_ou' => 'nullable|string',
+            'va_pinhole_od' => 'nullable|string',
+            'va_pinhole_os' => 'nullable|string',
+            'va_glasses_od' => 'nullable|string',
+            'va_glasses_os' => 'nullable|string',
+            'va_disabilities' => 'nullable|string',
+            'va_comment' => 'nullable|string',
             'refraction_od' => 'nullable|string',
             'refraction_os' => 'nullable|string',
+            'refraction' => 'nullable|array',
             'iop_od' => 'nullable|numeric',
             'iop_os' => 'nullable|numeric',
             'slit_lamp_findings' => 'nullable|string',
@@ -107,16 +125,19 @@ class OphthalmologyController extends Controller
             'follow_up_notes' => 'nullable|string',
         ]);
 
-        $record->update($validated);
+        $data = collect($validated)->except('refraction')->all();
+        $data['refraction_data'] = $validated['refraction'] ?? null;
 
-        return redirect()->route('ophthalmology.show', $record->id)
+        $ophthalmology->update($data);
+
+        return redirect()->route('app.ophthalmology.show', $ophthalmology->id)
             ->with('success', 'Ophthalmology record updated successfully.');
     }
 
-    public function destroy(OphthalmologyRecord $record)
+    public function destroy(OphthalmologyRecord $ophthalmology)
     {
-        $record->delete();
-        return redirect()->route('ophthalmology.index')
+        $ophthalmology->delete();
+        return redirect()->route('app.ophthalmology.index')
             ->with('success', 'Ophthalmology record deleted successfully.');
     }
 }

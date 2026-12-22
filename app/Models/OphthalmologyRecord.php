@@ -21,8 +21,15 @@ class OphthalmologyRecord extends Model
         'va_od',
         'va_os',
         'va_ou',
+        'va_pinhole_od',
+        'va_pinhole_os',
+        'va_glasses_od',
+        'va_glasses_os',
+        'va_disabilities',
+        'va_comment',
         'refraction_od',
         'refraction_os',
+        'refraction_data',
         'iop_od',
         'iop_os',
         'slit_lamp_findings',
@@ -39,6 +46,7 @@ class OphthalmologyRecord extends Model
         'follow_up_date' => 'date',
         'iop_od' => 'decimal:2',
         'iop_os' => 'decimal:2',
+        'refraction_data' => 'array',
     ];
 
     public function patient()

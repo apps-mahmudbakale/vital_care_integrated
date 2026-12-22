@@ -105,6 +105,37 @@ return [
             'sslmode' => 'prefer',
         ],
 
+        // FMC Kumo migration: read-only PostgreSQL source and isolated MySQL target.
+        'fmc_source' => [
+            'driver' => 'pgsql',
+            'host' => env('FMC_PG_HOST', '127.0.0.1'),
+            'port' => env('FMC_PG_PORT', '5432'),
+            'database' => env('FMC_PG_DATABASE', 'fmc_kumo_source'),
+            'username' => env('FMC_PG_USERNAME', ''),
+            'password' => env('FMC_PG_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => 'prefer',
+        ],
+
+        'fmc_target' => [
+            'driver' => 'mysql',
+            'host' => env('FMC_MYSQL_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('FMC_MYSQL_PORT', env('DB_PORT', '3306')),
+            'database' => env('FMC_MYSQL_DATABASE', 'fmc_kumo_migration'),
+            'username' => env('FMC_MYSQL_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('FMC_MYSQL_PASSWORD', env('DB_PASSWORD', '')),
+            'unix_socket' => env('DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

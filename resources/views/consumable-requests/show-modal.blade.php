@@ -50,7 +50,7 @@
                             <td>{{ $item->quantity }}</td>
                             <td>{{ $item->consumable->category->name }}</td>
                             <td>
-                                <span class="badge bg-label-{{ $item->status == 'dispensed' ? 'success' : ($item->status == 'cancelled' ? 'danger' : 'warning') }}">
+                                <span class="badge bg-label-{{ $item->status == 'done' ? 'success' : ($item->status == 'packaged' ? 'info' : ($item->status == 'cancelled' ? 'danger' : 'warning')) }}">
                                     {{ ucfirst($item->status) }}
                                 </span>
                             </td>

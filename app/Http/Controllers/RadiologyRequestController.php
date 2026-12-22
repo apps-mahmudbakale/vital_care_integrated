@@ -85,8 +85,24 @@ class RadiologyRequestController extends Controller
 
     public function destroy(RadiologyRequest $radiologyRequest)
     {
-        $radiologyRequest->delete();
-        return back()->with('success', 'Radiology request deleted successfully.');
+        return $this->cancel($radiologyRequest);
+    }
+
+    public function cancel(RadiologyRequest $radiologyRequest)
+    {
+        if (in_array($radiologyRequest->status, ['completed', 'cancelled'], true)) {
+            return back()->with('error', 'This request can no longer be cancelled.');
+        }
+
+        $radiologyRequest->update(['status' => 'cancelled']);
+
+        app(\App\Services\Billing\RequestChargeService::class)->voidForBillRef(
+            $radiologyRequest->request_ref,
+            'radiology',
+            'Radiology request cancelled'
+        );
+
+        return back()->with('success', 'Radiology request cancelled and charges reversed.');
     }
 
     public function addStudyUid(RadiologyRequest $radiologyRequest)

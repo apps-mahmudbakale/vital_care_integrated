@@ -62,6 +62,10 @@ Route::group(['prefix' => 'patient', 'as' => 'patient.', 'middleware' => ['auth'
 
 Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensure-active-branch', 'license', 'not-patient']], function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::prefix('migration')->name('migration.')->middleware('role:admin')->group(function () {
+        Route::get('/', [\App\Modules\DataMigration\Controllers\MigrationDashboardController::class, 'index'])->name('index');
+        Route::post('{module}/run', [\App\Modules\DataMigration\Controllers\MigrationDashboardController::class, 'run'])->name('run')->where('module', '[a-z]+');
+    });
     Route::post('trix/attachments', [\App\Http\Controllers\TrixAttachmentController::class, 'store'])->name('trix.attachments');
     Route::resource('users', UserController::class);
     Route::resource('roles', RoleController::class);
@@ -166,6 +170,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('lab-requests/findings', [\App\Http\Controllers\LabRequestController::class, 'addFindings'])->name('lab-requests.add_findings');
     Route::get('lab-requests/{labRequest}/print', [\App\Http\Controllers\LabRequestController::class, 'print'])->name('lab-requests.print');
     Route::post('lab-requests/{labRequest}/approve', [\App\Http\Controllers\LabRequestController::class, 'approve'])->name('lab-requests.approve');
+    Route::post('lab-requests/{labRequest}/cancel', [\App\Http\Controllers\LabRequestController::class, 'cancel'])->name('lab-requests.cancel');
     Route::get('radiology-requests/create/{patient}', [\App\Http\Controllers\RadiologyRequestController::class, 'create'])->name('radiology-requests.create');
     Route::resource('radiology-requests', \App\Http\Controllers\RadiologyRequestController::class)->except(['create']);
     Route::get('radiology-requests/{radiologyRequest}/findings', [\App\Http\Controllers\RadiologyRequestController::class, 'findings'])->name('radiology-requests.findings');
@@ -174,6 +179,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('radiology-requests/{radiologyRequest}/store-study-uid', [\App\Http\Controllers\RadiologyRequestController::class, 'storeStudyUid'])->name('radiology-requests.store-study-uid');
     Route::get('radiology-requests/{radiologyRequest}/print', [\App\Http\Controllers\RadiologyRequestController::class, 'print'])->name('radiology-requests.print');
     Route::post('radiology-requests/{radiologyRequest}/approve', [\App\Http\Controllers\RadiologyRequestController::class, 'approve'])->name('radiology-requests.approve');
+    Route::post('radiology-requests/{radiologyRequest}/cancel', [\App\Http\Controllers\RadiologyRequestController::class, 'cancel'])->name('radiology-requests.cancel');
     Route::get('radiology-requests/{radiologyRequest}/weasis-manifest', [\App\Http\Controllers\RadiologyRequestController::class, 'weasisManifest'])->name('radiology-requests.weasis_manifest');
     Route::get('radiology-test-viewer', function() {
         return view('radiology-requests.test-viewer');
@@ -276,6 +282,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('/ophthalmology', [\App\Http\Controllers\ReportController::class, 'ophthalmology'])->name('ophthalmology')->middleware('permission:read-ophthalmology');
         Route::get('/antenatal', [\App\Http\Controllers\ReportController::class, 'antenatal'])->name('antenatal')->middleware('permission:read-antenatal');
         Route::get('/dialysis', [\App\Http\Controllers\ReportController::class, 'dialysis'])->name('dialysis')->middleware('permission:read-dialysis');
+        Route::get('/procedures', [\App\Http\Controllers\ReportController::class, 'procedures'])->name('procedures')->middleware('permission:read-procedures');
         Route::get('/revenue/export', [\App\Http\Controllers\ReportController::class, 'exportRevenue'])->name('revenue.export');
         Route::get('/cashier-end-of-day/export', [\App\Http\Controllers\ReportController::class, 'exportCashierEndOfDay'])->name('cashier-end-of-day.export');
         Route::get('/{report}/excel', [\App\Http\Controllers\ReportController::class, 'exportReport'])->name('export');
@@ -301,6 +308,9 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('consumable-requests/{consumableRequest}/print', [\App\Http\Controllers\ConsumableRequestController::class, 'print'])->name('consumable-requests.print');
     Route::get('consumable-requests/{consumableRequest}/fill', [\App\Http\Controllers\ConsumableRequestController::class, 'fill'])->name('consumable-requests.fill');
     Route::post('consumable-requests/{consumableRequest}/dispense', [\App\Http\Controllers\ConsumableRequestController::class, 'dispense'])->name('consumable-requests.dispense');
+    Route::post('consumable-requests/{consumableRequest}/complete', [\App\Http\Controllers\ConsumableRequestController::class, 'complete'])->name('consumable-requests.complete');
+    Route::post('consumable-requests/{consumableRequest}/cancel', [\App\Http\Controllers\ConsumableRequestController::class, 'cancel'])->name('consumable-requests.cancel');
+    Route::post('consumable-requests/{consumableRequest}/return', [\App\Http\Controllers\ConsumableRequestController::class, 'returnToPending'])->name('consumable-requests.return');
 
     // Dialysis sessions. Reads are guarded by read-dialysis; each mutation
     // carries its own permission so read-only users cannot change a session.

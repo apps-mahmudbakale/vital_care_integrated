@@ -248,6 +248,13 @@
                             <i class="icon-base ti tabler-briefcase icon-sm me-1_5"></i> Procedures
                         </button>
                     </li>
+                    @if(app(App\Settings\SystemSettings::class)->show_ophthalmology)
+                    <li class="nav-item">
+                        <button class="nav-link" id="ophthalmology-tab" data-bs-toggle="tab" data-bs-target="#ophthalmology" type="button" role="tab" aria-controls="ophthalmology" aria-selected="false">
+                            <i class="icon-base ti tabler-eye icon-sm me-1_5"></i> Ophthalmology
+                        </button>
+                    </li>
+                    @endif
                     @if(app(App\Settings\SystemSettings::class)->show_opticals)
                     {{-- VA, Refractions, IOP tabs removed --}}
                     @endif
@@ -857,7 +864,7 @@
                                         <td>{{ $request->quantity }}</td>
                                         <td>{{ $request->dosage }} {{ $request->frequency }}</td>
                                         <td>
-                                            <span class="badge bg-label-{{ $request->status == 'dispensed' ? 'success' : ($request->status == 'cancelled' ? 'danger' : 'warning') }}">
+                                            <span class="badge bg-label-{{ $request->status == 'done' ? 'success' : ($request->status == 'packaged' ? 'info' : ($request->status == 'cancelled' ? 'danger' : 'warning')) }}">
                                                 {{ ucfirst($request->status) }}
                                             </span>
                                         </td>
@@ -996,6 +1003,68 @@
             </div>
         </div>
         <!-- /Procedures Tab -->
+
+        <!-- Ophthalmology Tab -->
+        @if(app(App\Settings\SystemSettings::class)->show_ophthalmology)
+        <div class="tab-pane fade" id="ophthalmology" role="tabpanel" aria-labelledby="ophthalmology-tab">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">Ophthalmology Records</h5>
+                    <a href="{{ route('app.ophthalmology.create', ['patient_id' => $patient->id]) }}" class="btn btn-primary btn-sm">
+                        <i class="ti tabler-plus me-1"></i> New Record
+                    </a>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive text-nowrap">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Visual Acuity</th>
+                                    <th>IOP (OD/OS)</th>
+                                    <th>Diagnosis</th>
+                                    <th>Provider</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="table-border-bottom-0">
+                                @php
+                                    $eyeRecords = \App\Models\OphthalmologyRecord::where('patient_id', $patient->id)->with('user')->latest('visit_date')->latest()->get();
+                                @endphp
+                                @forelse($eyeRecords as $eyeRecord)
+                                <tr>
+                                    <td>{{ $eyeRecord->visit_date?->format('d M Y') ?? $eyeRecord->created_at->format('d M Y') }}</td>
+                                    <td>
+                                        <span class="fw-medium">{{ $eyeRecord->va_od ?? '—' }}</span> /
+                                        <span class="fw-medium">{{ $eyeRecord->va_os ?? '—' }}</span>
+                                    </td>
+                                    <td>{{ $eyeRecord->iop_od ?? '—' }} / {{ $eyeRecord->iop_os ?? '—' }}</td>
+                                    <td><small class="text-muted">{{ \Illuminate\Support\Str::limit(strip_tags($eyeRecord->diagnosis ?? ''), 50) ?: '—' }}</small></td>
+                                    <td>{{ $eyeRecord->user->name ?? 'N/A' }}</td>
+                                    <td>
+                                        <a href="{{ route('app.ophthalmology.show', $eyeRecord->id) }}" class="btn btn-sm btn-icon btn-text-secondary rounded-pill" title="View">
+                                            <i class="ti tabler-eye"></i>
+                                        </a>
+                                        <a href="{{ route('app.ophthalmology.edit', $eyeRecord->id) }}" class="btn btn-sm btn-icon btn-text-primary rounded-pill" title="Edit">
+                                            <i class="ti tabler-edit"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="6" class="text-center py-5">
+                                        <div class="text-muted mb-2">No ophthalmology records found.</div>
+                                    </td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endif
+        <!-- /Ophthalmology Tab -->
 
         @if(app(App\Settings\SystemSettings::class)->show_opticals)
         {{-- VA, Refractions, IOP tab panes removed --}}

@@ -218,6 +218,7 @@
             @endif
 
             {{-- Consumables --}}
+            @if($settings->show_pharmacy)
             @can('read-consumable-requests')
             <li class="menu-item {{ request()->is('app/consumable-requests*') ? 'active' : '' }}">
                 <a href="{{ route('app.consumable-requests.index') }}" class="menu-link">
@@ -226,6 +227,7 @@
                 </a>
             </li>
             @endcan
+            @endif
 
             {{-- Dialysis --}}
             @if($settings->show_dialysis)

@@ -116,7 +116,7 @@
                 <strong>Reported By:</strong> {{ $result->user->FullName() }} | {{ $result->created_at->format('d M, Y H:i') }}
                 @if($result->is_approved)
                     <span class="mx-2">|</span>
-                    <strong>Approved By:</strong> {{ $result->approvedBy->FullName() }} | {{ $result->approved_at->format('d M, Y H:i') }}
+                    <strong>Approved By:</strong> {{ $result->approvedBy?->FullName() ?? '—' }} | {{ $result->approved_at?->format('d M, Y H:i') }}
                 @endif
             </p>
             <p style="font-size: 10px; color: #888; margin-top: 5px;">

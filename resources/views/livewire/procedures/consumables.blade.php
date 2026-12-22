@@ -77,8 +77,10 @@
                                     <td>
                                         @if($request->status == 'pending')
                                             <span class="badge bg-label-warning">Pending</span>
-                                        @elseif($request->status == 'dispensed')
-                                            <span class="badge bg-label-success">Dispensed</span>
+                                        @elseif($request->status == 'packaged')
+                                            <span class="badge bg-label-info">Packaged</span>
+                                        @elseif($request->status == 'done')
+                                            <span class="badge bg-label-success">Done</span>
                                         @elseif($request->status == 'cancelled')
                                             <span class="badge bg-label-danger">Cancelled</span>
                                         @else

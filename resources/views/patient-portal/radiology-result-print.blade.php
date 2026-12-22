@@ -82,7 +82,7 @@
     <div>
         <strong>Reported by:</strong> {{ $result->user->FullName() }} &nbsp;|&nbsp; {{ $result->created_at->format('d M Y, H:i') }}
         @if($result->is_approved)
-            &nbsp;|&nbsp; <strong>Approved by:</strong> {{ $result->approvedBy->FullName() }} &nbsp;|&nbsp; {{ $result->approved_at->format('d M Y, H:i') }}
+            &nbsp;|&nbsp; <strong>Approved by:</strong> {{ $result->approvedBy?->FullName() ?? '—' }} &nbsp;|&nbsp; {{ $result->approved_at?->format('d M Y, H:i') }}
         @endif
         <br>Printed on {{ now()->format('d M Y, H:i') }}
     </div>

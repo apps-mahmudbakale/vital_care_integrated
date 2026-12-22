@@ -244,6 +244,7 @@
         </div>
         <h2 class="mt-4 mb-3">Tariffs</h2>
         <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4 mb-4">
+            @if($settings->show_admission)
             <div class="col">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
@@ -255,6 +256,7 @@
                     </div>
                 </div>
             </div>
+            @endif
             <div class="col">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
@@ -266,6 +268,7 @@
                     </div>
                 </div>
             </div>
+            @if($settings->show_pharmacy)
             <div class="col">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
@@ -277,28 +280,8 @@
                     </div>
                 </div>
             </div>
-            <div class="col">
-                <div class="card h-100">
-                    <div class="card-body d-flex flex-column">
-                        <div class="mb-auto">
-                            <h5 class="card-title mb-1">Radiology</h5>
-                            <p class="card-text text-muted small">Manage Radiology Items, Pricing, Stock</p>
-                        </div>
-                        <a href="{{ route('app.settings.radiology') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col">
-                <div class="card h-100">
-                    <div class="card-body d-flex flex-column">
-                        <div class="mb-auto">
-                            <h5 class="card-title mb-1">Laboratory</h5>
-                            <p class="card-text text-muted small">Manage Laboratory Items, Pricing, Stock</p>
-                        </div>
-                        <a href="{{ route('app.settings.lab') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
-                    </div>
-                </div>
-            </div>
+            @endif
+            @if($settings->show_pharmacy)
             <div class="col">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
@@ -310,6 +293,33 @@
                     </div>
                 </div>
             </div>
+            @endif
+            @if($settings->show_radiology)
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Radiology</h5>
+                            <p class="card-text text-muted small">Manage Radiology Items, Pricing, Stock</p>
+                        </div>
+                        <a href="{{ route('app.settings.radiology') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
+                </div>
+            </div>
+            @endif
+            @if($settings->show_laboratory)
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-auto">
+                            <h5 class="card-title mb-1">Laboratory</h5>
+                            <p class="card-text text-muted small">Manage Laboratory Items, Pricing, Stock</p>
+                        </div>
+                        <a href="{{ route('app.settings.lab') }}" class="btn btn-primary w-100 mt-3 waves-effect waves-light">Open</a>
+                    </div>
+                </div>
+            </div>
+            @endif
             <div class="col">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
@@ -321,6 +331,7 @@
                     </div>
                 </div>
             </div>
+            @if($settings->show_antenatal)
             <div class="col">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
@@ -332,6 +343,8 @@
                     </div>
                 </div>
             </div>
+            @endif
+            @if($settings->show_dialysis)
             <div class="col">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
@@ -343,6 +356,8 @@
                     </div>
                 </div>
             </div>
+            @endif
+            @if($settings->show_ophthalmology)
             <div class="col">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
@@ -354,6 +369,8 @@
                     </div>
                 </div>
             </div>
+            @endif
+            @if($settings->show_dental)
             <div class="col">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
@@ -365,6 +382,7 @@
                     </div>
                 </div>
             </div>
+            @endif
             @role('super-admin')
             @if(app(App\Settings\SystemSettings::class)->show_branches)
             <div class="col">

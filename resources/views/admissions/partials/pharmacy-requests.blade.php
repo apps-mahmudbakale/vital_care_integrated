@@ -85,7 +85,7 @@
                             <td>{{ $request->quantity }}</td>
                             <td>{{ $request->dosage }} {{ $request->frequency }}</td>
                             <td>
-                                <span class="badge bg-label-{{ $request->status == 'dispensed' ? 'success' : ($request->status == 'cancelled' ? 'danger' : 'warning') }}">
+                                <span class="badge bg-label-{{ $request->status == 'done' ? 'success' : ($request->status == 'packaged' ? 'info' : ($request->status == 'cancelled' ? 'danger' : 'warning')) }}">
                                     {{ ucfirst($request->status) }}
                                 </span>
                             </td>

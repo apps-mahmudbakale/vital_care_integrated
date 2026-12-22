@@ -64,7 +64,7 @@
                         </td>
                         <td>
                             <select name="items[{{ $index }}][status]" class="form-select form-select-sm mb-2 status-selector" data-index="{{ $index }}" required>
-                                <option value="dispensed">Dispense</option>
+                                <option value="packaged">Package</option>
                                 <option value="cancelled">Cancel</option>
                                 <option value="pending">Keep Pending</option>
                             </select>
@@ -142,7 +142,7 @@
                 const batchSelect = document.getElementById('batch-select-' + index);
                 const qtyInput = document.getElementById('requested-qty-' + index);
 
-                if (this.value !== 'dispensed') {
+                if (this.value !== 'packaged') {
                     batchSelect.removeAttribute('required');
                     batchSelect.disabled = true;
                     qtyInput.disabled = true;

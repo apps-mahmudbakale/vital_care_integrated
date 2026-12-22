@@ -12,6 +12,7 @@ class ConsumableRequest extends Model
     protected $fillable = [
         'patient_id',
         'consumable_id',
+        'batch_id',
         'quantity',
         'status',
         'bill_ref',
@@ -21,6 +22,7 @@ class ConsumableRequest extends Model
         'procedure_order_id',
         'dialysis_session_id',
         'notes',
+        'cancellation_reason',
         'branch_id',
         'queue_entry_id',
     ];
@@ -33,6 +35,11 @@ class ConsumableRequest extends Model
     public function consumable()
     {
         return $this->belongsTo(Consumable::class);
+    }
+
+    public function batch()
+    {
+        return $this->belongsTo(ConsumableBatch::class, 'batch_id');
     }
 
     public function user()
