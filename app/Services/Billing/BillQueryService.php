@@ -86,16 +86,28 @@ class BillQueryService
                     $query->where('status', $filters['status']);
                 }
             }
+        }
 
-            if (!empty($filters['type'])) {
-                match ($filters['type']) {
-                    'insurance' => $query->where('is_insurance_bill', true),
-                    'self_pay' => $query->where(function ($q) {
-                        $q->where('is_insurance_bill', false)
-                            ->orWhereNull('is_insurance_bill');
-                    }),
-                    default => $query,
-                };
+        if (!empty($filters['type'])) {
+            match ($filters['type']) {
+                'insurance' => $query->where('is_insurance_bill', true),
+                'self_pay' => $query->where(function ($q) {
+                    $q->where('is_insurance_bill', false)
+                        ->orWhereNull('is_insurance_bill');
+                }),
+                default => $query,
+            };
+        }
+
+        // Payer: 'self' = patient-paid lines, anything else is an HMO plan id.
+        if (!empty($filters['payer'])) {
+            if ($filters['payer'] === 'self') {
+                $query->where(function ($q) {
+                    $q->where('is_insurance_bill', false)
+                        ->orWhereNull('is_insurance_bill');
+                });
+            } else {
+                $query->where('plan_id', $filters['payer']);
             }
         }
 

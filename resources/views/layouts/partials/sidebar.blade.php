@@ -290,6 +290,7 @@
             @endif
 
             {{-- Online Consultations --}}
+            @if($settings->show_video_call)
             @can('read-online-consultations')
             <li class="menu-item {{ request()->is('app/online-consultations*') ? 'active' : '' }}">
                 <a href="{{ route('app.online-consultations.index') }}" class="menu-link">
@@ -302,6 +303,7 @@
                 </a>
             </li>
             @endcan
+            @endif
 
             {{-- Reports --}}
             @if($settings->show_reports)
@@ -316,6 +318,7 @@
             @endif
 
             {{-- Radiologists --}}
+            @if($settings->show_radiology)
             @can('read-radiologists')
             <li class="menu-item {{ request()->is('app/radiologists*') ? 'active' : '' }}">
                 <a href="{{ route('app.radiologists.index') }}" class="menu-link">
@@ -324,6 +327,7 @@
                 </a>
             </li>
             @endcan
+            @endif
 
             {{-- HR --}}
             @if(app(App\Settings\SystemSettings::class)->show_hr)

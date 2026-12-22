@@ -364,6 +364,21 @@
     </div>
 </div>
 
+{{-- Appointments Calendar --}}
+@if($settings->show_appointments)
+@can('read-appointments')
+<div class="card shadow-sm mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Appointments Calendar</h6>
+        <a href="{{ route('app.appointments.index') }}" class="btn btn-sm btn-label-primary">View All</a>
+    </div>
+    <div class="card-body">
+        <div id="dashboard-calendar" style="min-height: 500px;"></div>
+    </div>
+</div>
+@endcan
+@endif
+
 {{-- Recent Check-ins --}}
 @can('read-patients')
 <div class="card shadow-sm">
@@ -414,6 +429,55 @@
 @endcan
 
 @endsection
+
+@if($settings->show_appointments && auth()->user()->can('read-appointments'))
+@push('css')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/main.min.css" />
+<style>
+    #dashboard-calendar .fc .fc-button-primary {
+        background-color: #7367f0 !important;
+        border-color: #7367f0 !important;
+    }
+    #dashboard-calendar .fc .fc-button-primary:hover {
+        background-color: #6e6b7b !important;
+        border-color: #6e6b7b !important;
+    }
+    #dashboard-calendar .fc .fc-toolbar-title {
+        font-size: 1.25rem !important;
+        font-weight: 600;
+    }
+    #dashboard-calendar .fc .fc-event {
+        cursor: pointer;
+        padding: 2px 5px;
+    }
+</style>
+@endpush
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const el = document.getElementById('dashboard-calendar');
+    if (!el || typeof FullCalendar === 'undefined') return;
+
+    const calendar = new FullCalendar.Calendar(el, {
+        initialView: 'dayGridMonth',
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,listWeek'
+        },
+        height: 'auto',
+        events: '{{ route("app.appointments.events") }}',
+        eventClick: function () {
+            window.location.href = '{{ route("app.appointments.index") }}';
+        }
+    });
+    calendar.render();
+});
+</script>
+@endpush
+@endif
 
 @push('scripts')
 @if($settings->show_billing && auth()->user()->can('read-billing'))

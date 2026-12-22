@@ -168,6 +168,10 @@
                                                 <input class="form-check-input" type="checkbox" id="show_appointments" name="show_appointments" value="1" {{ $settings->show_appointments ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
                                                 <label class="form-check-label" for="show_appointments">Appointments</label>
                                             </div>
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="show_video_call" name="show_video_call" value="1" {{ $settings->show_video_call ? 'checked' : '' }} {{ !$featureUnlocked ? 'disabled' : '' }}>
+                                                <label class="form-check-label" for="show_video_call">Video Consultations</label>
+                                            </div>
                                         </div>
 
                                         <!-- Operations & Admin -->

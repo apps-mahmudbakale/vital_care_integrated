@@ -286,6 +286,7 @@
                             @endauth
                         </ul>
                     </li>
+                    @if($shortcutSettings->show_video_call ?? true)
                     <li class="border-top">
                         <div class="d-grid p-4">
                             <a class="btn btn-primary btn-sm d-flex justify-content-center" href="{{ route('app.online-consultations.index') }}">
@@ -293,6 +294,7 @@
                             </a>
                         </div>
                     </li>
+                    @endif
                 </ul>
             </li>
             <!--/ Notification -->

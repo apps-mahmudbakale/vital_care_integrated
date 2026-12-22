@@ -7,61 +7,92 @@
     ]);
 @endphp
 
-<div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <div id="patient-bulk-actions" style="display: none; gap: 5px;">
-        <button type="button" class="btn btn-primary" id="patient-pay-selected-btn" data-bs-toggle="modal" data-bs-target="#global-modal">
-            <i class="ti tabler-credit-card me-1"></i> Pay Selected (<span id="patient-selected-count">0</span>) - ₦<span id="patient-selected-total">0.00</span>
-        </button>
-        <a href="#" target="_blank" class="btn btn-secondary" id="patient-print-receipt-btn" style="display: none;">
-            <i class="ti tabler-printer me-1"></i> Print Receipt
-        </a>
-        <a href="#" target="_blank" class="btn btn-info" id="patient-print-invoice-btn" style="display: none;">
-            <i class="ti tabler-file-invoice me-1"></i> Print Invoice
-        </a>
-    </div>
-</div>
+<div class="card-header">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <div id="patient-bulk-actions" style="display: none; gap: 5px;">
+                <button type="button" class="btn btn-primary" id="patient-pay-selected-btn" data-bs-toggle="modal" data-bs-target="#global-modal">
+                    <i class="ti tabler-credit-card me-1"></i> Pay Selected (<span id="patient-selected-count">0</span>) - ₦<span id="patient-selected-total">0.00</span>
+                </button>
+                <a href="#" target="_blank" class="btn btn-secondary" id="patient-print-receipt-btn" style="display: none;">
+                    <i class="ti tabler-printer me-1"></i> Print Receipt
+                </a>
+                <a href="#" target="_blank" class="btn btn-info" id="patient-print-invoice-btn" style="display: none;">
+                    <i class="ti tabler-file-invoice me-1"></i> Print Invoice
+                </a>
+            </div>
 
-<div class="card-body border-bottom py-2">
-    <form method="GET" action="{{ $action }}" class="row g-2 align-items-end" id="patient-bills-filter">
-        @foreach($extra as $name => $value)
-            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
-        @endforeach
-        <input type="hidden" name="start" value="{{ request('start') }}">
-        <input type="hidden" name="stop" value="{{ request('stop') }}">
-        <div class="col-md-3 col-6">
-            <label class="form-label small fw-semibold mb-1">Plan</label>
-            <select name="plan_id" class="form-select form-select-sm">
-                <option value="">All plans</option>
-                @foreach($billActions['plans'] as $plan)
-                    <option value="{{ $plan->id }}" @selected((string) request('plan_id') === (string) $plan->id)>{{ $plan->name }}</option>
+            <form method="GET" action="{{ $action }}" class="d-flex align-items-center flex-wrap gap-2" id="patient-bills-filter">
+                @foreach($extra as $name => $value)
+                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
                 @endforeach
-            </select>
+                <input type="hidden" name="start" value="{{ request('start') }}">
+                <input type="hidden" name="stop" value="{{ request('stop') }}">
+
+                <select name="type" class="form-select form-select-sm" style="width: auto;" title="Transaction Type">
+                    <option value="">All Types</option>
+                    <option value="insurance" @selected(request('type') === 'insurance')>Insurance</option>
+                    <option value="self_pay" @selected(request('type') === 'self_pay')>Self Pay</option>
+                </select>
+
+                <select name="payer" class="form-select form-select-sm" style="width: auto;" title="Payer">
+                    <option value="">All Payers</option>
+                    <option value="self" @selected(request('payer') === 'self')>Self Pay</option>
+                    @foreach($billActions['plans'] as $plan)
+                        <option value="{{ $plan->id }}" @selected((string) request('payer') === (string) $plan->id)>{{ $plan->name }}</option>
+                    @endforeach
+                </select>
+
+                <select name="category" class="form-select form-select-sm" style="width: auto;" title="Service Category">
+                    <option value="">All Categories</option>
+                    @foreach($billActions['categories'] as $category)
+                        <option value="{{ $category['value'] }}" @selected(request('category') === $category['value'])>{{ $category['label'] }}</option>
+                    @endforeach
+                </select>
+
+                <select name="status" class="form-select form-select-sm" style="width: auto;" title="Payment Status">
+                    <option value="">Unpaid &amp; part paid</option>
+                    <option value="unpaid" @selected(request('status') === 'unpaid')>Unpaid</option>
+                    <option value="paid" @selected(request('status') === 'paid')>Paid</option>
+                    <option value="void" @selected(request('status') === 'void')>Cancelled</option>
+                </select>
+            </form>
         </div>
-        <div class="col-md-3 col-6">
-            <label class="form-label small fw-semibold mb-1">Category</label>
-            <select name="category" class="form-select form-select-sm">
-                <option value="">All categories</option>
-                @foreach($billActions['categories'] as $category)
-                    <option value="{{ $category['value'] }}" @selected(request('category') === $category['value'])>{{ $category['label'] }}</option>
-                @endforeach
-            </select>
+
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ request()->fullUrl() }}#bills" class="btn btn-sm btn-icon btn-label-secondary" title="Refresh">
+                <i class="ti tabler-refresh"></i>
+            </a>
+            <a href="{{ route('app.billing.index') }}" target="_blank" class="btn btn-sm btn-label-secondary">
+                <i class="ti tabler-file-invoice me-1"></i> Invoices
+            </a>
+            <div class="dropdown">
+                <button type="button" class="btn btn-sm btn-label-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="ti tabler-dots me-1"></i> Misc
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    @if(!empty($billActions['patient_id']))
+                        <li>
+                            <a class="dropdown-item" href="{{ route('app.patients.wallet.transactions', $billActions['patient_id']) }}">
+                                <i class="ti tabler-wallet me-1"></i> Wallet Transactions
+                            </a>
+                        </li>
+                    @endif
+                    <li>
+                        <a class="dropdown-item" href="{{ $action }}?{{ http_build_query($extra) }}#bills">
+                            <i class="ti tabler-x me-1"></i> Clear Filters
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <a class="dropdown-item" href="javascript:void(0)" onclick="window.print()">
+                            <i class="ti tabler-printer me-1"></i> Print Page
+                        </a>
+                    </li>
+                </ul>
+            </div>
         </div>
-        <div class="col-md-3 col-6">
-            <label class="form-label small fw-semibold mb-1">Status</label>
-            <select name="status" class="form-select form-select-sm">
-                <option value="">Unpaid &amp; part paid</option>
-                <option value="unpaid" @selected(request('status') === 'unpaid')>Unpaid</option>
-                <option value="paid" @selected(request('status') === 'paid')>Paid</option>
-                <option value="void" @selected(request('status') === 'void')>Cancelled</option>
-            </select>
-        </div>
-        <div class="col-md-3 col-6">
-            <label class="form-label small fw-semibold mb-1">Dates</label>
-            <input type="text" class="form-control form-control-sm" id="patient-bills-range" autocomplete="off"
-                   placeholder="Any date"
-                   value="{{ request('start') && request('stop') ? \Carbon\Carbon::parse(request('start'))->format('d M Y') . ' – ' . \Carbon\Carbon::parse(request('stop'))->format('d M Y') : '' }}">
-        </div>
-    </form>
+    </div>
 </div>
 
 <div class="table-responsive text-nowrap">

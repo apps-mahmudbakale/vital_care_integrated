@@ -67,12 +67,14 @@
                         <div>My Bills</div>
                     </a>
                 </li>
+                @if(app(\App\Settings\SystemSettings::class)->show_video_call)
                 <li class="menu-item {{ request()->is('patient/consultations*') ? 'active' : '' }}">
                     <a href="{{ route('patient.consultations') }}" class="menu-link">
                         <i class="icon-base ti tabler-video icon-22px me-3"></i>
                         <div>Online Consultations</div>
                     </a>
                 </li>
+                @endif
             </ul>
         </aside>
 
