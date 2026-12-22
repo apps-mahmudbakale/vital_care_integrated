@@ -183,17 +183,23 @@
             });
         @endif
         // Livewire Notification Listener
-        Livewire.on('notify', (event) => {
-            // Check if event is array or object (Livewire 3 sometimes wraps args)
-            const data = Array.isArray(event) ? event[0] : event;
-            Swal.fire({
-                icon: data.type || 'success',
-                title: data.type === 'error' ? 'Error!' : 'Success!',
-                text: data.message,
-                customClass: {
-                    confirmButton: 'btn btn-primary'
-                },
-                buttonsStyling: false
+        document.addEventListener('livewire:init', () => {
+            Livewire.on('notify', (event) => {
+                // Check if event is array or object (Livewire 3 sometimes wraps args)
+                const data = Array.isArray(event) ? event[0] : event;
+                Swal.fire({
+                    icon: data.type || 'success',
+                    title: data.type === 'error' ? 'Error!' : 'Success!',
+                    text: data.message,
+                    customClass: {
+                        confirmButton: 'btn btn-primary'
+                    },
+                    buttonsStyling: false
+                });
+            });
+
+            Livewire.on('close-modal', () => {
+                $('#global-modal').modal('hide');
             });
         });
         // Global Modal AJAX Loader
@@ -358,10 +364,6 @@
                     notifyFromPayload({ type: 'error', message: msg });
                 }
             });
-        });
-
-        Livewire.on('close-modal', () => {
-            $('#global-modal').modal('hide');
         });
     });
 </script>
