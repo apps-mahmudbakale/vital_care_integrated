@@ -41,7 +41,8 @@
         return $result . ' Only';
     };
 
-    $patientName = trim(($billing->patient->user->firstname ?? '') . ' ' . ($billing->patient->user->lastname ?? ''));
+    $receiptPatient = $billing->chargePatient();
+    $patientName = trim(($receiptPatient?->user->firstname ?? '') . ' ' . ($receiptPatient?->user->lastname ?? ''));
     $cashierName = trim(($payment->user->firstname ?? '') . ' ' . ($payment->user->lastname ?? ''))
         ?: trim((auth()->user()->firstname ?? '') . ' ' . (auth()->user()->lastname ?? ''));
     $paidAt = $payment?->created_at ?? now();
@@ -141,7 +142,7 @@
     <div class="centered-">Date:<br> {{ $paidAt->format('d M Y H:i') }}</div>
     <br>
     @if($payment)
-    <div class="centered-">Amount Paid: ₦{{ number_format((float) $payment->paying_amount, 2) }}@if($payment->paymentMethod || $payment->payment_method) ({{ $payment->paymentMethod->name ?? $payment->payment_method }})@endif</div>
+    <div class="centered-">Amount Paid: ₦{{ number_format((float) $payment->paying_amount, 2) }}@if($payment->methodName()) ({{ $payment->methodName() }})@endif</div>
     <br>
     @endif
     <p class="centered small">Cashier: {{ $cashierName ?: '—' }}</p>

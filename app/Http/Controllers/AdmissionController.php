@@ -301,6 +301,8 @@ class AdmissionController extends Controller
         $bills = app(\App\Services\Billing\BillQueryService::class)->profileData(
             \App\Services\Billing\BillQueryService::MODE_ADMISSION_PROFILE,
             request()->only([
+                'type',
+                'payer',
                 'plan_id',
                 'category',
                 'status',

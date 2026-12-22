@@ -20,6 +20,8 @@ use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use Illuminate\Http\Request;
 use App\Services\Billing\BillQueryService;
+use App\Services\Billing\BillingService;
+use App\Services\Billing\PriceBreakdown;
 use App\Services\Billing\SponsorSettlementService;
 use App\Services\ServiceRequestHandler;
 use Illuminate\Support\Str;
@@ -658,5 +660,42 @@ class BillingController extends Controller
               'quote_no' => 'PF-' . $row['plan_id'],
           ];
       })->values()->all();
+  }
+
+  /**
+   * Modal form for raising an ad-hoc "misc" charge — a service that isn't
+   * registered in the service catalogue.
+   */
+  public function miscChargeForm(Patient $patient)
+  {
+      return view('billing.misc-charge', [
+          'patient'     => $patient->loadMissing('user'),
+          'admissionId' => request('admission_id'),
+      ]);
+  }
+
+  public function storeMiscCharge(Request $request, Patient $patient)
+  {
+      $validated = $request->validate([
+          'description' => 'required|string|max:255',
+          'amount'      => 'required|numeric|min:0.01',
+      ]);
+
+      // The patient stands in as the serviceable so service_id stays non-null;
+      // createCharge falls back to options.label since Patient has no ->name.
+      app(BillingService::class)->createCharge(
+          $patient,
+          'misc',
+          'MISC-' . $patient->id . '-' . now()->timestamp,
+          $patient,
+          1,
+          [
+              'label'       => $validated['description'],
+              'breakdown'   => PriceBreakdown::selfPay((float) $validated['amount']),
+              'admission_id' => $request->integer('admission_id') ?: null,
+          ]
+      );
+
+      return back()->with('success', 'Misc charge added for ' . $validated['description'] . '.');
   }
 }

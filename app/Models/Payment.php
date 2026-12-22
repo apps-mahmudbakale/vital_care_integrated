@@ -48,4 +48,24 @@ class Payment extends Model
     {
         return $this->belongsTo(HmoPlan::class, 'plan_id');
     }
+
+    /**
+     * Display name for the payment method. payment_method historically stores
+     * either a payment_methods id or a plain label, so numeric values are
+     * resolved through the PaymentMethod table.
+     */
+    public function methodName(): ?string
+    {
+        $method = $this->payment_method;
+
+        if ($method === null || $method === '') {
+            return null;
+        }
+
+        if (is_numeric($method)) {
+            return PaymentMethod::find((int) $method)?->name ?? (string) $method;
+        }
+
+        return (string) $method;
+    }
 }

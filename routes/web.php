@@ -76,6 +76,8 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('patients/{patient}/wallet/set-limit', [\App\Http\Controllers\WalletController::class, 'setLimit'])->name('patients.wallet.set-limit');
     Route::post('patients/{patient}/wallet/settle-credit', [\App\Http\Controllers\WalletController::class, 'settleCredit'])->name('patients.wallet.settle-credit');
     Route::get('patients/{patient}/wallet/transactions', [\App\Http\Controllers\WalletController::class, 'transactions'])->name('patients.wallet.transactions');
+    Route::get('patients/{patient}/misc-charge', [\App\Http\Controllers\BillingController::class, 'miscChargeForm'])->name('patients.misc-charge');
+    Route::post('patients/{patient}/misc-charge', [\App\Http\Controllers\BillingController::class, 'storeMiscCharge'])->name('patients.misc-charge.store');
     Route::get('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refundForm'])->name('billing.creditors.refund.form');
     Route::post('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refund'])->name('billing.creditors.refund.store');
     Route::get('/admissions/tab/{tab}', [\App\Http\Controllers\AdmissionController::class, 'loadTab'])->name('admissions.tabs.load');

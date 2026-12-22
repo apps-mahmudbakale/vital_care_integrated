@@ -323,7 +323,7 @@ class PatientController extends Controller
 
     $bills = app(\App\Services\Billing\BillQueryService::class)->profileData(
         \App\Services\Billing\BillQueryService::MODE_PATIENT_PROFILE,
-        request()->only(['plan_id', 'category', 'status', 'start', 'stop', 'search']) + ['patient_id' => $patient->id],
+        request()->only(['type', 'payer', 'plan_id', 'category', 'status', 'start', 'stop', 'search']) + ['patient_id' => $patient->id],
         fn () => [
             'action' => route('app.patients.show', $patient),
             'patient_id' => $patient->id,

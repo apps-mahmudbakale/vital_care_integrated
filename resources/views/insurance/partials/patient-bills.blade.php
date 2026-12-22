@@ -11,13 +11,13 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center flex-wrap gap-2">
             <div id="patient-bulk-actions" style="display: none; gap: 5px;">
-                <button type="button" class="btn btn-primary" id="patient-pay-selected-btn" data-bs-toggle="modal" data-bs-target="#global-modal">
+                <button type="button" class="btn btn-sm btn-primary" id="patient-pay-selected-btn" data-bs-toggle="modal" data-bs-target="#global-modal">
                     <i class="ti tabler-credit-card me-1"></i> Pay Selected (<span id="patient-selected-count">0</span>) - ₦<span id="patient-selected-total">0.00</span>
                 </button>
-                <a href="#" target="_blank" class="btn btn-secondary" id="patient-print-receipt-btn" style="display: none;">
+                <a href="#" target="_blank" class="btn btn-sm btn-secondary" id="patient-print-receipt-btn" style="display: none;">
                     <i class="ti tabler-printer me-1"></i> Print Receipt
                 </a>
-                <a href="#" target="_blank" class="btn btn-info" id="patient-print-invoice-btn" style="display: none;">
+                <a href="#" target="_blank" class="btn btn-sm btn-info" id="patient-print-invoice-btn" style="display: none;">
                     <i class="ti tabler-file-invoice me-1"></i> Print Invoice
                 </a>
             </div>
@@ -29,33 +29,41 @@
                 <input type="hidden" name="start" value="{{ request('start') }}">
                 <input type="hidden" name="stop" value="{{ request('stop') }}">
 
-                <select name="type" class="form-select form-select-sm" style="width: auto;" title="Transaction Type">
-                    <option value="">All Types</option>
-                    <option value="insurance" @selected(request('type') === 'insurance')>Insurance</option>
-                    <option value="self_pay" @selected(request('type') === 'self_pay')>Self Pay</option>
+                <select name="type" class="form-select form-select-sm" style="width: 10rem;" title="Transaction Type">
+                    <option value="">- Any -</option>
+                    <option value="credit" @selected(request('type') === 'credit')>CHARGE</option>
+                    <option value="debit" @selected(request('type') === 'debit')>PAYMENT</option>
+                    <option value="reversal" @selected(request('type') === 'reversal')>REVERSAL</option>
+                    <option value="refund" @selected(request('type') === 'refund')>REFUND</option>
+                    <option value="discount" @selected(request('type') === 'discount')>DISCOUNT</option>
+                    <option value="insurance-credit" @selected(request('type') === 'insurance-credit')>INSURANCE CHARGE</option>
+                    <option value="insurance-debit" @selected(request('type') === 'insurance-debit')>INSURANCE PAYMENT</option>
                 </select>
 
-                <select name="payer" class="form-select form-select-sm" style="width: auto;" title="Payer">
+                <select name="payer" class="form-select form-select-sm" style="width: 10rem;" title="Payer">
                     <option value="">All Payers</option>
-                    <option value="self" @selected(request('payer') === 'self')>Self Pay</option>
-                    @foreach($billActions['plans'] as $plan)
-                        <option value="{{ $plan->id }}" @selected((string) request('payer') === (string) $plan->id)>{{ $plan->name }}</option>
+                    @foreach($billActions['payers'] as $payer)
+                        <option value="{{ $payer['value'] }}" @selected((string) request('payer') === (string) $payer['value'])>{{ $payer['label'] }}</option>
                     @endforeach
                 </select>
 
-                <select name="category" class="form-select form-select-sm" style="width: auto;" title="Service Category">
+                <select name="category" class="form-select form-select-sm" style="width: 10rem;" title="Service Category">
                     <option value="">All Categories</option>
                     @foreach($billActions['categories'] as $category)
                         <option value="{{ $category['value'] }}" @selected(request('category') === $category['value'])>{{ $category['label'] }}</option>
                     @endforeach
                 </select>
 
-                <select name="status" class="form-select form-select-sm" style="width: auto;" title="Payment Status">
+                <select name="status" class="form-select form-select-sm" style="width: 10rem;" title="Payment Status">
                     <option value="">Unpaid &amp; part paid</option>
                     <option value="unpaid" @selected(request('status') === 'unpaid')>Unpaid</option>
                     <option value="paid" @selected(request('status') === 'paid')>Paid</option>
                     <option value="void" @selected(request('status') === 'void')>Cancelled</option>
                 </select>
+
+                <a href="{{ $action }}?{{ http_build_query($extra) }}#bills" class="btn btn-sm btn-icon btn-label-secondary" title="Clear Filters">
+                    <i class="ti tabler-x"></i>
+                </a>
             </form>
         </div>
 
@@ -66,31 +74,12 @@
             <a href="{{ route('app.billing.index') }}" target="_blank" class="btn btn-sm btn-label-secondary">
                 <i class="ti tabler-file-invoice me-1"></i> Invoices
             </a>
-            <div class="dropdown">
-                <button type="button" class="btn btn-sm btn-label-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="ti tabler-dots me-1"></i> Misc
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end">
-                    @if(!empty($billActions['patient_id']))
-                        <li>
-                            <a class="dropdown-item" href="{{ route('app.patients.wallet.transactions', $billActions['patient_id']) }}">
-                                <i class="ti tabler-wallet me-1"></i> Wallet Transactions
-                            </a>
-                        </li>
-                    @endif
-                    <li>
-                        <a class="dropdown-item" href="{{ $action }}?{{ http_build_query($extra) }}#bills">
-                            <i class="ti tabler-x me-1"></i> Clear Filters
-                        </a>
-                    </li>
-                    <li><hr class="dropdown-divider"></li>
-                    <li>
-                        <a class="dropdown-item" href="javascript:void(0)" onclick="window.print()">
-                            <i class="ti tabler-printer me-1"></i> Print Page
-                        </a>
-                    </li>
-                </ul>
-            </div>
+            @if(!empty($billActions['patient_id']))
+                <a href="{{ route('app.patients.misc-charge', $billActions['patient_id']) }}{{ $billActions['admission_id'] ? '?admission_id=' . $billActions['admission_id'] : '' }}"
+                   class="btn btn-sm btn-label-primary" data-bs-toggle="modal" data-bs-target="#global-modal">
+                    <i class="ti tabler-plus me-1"></i> Misc Charge
+                </a>
+            @endif
         </div>
     </div>
 </div>
@@ -103,6 +92,7 @@
                     <input class="form-check-input" type="checkbox" id="select-all-patient-billing">
                 </th>
                 <th>Date</th>
+                <th>Type</th>
                 <th>Service</th>
                 <th class="text-end">Qty</th>
                 <th class="text-end">Amount</th>
@@ -112,78 +102,143 @@
             </tr>
         </thead>
         <tbody class="table-border-bottom-0">
-            @forelse($billings as $billing)
+            @forelse($billings as $entry)
                 @php
-                    $settled = in_array($billing->status, ['paid', 'void'], true) || $billing->isSettled();
-                    $badge = match ($billing->status) {
-                        'paid' => ['success', 'Paid'],
-                        'partially_paid' => ['info', 'Part Paid'],
-                        'void' => ['secondary', 'Cancelled'],
-                        default => ['warning', 'Unpaid'],
+                    [$typeLabel, $typeColor] = match ($entry->txnType) {
+                        'credit' => ['Charge', 'secondary'],
+                        'insurance-credit' => ['Ins. Charge', 'info'],
+                        'reversal' => ['Reversal', 'danger'],
+                        'discount' => ['Discount', 'warning'],
+                        'debit' => ['Payment', 'success'],
+                        'refund' => ['Refund', 'info'],
+                        'insurance-debit' => ['Ins. Payment', 'primary'],
+                        default => [\Illuminate\Support\Str::headline($entry->txnType), 'secondary'],
                     };
                 @endphp
-                <tr>
-                    <td>
-                        <input class="form-check-input patient-billing-checkbox" type="checkbox" value="{{ $billing->id }}"
-                               data-ref="{{ $billing->bill_ref }}" data-amount="{{ $settled ? 0 : $billing->outstanding() }}"
-                               data-status="{{ $settled ? 1 : 0 }}">
-                    </td>
-                    <td>{{ $billing->created_at->format('d M Y') }}</td>
-                    <td>
-                        {{ \Illuminate\Support\Str::limit($billing->service, 32) }}
-                        @if($billing->admission_id)
-                            <div class="small text-muted">Admission #{{ $billing->admission?->admission_no ?? $billing->admission_id }}</div>
-                        @endif
-                    </td>
-                    <td class="text-end">{{ $billing->quantity }}</td>
-                    <td class="text-end fw-semibold">₦{{ number_format($settled ? 0 : $billing->outstanding(), 2) }}</td>
-                    <td>
-                        @if($billing->is_insurance_bill && $billing->plan)
-                            <span class="badge bg-label-info">{{ $billing->plan->name }}</span>
-                        @else
-                            <span class="badge bg-label-secondary">Self pay</span>
-                        @endif
-                    </td>
-                    <td><span class="badge bg-label-{{ $badge[0] }}">{{ $badge[1] }}</span></td>
-                    <td>
-                        <div class="dropdown">
-                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-label="Bill actions">
-                                <i class="ti tabler-dots-vertical"></i>
-                            </button>
-                            <div class="dropdown-menu dropdown-menu-end">
-                                @if($billing->bill_ref)
-                                    <a class="dropdown-item" href="javascript:void(0);"
-                                       data-url="{{ route('app.billing.show', $billing->bill_ref) }}"
-                                       data-bs-toggle="modal" data-bs-target="#global-modal">
-                                        <i class="ti tabler-eye me-1"></i> View Details
-                                    </a>
-                                @endif
-                                @if($billing->is_insurance_bill && $billing->plan_id)
-                                    <a class="dropdown-item" href="javascript:void(0);"
-                                       data-url="{{ route('app.insurance.authorize', $billing) }}"
-                                       data-bs-toggle="modal" data-bs-target="#global-modal" data-size="lg">
-                                        <i class="ti tabler-arrows-exchange me-1"></i> Transfer to sponsor
-                                    </a>
-                                @endif
-                                @if(!$settled)
-                                    <a class="dropdown-item" href="javascript:void(0);"
-                                       data-url="{{ route('app.billing.payment_form', $billing->bill_ref) }}?items={{ $billing->id }}"
-                                       data-bs-toggle="modal" data-bs-target="#global-modal">
-                                        <i class="ti tabler-credit-card me-1"></i> Make Payment
-                                    </a>
-                                @elseif($billing->bill_ref)
-                                    <a class="dropdown-item" href="{{ route('app.billing.receipt', $billing->bill_ref) }}" target="_blank">
-                                        <i class="ti tabler-printer me-1"></i> Print Receipt
-                                    </a>
-                                @endif
+                @if($entry->kind === 'charge')
+                    @php
+                        $billing = $entry->billing;
+                        $settled = $entry->settled;
+                    @endphp
+                    <tr>
+                        <td>
+                            <input class="form-check-input patient-billing-checkbox" type="checkbox" value="{{ $billing->id }}"
+                                   data-ref="{{ $billing->bill_ref }}" data-amount="{{ $settled ? 0 : $entry->outstanding }}"
+                                   data-status="{{ $settled ? 1 : 0 }}">
+                        </td>
+                        <td>{{ $entry->date->format('d M Y') }}</td>
+                        <td>
+                            <span class="badge bg-label-{{ $typeColor }}">{{ $typeLabel }}</span>
+                            @if($entry->hasDiscount)
+                                <span class="badge bg-label-warning">Discount</span>
+                            @endif
+                        </td>
+                        <td>
+                            {{ \Illuminate\Support\Str::limit($entry->description, 32) }}
+                            @if($billing->admission_id)
+                                <div class="small text-muted">Admission #{{ $billing->admission?->admission_no ?? $billing->admission_id }}</div>
+                            @endif
+                        </td>
+                        <td class="text-end">{{ $entry->quantity }}</td>
+                        <td class="text-end fw-semibold">₦{{ number_format($settled ? 0 : $entry->outstanding, 2) }}</td>
+                        <td>
+                            @if($entry->isInsurance && $entry->planName)
+                                <span class="badge bg-label-info">{{ $entry->planName }}</span>
+                            @else
+                                <span class="badge bg-label-secondary">Self pay</span>
+                            @endif
+                        </td>
+                        <td><span class="badge bg-label-{{ $entry->statusColor }}">{{ $entry->statusLabel }}</span></td>
+                        <td>
+                            <div class="dropdown">
+                                <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-label="Bill actions">
+                                    <i class="ti tabler-dots-vertical"></i>
+                                </button>
+                                <div class="dropdown-menu dropdown-menu-end">
+                                    @if($billing->bill_ref)
+                                        <a class="dropdown-item" href="javascript:void(0);"
+                                           data-url="{{ route('app.billing.show', $billing->bill_ref) }}"
+                                           data-bs-toggle="modal" data-bs-target="#global-modal">
+                                            <i class="ti tabler-eye me-1"></i> View Details
+                                        </a>
+                                    @endif
+                                    @if($entry->isInsurance && $billing->plan_id)
+                                        <a class="dropdown-item" href="javascript:void(0);"
+                                           data-url="{{ route('app.insurance.authorize', $billing) }}"
+                                           data-bs-toggle="modal" data-bs-target="#global-modal" data-size="lg">
+                                            <i class="ti tabler-arrows-exchange me-1"></i> Transfer to sponsor
+                                        </a>
+                                    @endif
+                                    @if(!$settled)
+                                        <a class="dropdown-item" href="javascript:void(0);"
+                                           data-url="{{ route('app.billing.payment_form', $billing->bill_ref) }}?items={{ $billing->id }}"
+                                           data-bs-toggle="modal" data-bs-target="#global-modal">
+                                            <i class="ti tabler-credit-card me-1"></i> Make Payment
+                                        </a>
+                                    @elseif($billing->bill_ref)
+                                        <a class="dropdown-item" href="{{ route('app.billing.receipt', $billing->bill_ref) }}" target="_blank">
+                                            <i class="ti tabler-printer me-1"></i> Print Receipt
+                                        </a>
+                                    @endif
+                                </div>
                             </div>
-                        </div>
-                    </td>
-                </tr>
+                        </td>
+                    </tr>
+                @else
+                    <tr>
+                        <td></td>
+                        <td>{{ $entry->date->format('d M Y') }}</td>
+                        <td><span class="badge bg-label-{{ $typeColor }}">{{ $typeLabel }}</span></td>
+                        <td>
+                            {{ \Illuminate\Support\Str::limit($entry->description, 32) }}
+                            @if($entry->paymentMethod)
+                                <div class="small text-muted">{{ $entry->paymentMethod }}</div>
+                            @endif
+                            @if($entry->billRef)
+                                <div class="small text-muted">{{ $entry->billRef }}</div>
+                            @endif
+                        </td>
+                        <td class="text-end">—</td>
+                        <td class="text-end fw-semibold">
+                            @if($entry->txnType === 'refund')
+                                +₦{{ number_format(abs($entry->amount), 2) }}
+                            @else
+                                -₦{{ number_format(abs($entry->amount), 2) }}
+                            @endif
+                        </td>
+                        <td>
+                            @if($entry->isInsurance && $entry->planName)
+                                <span class="badge bg-label-info">{{ $entry->planName }}</span>
+                            @else
+                                <span class="badge bg-label-secondary">Self pay</span>
+                            @endif
+                        </td>
+                        <td><span class="badge bg-label-{{ $entry->statusColor }}">{{ $entry->statusLabel }}</span></td>
+                        <td>
+                            <div class="dropdown">
+                                <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-label="Payment actions">
+                                    <i class="ti tabler-dots-vertical"></i>
+                                </button>
+                                <div class="dropdown-menu dropdown-menu-end">
+                                    @if($entry->billRef)
+                                        <a class="dropdown-item" href="{{ route('app.billing.receipt', $entry->billRef) }}" target="_blank">
+                                            <i class="ti tabler-printer me-1"></i> Print Receipt
+                                        </a>
+                                        <a class="dropdown-item" href="javascript:void(0);"
+                                           data-url="{{ route('app.billing.show', $entry->billRef) }}"
+                                           data-bs-toggle="modal" data-bs-target="#global-modal">
+                                            <i class="ti tabler-eye me-1"></i> View Bill
+                                        </a>
+                                    @endif
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                @endif
             @empty
                 <tr>
-                    <td colspan="10" class="text-center py-5">
-                        <div class="text-muted mb-2">No bills match this filter.</div>
+                    <td colspan="9" class="text-center py-5">
+                        <div class="text-muted mb-2">No transactions match this filter.</div>
                     </td>
                 </tr>
             @endforelse

@@ -76,6 +76,7 @@ class BillQueryService
                 'paid' => $query->where('status', Billing::STATUS_PAID),
                 'void' => $query->where('status', Billing::STATUS_VOID),
                 'unpaid' => $query->whereIn('status', [Billing::STATUS_UNPAID, Billing::STATUS_PARTIALLY_PAID]),
+                'all' => $query,
                 default => $query->whereNotIn('status', [Billing::STATUS_PAID, Billing::STATUS_VOID]),
             };
         } elseif (!in_array($mode, [self::MODE_DEBTORS, self::MODE_INVOICED], true)) {
@@ -439,14 +440,26 @@ class BillQueryService
 
     /**
      * Rows, filters and options for the Bills tab of a patient or admission profile.
+     *
+     * The tab is a ledger: charge rows come from billings and payment/refund rows
+     * from payments, merged and classified with the cynox_health transaction types
+     * (credit, debit, reversal, refund, discount, insurance-credit, insurance-debit).
      */
     public function profileData(string $mode, array $filters, callable $actionBuilder, int $perPage = 25): array
     {
-        $billings = $this->filter($this->base($mode), $filters, $mode)
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->paginate($perPage)
-            ->withQueryString();
+        $entries = $this->ledgerEntries($mode, $filters);
+
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $billings = new \Illuminate\Pagination\LengthAwarePaginator(
+            $entries->forPage($page, $perPage)->values(),
+            $entries->count(),
+            $perPage,
+            $page,
+            [
+                'path' => \Illuminate\Pagination\Paginator::resolveCurrentPath(),
+                'query' => request()->query(),
+            ],
+        );
 
         return [
             'mode' => $mode,
@@ -454,12 +467,223 @@ class BillQueryService
             'billings' => $billings,
             'billActions' => array_merge([
                 'mode' => $mode,
-                'total' => round($this->filter($this->base($mode), $filters, $mode)->get()
-                    ->sum(fn (Billing $b) => $b->outstanding()), 2),
+                'total' => round($entries->where('kind', LedgerEntry::KIND_CHARGE)
+                    ->sum(fn (LedgerEntry $e) => $e->outstanding), 2),
                 'plans' => $this->plans(),
+                'payers' => $this->profilePayers($mode, $filters),
                 'categories' => $this->categories(),
             ], $actionBuilder()),
         ];
+    }
+
+    private const TXN_CHARGE_TYPES = ['credit', 'insurance-credit', 'reversal', 'discount'];
+    private const TXN_PAYMENT_TYPES = ['debit', 'refund', 'insurance-debit'];
+
+    private function typeIncludesCharges(?string $type): bool
+    {
+        return empty($type) || in_array($type, self::TXN_CHARGE_TYPES, true);
+    }
+
+    private function typeIncludesPayments(?string $type): bool
+    {
+        return empty($type) || in_array($type, self::TXN_PAYMENT_TYPES, true);
+    }
+
+    private function ledgerEntries(string $mode, array $filters)
+    {
+        $entries = collect();
+
+        if ($this->typeIncludesCharges($filters['type'] ?? null)) {
+            $entries = $entries->concat($this->chargeEntries($mode, $filters));
+        }
+
+        if ($this->typeIncludesPayments($filters['type'] ?? null)) {
+            $entries = $entries->concat($this->paymentEntries($mode, $filters));
+        }
+
+        return $entries
+            ->sortByDesc(fn (LedgerEntry $e) => $e->date?->getTimestamp() ?? 0)
+            ->values();
+    }
+
+    private function chargeEntries(string $mode, array $filters)
+    {
+        $chargeFilters = $filters;
+        $chargeFilters['type'] = null;
+        $chargeFilters['status'] = 'all';
+
+        $query = $this->filter($this->base($mode), $chargeFilters, $mode);
+
+        $typeSelected = !empty($filters['type']);
+        $status = $filters['status'] ?? '';
+
+        if ($status === '' && !$typeSelected) {
+            // Profile default: only what still needs attention.
+            $query->whereNotIn('status', [Billing::STATUS_PAID, Billing::STATUS_VOID]);
+        } elseif ($status !== '' && $status !== 'all') {
+            match ($status) {
+                'paid' => $query->where('status', Billing::STATUS_PAID),
+                'unpaid' => $query->whereIn('status', [Billing::STATUS_UNPAID, Billing::STATUS_PARTIALLY_PAID]),
+                'void' => $query->where('status', Billing::STATUS_VOID),
+                default => null,
+            };
+        }
+
+        match ($filters['type'] ?? null) {
+            'credit' => $query
+                ->where(fn ($q) => $q->where('is_insurance_bill', false)->orWhereNull('is_insurance_bill'))
+                ->where('status', '!=', Billing::STATUS_VOID),
+            'insurance-credit' => $query
+                ->where('is_insurance_bill', true)
+                ->where('status', '!=', Billing::STATUS_VOID),
+            'reversal' => $query->where('status', Billing::STATUS_VOID),
+            'discount' => $query
+                ->where('written_off_amount', '>', 0)
+                ->where('status', '!=', Billing::STATUS_VOID),
+            default => null,
+        };
+
+        return $query->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->map(fn (Billing $billing) => LedgerEntry::fromBilling($billing));
+    }
+
+    private function paymentEntries(string $mode, array $filters)
+    {
+        // Payments are settled transactions: hidden by the unpaid/void status
+        // filters, and they carry no service category of their own.
+        if (in_array($filters['status'] ?? '', ['unpaid', 'void'], true)
+            || !empty($filters['category'])) {
+            return collect();
+        }
+
+        $scope = Billing::query();
+        $this->applyLedgerScope($scope, $filters);
+
+        $billIds = (clone $scope)->pluck('id');
+        $billRefs = (clone $scope)->whereNotNull('bill_ref')->pluck('bill_ref');
+
+        if ($billIds->isEmpty() && $billRefs->isEmpty()) {
+            return collect();
+        }
+
+        $query = \App\Models\Payment::with([
+                'billing.plan',
+                'billing.patient.user',
+                'plan',
+                'user',
+                'cashPoint',
+            ])
+            ->where(function ($q) use ($billIds, $billRefs) {
+                $q->whereIn('billing_id', $billIds)
+                    ->orWhere(function ($q2) use ($billRefs) {
+                        $q2->whereNull('billing_id')->whereIn('bill_ref', $billRefs);
+                    });
+            });
+
+        match ($filters['type'] ?? null) {
+            'debit' => $query->where('paying_amount', '>', 0)
+                ->whereRaw('LOWER(COALESCE(payment_method, "")) != "refund"'),
+            'refund' => $query->where(function ($q) {
+                $q->where('paying_amount', '<', 0)
+                    ->orWhereRaw('LOWER(COALESCE(payment_method, "")) = "refund"');
+            }),
+            'insurance-debit' => $query->where('paying_amount', '>', 0)
+                ->whereHas('plan', fn ($plan) => $plan->where('is_insurance', true)),
+            default => null,
+        };
+
+        if (!empty($filters['start'])) {
+            $query->whereDate('created_at', '>=', $filters['start']);
+        }
+
+        if (!empty($filters['stop'])) {
+            $query->whereDate('created_at', '<=', $filters['stop']);
+        }
+
+        $methodNames = PaymentMethod::query()->pluck('name', 'id')->all();
+
+        return $query->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->map(fn (\App\Models\Payment $payment) => LedgerEntry::fromPayment($payment, $methodNames));
+    }
+
+    /**
+     * Payer options for the profile Bills tab: only the payers that actually
+     * appear on this patient/admission's charges — "Self Pay" plus each
+     * insurance plan found on their billings.
+     *
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function profilePayers(string $mode, array $filters): array
+    {
+        $scope = Billing::query()
+            ->whereNotIn('status', [Billing::STATUS_VOID])
+            ->select('is_insurance_bill', 'plan_id');
+
+        if (!empty($filters['patient_id'])) {
+            $scope->where('user_id', $filters['patient_id']);
+        }
+
+        if (!empty($filters['admission_id'])) {
+            $scope->where('admission_id', $filters['admission_id']);
+        }
+
+        $rows = $scope->get();
+
+        $payers = [];
+
+        if ($rows->contains(fn (Billing $row) => !$row->is_insurance_bill)) {
+            $payers[] = ['value' => 'self', 'label' => 'Self Pay'];
+        }
+
+        $planIds = $rows->where('is_insurance_bill', true)
+            ->pluck('plan_id')
+            ->filter()
+            ->unique();
+
+        foreach (HmoPlan::whereIn('id', $planIds)->orderBy('name')->get() as $plan) {
+            $payers[] = ['value' => (string) $plan->id, 'label' => $plan->name];
+        }
+
+        return $payers;
+    }
+
+    /**
+     * Billing-level filters shared by charge rows and the billing scope that
+     * payment rows are matched through.
+     */
+    private function applyLedgerScope(Builder $query, array $filters): void
+    {
+        if (!empty($filters['plan_id'])) {
+            $query->where('plan_id', $filters['plan_id']);
+        }
+
+        if (!empty($filters['payer_id'])) {
+            $query->where(function ($q) use ($filters) {
+                $q->where('payer_id', $filters['payer_id'])
+                    ->orWhere('user_id', $filters['payer_id']);
+            });
+        }
+
+        if (!empty($filters['patient_id'])) {
+            $query->where('user_id', $filters['patient_id']);
+        }
+
+        if (!empty($filters['admission_id'])) {
+            $query->where('admission_id', $filters['admission_id']);
+        }
+
+        if (!empty($filters['payer'])) {
+            if ($filters['payer'] === 'self') {
+                $query->where(function ($q) {
+                    $q->where('is_insurance_bill', false)
+                        ->orWhereNull('is_insurance_bill');
+                });
+            } else {
+                $query->where('plan_id', $filters['payer']);
+            }
+        }
+
+        $this->applySearch($query, $filters['search'] ?? null);
     }
 
     public function plans()

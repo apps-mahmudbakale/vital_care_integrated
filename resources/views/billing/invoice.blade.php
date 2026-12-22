@@ -34,8 +34,8 @@
         <div class="details">
             <div class="details-row"><span>Invoice No:</span> <span>#{{ $ref }}</span></div>
             <div class="details-row"><span>Date:</span> <span>{{ date('d-M-Y H:i') }}</span></div>
-            <div class="details-row"><span>Patient:</span> <span>{{ $billing->patient->user->firstname }} {{ $billing->patient->user->lastname }}</span></div>
-            <div class="details-row"><span>Hospital No:</span> <span>{{ $billing->patient->hospital_no }}</span></div>
+            <div class="details-row"><span>Patient:</span> <span>{{ $billing->chargePatient()?->user->firstname }} {{ $billing->chargePatient()?->user->lastname }}</span></div>
+            <div class="details-row"><span>Hospital No:</span> <span>{{ $billing->chargePatient()?->hospital_no }}</span></div>
             <div class="details-row"><span>Cashier:</span> <span>{{ auth()->user()->firstname }}</span></div>
         </div>
 
