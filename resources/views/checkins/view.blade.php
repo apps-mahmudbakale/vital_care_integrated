@@ -65,6 +65,13 @@
                 <i class="ti tabler-pill me-1"></i> Prescriptions
             </button>
         </li>
+        @if(app(App\Settings\SystemSettings::class)->show_ophthalmology)
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#vc-ophthalmology" type="button">
+                <i class="ti tabler-eye me-1"></i> Ophthalmology
+            </button>
+        </li>
+        @endif
     </ul>
 
     <div class="tab-content" style="min-height: 300px; max-height: 60vh; overflow-y: auto;">
@@ -233,6 +240,70 @@
             </div>
             @endif
         </div>
+
+        {{-- Ophthalmology --}}
+        @if(app(App\Settings\SystemSettings::class)->show_ophthalmology)
+        <div class="tab-pane fade" id="vc-ophthalmology">
+            @if(!$ophthalmology)
+                <p class="text-muted text-center py-4"><i class="ti tabler-eye me-1"></i> No ophthalmology examination recorded for this visit.</p>
+            @else
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <p class="text-muted small mb-0">
+                        Recorded {{ $ophthalmology->created_at->format('d M Y H:i') }}
+                        @if($ophthalmology->user) by {{ $ophthalmology->user->name }} @endif
+                    </p>
+                    <a href="{{ route('app.ophthalmology.show', $ophthalmology->id) }}" class="btn btn-sm btn-label-primary">
+                        <i class="ti tabler-external-link me-1"></i> Full Record
+                    </a>
+                </div>
+
+                <h6 class="fw-bold mb-2">Visual Acuity</h6>
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-bordered">
+                        <thead class="table-light">
+                            <tr><th></th><th>DISTANCE</th><th>PH</th><th>NEAR</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="fw-semibold">RIGHT (OD)</td>
+                                <td>{{ $ophthalmology->va_od ?: '—' }}</td>
+                                <td>{{ $ophthalmology->va_pinhole_od ?: '—' }}</td>
+                                <td>{{ data_get($ophthalmology->refraction_data, 'va_test.near.od') ?: '—' }}</td>
+                            </tr>
+                            <tr>
+                                <td class="fw-semibold">LEFT (OS)</td>
+                                <td>{{ $ophthalmology->va_os ?: '—' }}</td>
+                                <td>{{ $ophthalmology->va_pinhole_os ?: '—' }}</td>
+                                <td>{{ data_get($ophthalmology->refraction_data, 'va_test.near.os') ?: '—' }}</td>
+                            </tr>
+                            <tr>
+                                <td class="fw-semibold">BOTH (OU)</td>
+                                <td colspan="3">{{ $ophthalmology->va_ou ?: '—' }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                @if($ophthalmology->va_glasses_od || $ophthalmology->va_glasses_os || $ophthalmology->va_disabilities || $ophthalmology->va_comment)
+                <p class="small text-muted">
+                    With glasses: {{ $ophthalmology->va_glasses_od ?: '—' }} / {{ $ophthalmology->va_glasses_os ?: '—' }}
+                    @if($ophthalmology->va_disabilities) · Disabilities: {{ $ophthalmology->va_disabilities }} @endif
+                    @if($ophthalmology->va_comment) · {{ $ophthalmology->va_comment }} @endif
+                </p>
+                @endif
+
+                <h6 class="fw-bold mb-2">Intraocular Pressure</h6>
+                <p class="mb-3">OD: <strong>{{ $ophthalmology->iop_od ?? '—' }}</strong> mmHg &nbsp;·&nbsp; OS: <strong>{{ $ophthalmology->iop_os ?? '—' }}</strong> mmHg</p>
+
+                <h6 class="fw-bold mb-2">Refraction</h6>
+                @include('ophthalmology._refraction-display')
+
+                @if($ophthalmology->chief_complaint)
+                <h6 class="fw-bold mb-2 mt-3">Chief Complaint</h6>
+                <div class="border rounded p-3 bg-light">{{ $ophthalmology->chief_complaint }}</div>
+                @endif
+            @endif
+        </div>
+        @endif
 
     </div>
 </div>

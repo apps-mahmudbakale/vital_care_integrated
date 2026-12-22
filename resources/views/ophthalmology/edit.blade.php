@@ -9,7 +9,7 @@
         </div>
 
         <div class="row">
-            <div class="col-md-8">
+            <div class="col-12">
                 <div class="card">
                     <div class="card-header">
                         <h5 class="card-title mb-0">Edit Ophthalmology Record — {{ $ophthalmology->patient->user->FullName() }}</h5>

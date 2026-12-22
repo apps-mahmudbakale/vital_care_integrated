@@ -16,6 +16,7 @@ class OphthalmologyRecord extends Model
         'patient_id',
         'branch_id',
         'user_id',
+        'check_in_id',
         'visit_date',
         'chief_complaint',
         'va_od',
@@ -62,6 +63,11 @@ class OphthalmologyRecord extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function checkIn()
+    {
+        return $this->belongsTo(CheckIn::class);
     }
 
     public function proceduresPerformed()

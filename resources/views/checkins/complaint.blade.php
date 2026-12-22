@@ -83,6 +83,13 @@ $patient = $checkIn->patient;
                             <i class="ti tabler-pill me-1"></i> Prescription
                         </button>
                     </li>
+                    @if(app(App\Settings\SystemSettings::class)->show_ophthalmology)
+                    <li class="nav-item">
+                        <button class="nav-link" type="button" data-bs-toggle="tab" data-bs-target="#tab-ophthalmology">
+                            <i class="ti tabler-eye me-1"></i> Ophthalmology
+                        </button>
+                    </li>
+                    @endif
                 </ul>
 
                 <!-- TAB CONTENT -->
@@ -460,6 +467,30 @@ $patient = $checkIn->patient;
                             </div>
                         </div>
                     </div>
+                    @if(app(App\Settings\SystemSettings::class)->show_ophthalmology)
+                    <!-- TAB: Ophthalmology -->
+                    <div class="tab-pane fade" id="tab-ophthalmology">
+                        <div class="row">
+                            <div class="col-12 mb-4">
+                                <h5 class="mb-1">Ophthalmology Examination</h5>
+                                <p class="text-muted small">Visual acuity, intraocular pressure and refraction for this visit.</p>
+                            </div>
+                            <div class="col-12">
+                                <fieldset class="border p-3 rounded" @if($readOnly ?? false) disabled @endif>
+                                    @include('ophthalmology._vision-exam', ['record' => $existingOphthalmology ?? null])
+                                </fieldset>
+                            </div>
+                            <div class="d-flex justify-content-between mt-4">
+                                <button type="button" class="btn btn-secondary prev-tab"><i class="ti tabler-chevron-left me-1"></i> Previous</button>
+                                @if(!($readOnly ?? false))
+                                <button type="submit" class="btn btn-success"><i class="ti tabler-device-floppy me-1"></i> Complete Charting</button>
+                                @else
+                                <span class="text-muted small"><i class="ti tabler-lock me-1"></i> Chart locked — read only</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                    @endif
                 </div>
             </div>
     </form>

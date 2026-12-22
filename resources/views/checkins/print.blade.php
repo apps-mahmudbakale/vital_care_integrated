@@ -468,6 +468,94 @@
         </div>
     </div>
 
+    {{-- Ophthalmology --}}
+    @if(app(App\Settings\SystemSettings::class)->show_ophthalmology)
+    <div class="section">
+        <div class="section-title">Ophthalmology Examination</div>
+        <div class="section-content">
+            @if(!$ophthalmology)
+                <span class="empty-text">No ophthalmology examination recorded.</span>
+            @else
+                @php $rd = $ophthalmology->refraction_data ?? []; @endphp
+                <table>
+                    <thead>
+                        <tr><th></th><th>DISTANCE</th><th>PH</th><th>NEAR</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>VA — RIGHT (OD)</strong></td>
+                            <td>{{ $ophthalmology->va_od ?: '—' }}</td>
+                            <td>{{ $ophthalmology->va_pinhole_od ?: '—' }}</td>
+                            <td>{{ data_get($rd, 'va_test.near.od') ?: '—' }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>VA — LEFT (OS)</strong></td>
+                            <td>{{ $ophthalmology->va_os ?: '—' }}</td>
+                            <td>{{ $ophthalmology->va_pinhole_os ?: '—' }}</td>
+                            <td>{{ data_get($rd, 'va_test.near.os') ?: '—' }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>VA — BOTH (OU)</strong></td>
+                            <td colspan="3">{{ $ophthalmology->va_ou ?: '—' }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>IOP (mmHg)</strong></td>
+                            <td colspan="3">OD: {{ $ophthalmology->iop_od ?? '—' }} &nbsp; OS: {{ $ophthalmology->iop_os ?? '—' }}</td>
+                        </tr>
+                        @if($ophthalmology->va_glasses_od || $ophthalmology->va_glasses_os)
+                        <tr>
+                            <td><strong>VA with glasses</strong></td>
+                            <td colspan="3">OD: {{ $ophthalmology->va_glasses_od ?: '—' }} &nbsp; OS: {{ $ophthalmology->va_glasses_os ?: '—' }}</td>
+                        </tr>
+                        @endif
+                    </tbody>
+                </table>
+
+                @php
+                    $printSections = [
+                        'va_test' => ['VA Test', ['distance' => 'DIST', 'ph' => 'PH', 'near' => 'NEAR']],
+                        'glasses' => ['Present Glasses', ['sph' => 'SPH', 'cyl' => 'CYL', 'axis' => 'AXIS', 'prism' => 'PRISM', 'base' => 'BASE', 'va' => 'VA', 'add' => 'ADD', 'va2' => 'VA']],
+                        'auto' => ['Auto Refraction', ['refraction' => 'AUTO', 'va' => 'VA']],
+                        'retinoscopy' => ['Retinoscopy', ['sph' => 'SPH', 'cyl' => 'CYL', 'axis' => 'AXIS', 'va' => 'VA']],
+                        'subjective' => ['Subjective', ['sph' => 'SPH', 'cyl' => 'CYL', 'axis' => 'AXIS', 'prism' => 'PRISM', 'base' => 'BASE', 'va' => 'VA', 'add' => 'ADD', 'va2' => 'VA']],
+                    ];
+                @endphp
+                @foreach($printSections as $section => [$title, $cols])
+                    @php $hasData = collect($cols)->contains(fn($l, $c) => data_get($rd, "$section.$c.od") || data_get($rd, "$section.$c.os")); @endphp
+                    @if($hasData)
+                        <p style="font-weight:bold; margin:8px 0 2px;">{{ $title }}</p>
+                        <table>
+                            <thead>
+                                <tr><th></th>@foreach($cols as $label)<th>{{ $label }}</th>@endforeach</tr>
+                            </thead>
+                            <tbody>
+                                @foreach(['od' => 'RIGHT', 'os' => 'LEFT'] as $eye => $eyeLabel)
+                                <tr>
+                                    <td><strong>{{ $eyeLabel }}</strong></td>
+                                    @foreach(array_keys($cols) as $col)
+                                    <td>{{ data_get($rd, "$section.$col.$eye") ?: '—' }}</td>
+                                    @endforeach
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @endif
+                @endforeach
+
+                @if(data_get($rd, 'diagnosis') || data_get($rd, 'additional_info'))
+                    @if(data_get($rd, 'diagnosis'))<p><strong>Refraction Diagnosis:</strong> {{ data_get($rd, 'diagnosis') }}</p>@endif
+                    @if(data_get($rd, 'additional_info'))<p><strong>Additional Info:</strong> {{ data_get($rd, 'additional_info') }}</p>@endif
+                @endif
+
+                @if($ophthalmology->chief_complaint)
+                    <p style="margin-top:6px;"><strong>Chief Complaint:</strong> {{ $ophthalmology->chief_complaint }}</p>
+                @endif
+                <p style="color:#888; font-size:10px; margin-top:4px;">Recorded {{ $ophthalmology->created_at->format('d M Y H:i') }}@if($ophthalmology->user) by {{ $ophthalmology->user->name }}@endif</p>
+            @endif
+        </div>
+    </div>
+    @endif
+
     {{-- Footer --}}
     <div class="print-footer">
         <span>Generated by {{ config('app.name', 'EMR System') }}</span>

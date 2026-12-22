@@ -11,6 +11,7 @@ use App\Models\DrugGeneric;
 use App\Models\DrugRequest;
 use App\Models\LabRequest;
 use App\Models\LabTest;
+use App\Models\OphthalmologyRecord;
 use App\Models\ProcedureOrder;
 use App\Models\RadiologyRequest;
 use App\Models\RadiologyTest;
@@ -103,6 +104,8 @@ class ChartingService
 
         // procedure_orders requires a check-in; the antenatal wizard has no check-in.
         $counts['procedures'] = $checkIn ? $this->storeProcedures($checkIn, $patient->id, $userId, $data) : 0;
+
+        $counts['ophthalmology'] = $checkIn ? $this->storeOphthalmology($checkIn, $patient->id, $userId, $data) : 0;
 
         if ($checkIn) {
             $checkIn->update([
@@ -341,5 +344,53 @@ class ChartingService
         }
 
         return $count;
+    }
+
+    /**
+     * Persist an ophthalmology examination (VA / IOP / refraction sheet)
+     * captured in the charting form's Ophthalmology tab.
+     */
+    private function storeOphthalmology(CheckIn $checkIn, int $patientId, $userId, array $data): int
+    {
+        $fields = [
+            'va_od', 'va_os', 'va_ou',
+            'va_pinhole_od', 'va_pinhole_os',
+            'va_glasses_od', 'va_glasses_os',
+            'va_disabilities', 'va_comment',
+            'refraction_od', 'refraction_os',
+            'iop_od', 'iop_os',
+        ];
+
+        $hasData = collect($fields)->contains(fn ($f) => filled($data[$f] ?? null))
+            || ! empty($data['refraction']);
+
+        if (! $hasData) {
+            return 0;
+        }
+
+        // Re-charting updates the existing exam instead of duplicating it.
+        $record = OphthalmologyRecord::where('check_in_id', $checkIn->id)->latest()->first();
+
+        $attributes = [
+            'patient_id' => $patientId,
+            'check_in_id' => $checkIn->id,
+            'branch_id' => session('active_branch_id') ?? $checkIn->branch_id ?? null,
+            'user_id' => $userId,
+            'visit_date' => $checkIn->created_at?->toDateString() ?? now()->toDateString(),
+            // The charting complaint tab is the source of the chief complaint.
+            'chief_complaint' => $checkIn->presenting_complaint
+                ? strip_tags($checkIn->presenting_complaint->toHtml())
+                : null,
+            ...collect($data)->only($fields)->all(),
+            'refraction_data' => $data['refraction'] ?? null,
+        ];
+
+        if ($record) {
+            $record->update($attributes);
+        } else {
+            OphthalmologyRecord::create($attributes);
+        }
+
+        return 1;
     }
 }

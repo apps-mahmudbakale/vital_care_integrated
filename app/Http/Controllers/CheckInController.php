@@ -46,8 +46,10 @@ class CheckInController extends Controller
         $procedures = \App\Models\ProcedureOrder::where('check_in_id', $checkIn->id)
             ->with(['procedure', 'icd10'])
             ->get();
+        $ophthalmology = \App\Models\OphthalmologyRecord::where('check_in_id', $checkIn->id)
+            ->latest()->first();
 
-        return view('checkins.print', compact('checkIn', 'patient', 'vitals', 'diagnoses', 'labRequests', 'radiologyRequests', 'drugRequests', 'procedures'));
+        return view('checkins.print', compact('checkIn', 'patient', 'vitals', 'diagnoses', 'labRequests', 'radiologyRequests', 'drugRequests', 'procedures', 'ophthalmology'));
     }
 
     public function viewChart(CheckIn $checkIn)
@@ -76,8 +78,10 @@ class CheckInController extends Controller
         $procedures = \App\Models\ProcedureOrder::where('check_in_id', $checkIn->id)
             ->with(['procedure', 'icd10'])
             ->get();
+        $ophthalmology = \App\Models\OphthalmologyRecord::where('check_in_id', $checkIn->id)
+            ->latest()->first();
 
-        return view('checkins.view', compact('checkIn', 'patient', 'vitals', 'diagnoses', 'labRequests', 'radiologyRequests', 'drugRequests', 'procedures'));
+        return view('checkins.view', compact('checkIn', 'patient', 'vitals', 'diagnoses', 'labRequests', 'radiologyRequests', 'drugRequests', 'procedures', 'ophthalmology'));
     }
 
     public function complaint(CheckIn $checkIn)
@@ -130,6 +134,8 @@ class CheckInController extends Controller
         $existingDrugRequests = $checkIn->drugRequests()->with(['drug', 'generic'])->get();
         $existingProcedures  = \App\Models\ProcedureOrder::where('check_in_id', $checkIn->id)
             ->with(['procedure', 'icd10'])->get();
+        $existingOphthalmology = \App\Models\OphthalmologyRecord::where('check_in_id', $checkIn->id)
+            ->latest()->first();
 
         // Plain-text versions for Trix pre-population (rich text stored as HTML via HasRichText)
         $existingComplaint     = $checkIn->presenting_complaint ? $checkIn->presenting_complaint->toHtml() : '';
@@ -139,7 +145,7 @@ class CheckInController extends Controller
             'checkIn', 'currentStep', 'totalSteps', 'icds', 'vitalReferences', 'readOnly',
             'existingDiagnoses', 'existingLabRequests', 'existingRadRequests',
             'existingDrugRequests', 'existingProcedures',
-            'existingComplaint', 'existingTreatmentPlan'
+            'existingComplaint', 'existingTreatmentPlan', 'existingOphthalmology'
         ));
     }
 
