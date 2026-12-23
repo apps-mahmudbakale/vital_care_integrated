@@ -478,7 +478,7 @@
 
 @if($settings->show_appointments && auth()->user()->can('read-appointments'))
 @push('css')
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/main.min.css" />
+<link rel="stylesheet" href="{{ asset('assets/vendor/libs/fullcalendar/fullcalendar.css') }}" />
 <style>
     #dashboard-calendar .fc .fc-button-primary {
         background-color: #7367f0 !important;
@@ -500,7 +500,7 @@
 @endpush
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script src="{{ asset('assets/vendor/libs/fullcalendar/index.global.min.js') }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const el = document.getElementById('dashboard-calendar');
