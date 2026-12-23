@@ -68,7 +68,7 @@ class DashboardController extends Controller
             'lab_pending'        => \App\Models\LabRequest::whereNull('specimen_received_at')->count(),
             'radiology_pending'  => \App\Models\RadiologyRequest::where('status', 'pending')->count(),
             'drug_pending'       => \App\Models\DrugRequest::where('status', 'pending')->count(),
-            'drug_packaged'      => \App\Models\DrugRequest::where('status', 'packaged')->count(),
+
             'drug_done'          => \App\Models\DrugRequest::where('status', 'done')->count(),
             'revenue_today'      => \App\Models\Payment::whereDate('created_at', $today)->sum('paying_amount'),
             'revenue_month'      => \App\Models\Payment::where('created_at', '>=', $thisMonth)->sum('paying_amount'),

@@ -14,19 +14,20 @@
     'bare' => false,
     'datePicker' => false,
     'datePickerLabel' => 'Date Range',
+    'inline' => false,
 ])
 
 @if(!$bare)
 <div class="card mb-4">
     <div class="card-body">
 @endif
-        <form method="GET" action="{{ $action }}" class="row g-3 align-items-end report-filter-form">
+        <form method="GET" action="{{ $action }}" class="{{ $inline ? 'd-flex flex-wrap gap-2 align-items-end' : 'row g-3 align-items-end' }} report-filter-form">
             @if($tab)
             <input type="hidden" name="tab" value="{{ $tab }}">
             @endif
 
             @if($showBranch)
-            <div class="col-md-2">
+            <div class="{{ $inline ? 'flex-fill' : 'col-md-2' }}" @if($inline) style="min-width: 9rem;" @endif>
                 <label class="form-label">Branch</label>
                 <select name="branch_id" class="form-select">
                     <option value="">All branches</option>
@@ -38,7 +39,7 @@
             @endif
 
             @foreach($fields as $field)
-            <div class="{{ $field['col'] ?? 'col-md-3' }}">
+            <div class="{{ $field['col'] ?? ($inline ? 'flex-fill' : 'col-md-3') }}" @if($inline && !isset($field['col'])) style="min-width: 9rem;" @endif>
                 <label class="form-label">{{ $field['label'] }}</label>
                 <select name="{{ $field['name'] }}" class="form-select">
                     <option value="">All</option>
@@ -50,7 +51,7 @@
             @endforeach
 
                         @if($datePicker)
-            <div class="col-md-4">
+            <div class="{{ $inline ? 'flex-fill' : 'col-md-4' }}" @if($inline) style="min-width: 12rem;" @endif>
                 <label class="form-label">{{ $datePickerLabel }}</label>
                 <input type="text"
                        class="form-control report-daterange"
@@ -62,19 +63,19 @@
                 <input type="hidden" name="end_date" class="report-range-end" value="{{ $filter->end->toDateString() }}">
             </div>
             @elseif($showDates)
-            <div class="col-md-2">
+            <div class="{{ $inline ? 'flex-fill' : 'col-md-2' }}" @if($inline) style="min-width: 9rem;" @endif>
                 <label class="form-label">{{ $dateName === 'date' ? 'Date' : 'Start Date' }}</label>
                 <input type="date" name="{{ $dateName }}" class="form-control" value="{{ $filter->start->toDateString() }}">
             </div>
             @if($showEndDate)
-            <div class="col-md-2">
+            <div class="{{ $inline ? 'flex-fill' : 'col-md-2' }}" @if($inline) style="min-width: 9rem;" @endif>
                 <label class="form-label">End Date</label>
                 <input type="date" name="end_date" class="form-control" value="{{ $filter->end->toDateString() }}">
             </div>
             @endif
             @endif
 
-            <div class="col-md-2 d-flex align-items-end gap-2">
+            <div class="{{ $inline ? '' : 'col-md-2' }} d-flex align-items-end gap-2">
                 @if($export)
                 <a href="{{ $export }}" class="btn btn-success">
                     <i class="ti tabler-file-spreadsheet me-1"></i> Export to file

@@ -496,7 +496,14 @@ class ReportController extends Controller
                 ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
                 ['label' => 'Branch', 'key' => 'branch_name'],
             ],
-            'revenue', 'cashpoint-revenue' => [
+            'revenue' => [
+                ['label' => 'Date', 'key' => 'created_at', 'format' => 'datetime'],
+                ['label' => 'Service', 'key' => 'service'],
+                ['label' => 'Payer', 'key' => 'payer_name'],
+                ['label' => 'Charge', 'key' => 'charge_amount', 'format' => 'currency', 'align' => 'right'],
+                ['label' => 'Branch', 'key' => 'branch_name'],
+            ],
+            'cashpoint-revenue' => [
                 ['label' => 'Date', 'key' => 'created_at', 'format' => 'datetime'],
                 ['label' => 'Ref', 'key' => 'bill_ref'],
                 ['label' => 'Service', 'key' => 'service'],
@@ -721,8 +728,6 @@ class ReportController extends Controller
         return view('reports.revenue', array_merge($data, $this->financialContext($filter), [
             'columns' => $this->detailColumns('revenue'),
             'filterFields' => $this->revenueFilterFields($filter),
-            'dailyChart' => $this->barChart('Daily Revenue', $data['daily_revenue'], 'date', 'total'),
-            'methodChart' => $this->donutChart('Revenue by Payment Method', $data['revenue_by_method'], 'method_name', 'total'),
         ]));
     }
 
@@ -972,15 +977,14 @@ class ReportController extends Controller
 
         return $this->streamCsv(
             'revenue_'.$filter->start->toDateString().'_to_'.$filter->end->toDateString().'.csv',
-            ['Date', 'Bill Ref', 'Service', 'Cash Point', 'Payment Method', 'Amount (₦)'],
+            ['Date', 'Service', 'Payer', 'Charge (₦)', 'Branch'],
             $rows,
             fn ($row) => [
                 Carbon::parse($row->created_at)->format('d/m/Y H:i'),
-                $row->bill_ref,
                 $row->service ?? '',
-                $row->cashpoint_name ?? 'Unknown',
-                $row->method_name ?? 'Unknown',
-                number_format((float) $row->paying_amount, 2),
+                $row->payer_name ?? '',
+                number_format((float) ($row->charge_amount ?? 0), 2),
+                $row->branch_name ?? '',
             ],
         );
     }
@@ -1111,9 +1115,12 @@ class ReportController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function revenueFilterFields(ReportFilter $filter): array
     {
+        $options = $this->dropdownOptions();
+
         return [
-            $this->field('cashpoint_id', 'Cash Point', $this->cashPointOptions()),
-            $this->field('payment_method_id', 'Payment Method', PaymentMethod::orderBy('name')->pluck('name', 'id')->all()),
+            $this->field('bill_type', 'Payer Type', ['self_pay' => 'Self Pay', 'insurance' => 'Insurance']),
+            $this->field('status', 'Payment Status', $this->billingStatusOptions()),
+            $this->field('plan_id', 'Plan', $options['plans']),
             $this->field('service', 'Service', $this->serviceOptions()),
         ];
     }

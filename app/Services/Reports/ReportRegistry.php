@@ -844,49 +844,73 @@ final class ReportRegistry
             key: 'revenue',
             label: 'Revenue report',
             query: function (ReportFilter $filter): array {
-                $base = $this->paymentsBase($filter);
+                [$start, $end] = $filter->dateRange();
 
-                $methodRows = (clone $base)
-                    ->selectRaw('payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
-                    ->groupBy('payments.payment_method')
-                    ->get();
+                $base = Billing::query()
+                    ->leftJoin('patients', 'patients.id', '=', 'billings.user_id')
+                    ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+                    ->leftJoin('hmo_plans', 'billings.plan_id', '=', 'hmo_plans.id')
+                    ->leftJoin('branches', 'billings.branch_id', '=', 'branches.id')
+                    ->whereBetween('billings.created_at', [$start, $end]);
+
+                $filter->applyBranchScope($base, 'billings.branch_id');
+
+                // Revenue is every service charge raised — paid or unpaid,
+                // self-pay or insurance. Voided charges only appear when the
+                // status filter explicitly asks for them.
+                if ($filter->has('status')) {
+                    $base->where('billings.status', $filter->get('status'));
+                } else {
+                    $base->where('billings.status', '!=', Billing::STATUS_VOID);
+                }
+
+                if ($filter->has('bill_type')) {
+                    if ($filter->get('bill_type') === 'insurance') {
+                        $base->where('billings.is_insurance_bill', true);
+                    } else {
+                        $base->where(fn ($q) => $q->where('billings.is_insurance_bill', false)->orWhereNull('billings.is_insurance_bill'));
+                    }
+                }
+
+                if ($filter->has('service')) {
+                    $base->where('billings.service', 'LIKE', $filter->get('service').'%');
+                }
+
+                if ($filter->has('plan_id')) {
+                    $base->where('billings.plan_id', $filter->get('plan_id'));
+                }
 
                 $rows = (clone $base)
                     ->select([
-                        'payments.id as id',
-                        'payments.created_at',
-                        'payments.bill_ref',
-                        'payments.paying_amount',
-                        'payments.payment_method',
-                        'payments.cashpoint_id',
-                        'cash_points.name as cashpoint_name',
+                        'billings.id as id',
+                        'billings.created_at',
+                        'billings.bill_ref',
                         'billings.service',
+                        'billings.amount',
+                        'billings.payable_amount',
+                        'billings.gross_amount',
+                        'billings.covered_amount',
+                        'billings.status',
+                        'billings.is_insurance_bill',
+                        'hmo_plans.name as plan_name',
+                        'patients.hospital_no',
+                        'users.firstname',
+                        'users.lastname',
                         'branches.name as branch_name',
                     ])
-                    ->orderByDesc('payments.created_at');
+                    ->orderByDesc('billings.created_at');
 
                 return [
-                    'total_revenue' => (clone $base)->sum('payments.paying_amount'),
-                    'daily_revenue' => (clone $base)
-                        ->selectRaw('DATE(payments.created_at) as date, SUM(payments.paying_amount) as total')
-                        ->groupBy('date')
-                        ->orderBy('date')
-                        ->get(),
-                    'revenue_by_method' => $this->paymentMethods->consolidate($methodRows),
-                    'revenue_by_cashpoint' => (clone $base)
-                        ->selectRaw('payments.cashpoint_id, cash_points.name as cashpoint_name, SUM(payments.paying_amount) as total, COUNT(*) as count')
-                        ->groupBy('payments.cashpoint_id', 'cash_points.name')
-                        ->orderByDesc('total')
-                        ->get(),
-                    'revenue_by_service' => (clone $base)
-                        ->selectRaw('billings.service, SUM(payments.paying_amount) as total, COUNT(*) as count')
-                        ->groupBy('billings.service')
-                        ->orderByDesc('total')
-                        ->get(),
-                    'rows' => $this->withMethodNames($this->paginate($rows, $filter)),
+                    'total_revenue' => (clone $base)->selectRaw('SUM(COALESCE(billings.gross_amount, billings.amount)) as total')->value('total') ?? 0,
+                    'rows' => $this->paginate($rows, $filter)->through(fn ($row) => tap($row, function ($row) {
+                        $row->payer_name = $row->is_insurance_bill
+                            ? ($row->plan_name ?: 'Insurance')
+                            : 'Self Pay';
+                        $row->charge_amount = $row->gross_amount ?? $row->amount;
+                    })),
                 ];
             },
-            columns: ['Date', 'Ref', 'Patient', 'Service', 'Cash Point', 'Method', 'Amount'],
+            columns: ['Date', 'Service', 'Payer', 'Charge', 'Branch'],
             view: 'reports.revenue',
         ));
 

@@ -25,6 +25,7 @@ final class ReportFilter
         'service',
         'payment_method_id',
         'status',
+        'bill_type',
         'user_id',
         // Phase 2 detail-table filters.
         'clinic_id',

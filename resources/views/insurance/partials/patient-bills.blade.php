@@ -89,7 +89,7 @@
     </div>
 </div>
 
-<div class="table-responsive text-nowrap">
+<div class="table-responsive">
     <table class="table table-hover" id="patient-billing-table">
         <thead>
             <tr>
