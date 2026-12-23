@@ -57,6 +57,47 @@
     <script src="{{ asset('assets/vendor/js/helpers.js') }}"></script>
     <script src="{{ asset('assets/vendor/js/template-customizer.js') }}"></script>
     <script src="{{ asset('assets/js/config.js') }}"></script>
+    <script>
+        (function () {
+            const appBase = @json(rtrim(request()->getBaseUrl(), '/'));
+            if (!appBase) return;
+            const fix = (el) => {
+                if (!el || el.nodeType !== 1 || !el.getAttribute) return;
+                const uri = el.getAttribute('data-update-uri');
+                if (uri && uri.startsWith('/') && !uri.startsWith(appBase + '/')) {
+                    el.setAttribute('data-update-uri', appBase + uri);
+                }
+            };
+            const fixAll = (root) => {
+                if (!root) return;
+                if (root.nodeType === 1) fix(root);
+                if (root.querySelectorAll) root.querySelectorAll('[data-update-uri]').forEach(fix);
+            };
+            fixAll(document.documentElement);
+            new MutationObserver((mutations) => {
+                for (const m of mutations) for (const n of m.addedNodes) fixAll(n);
+            }).observe(document.documentElement, { childList: true, subtree: true });
+
+            document.addEventListener('livewire:init', () => {
+                fixAll(document);
+                if (window.livewireScriptConfig && typeof window.livewireScriptConfig.uri === 'string') {
+                    const uri = window.livewireScriptConfig.uri;
+                    if (uri.startsWith('/') && !uri.startsWith(appBase + '/')) {
+                        window.livewireScriptConfig.uri = appBase + uri;
+                    }
+                }
+                if (window.Livewire && typeof window.Livewire.hook === 'function') {
+                    window.Livewire.hook('request', ({ options }) => {
+                        if (options && typeof options.uri === 'string') {
+                            if (options.uri.startsWith('/') && !options.uri.startsWith(appBase + '/')) {
+                                options.uri = appBase + options.uri;
+                            }
+                        }
+                    });
+                }
+            });
+        })();
+    </script>
 
 </head>
 
@@ -183,8 +224,29 @@
             });
         @endif
         // Livewire Notification Listener
-        document.addEventListener('livewire:init', () => {
-            Livewire.on('notify', (event) => {
+        (function () {
+            // Fix Livewire update endpoint when the app is served from a subfolder (e.g. /care/public on XAMPP).
+            const appBase = @json(rtrim(request()->getBaseUrl(), '/'));
+            function fixLivewireUpdateUri() {
+                if (!appBase) return;
+                document.querySelectorAll('script[data-update-uri][data-csrf], [data-update-uri]').forEach((el) => {
+                    const uri = el.getAttribute('data-update-uri');
+                    if (uri && uri.startsWith('/') && !uri.startsWith(appBase + '/')) {
+                        el.setAttribute('data-update-uri', appBase + uri);
+                    }
+                });
+                if (window.livewireScriptConfig && typeof window.livewireScriptConfig.uri === 'string') {
+                    const uri = window.livewireScriptConfig.uri;
+                    if (uri.startsWith('/') && !uri.startsWith(appBase + '/')) {
+                        window.livewireScriptConfig.uri = appBase + uri;
+                    }
+                }
+            }
+
+            document.addEventListener('livewire:init', () => {
+                fixLivewireUpdateUri();
+
+                Livewire.on('notify', (event) => {
                 // Check if event is array or object (Livewire 3 sometimes wraps args)
                 const data = Array.isArray(event) ? event[0] : event;
                 Swal.fire({
