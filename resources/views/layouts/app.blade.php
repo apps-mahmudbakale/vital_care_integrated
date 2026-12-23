@@ -224,29 +224,8 @@
             });
         @endif
         // Livewire Notification Listener
-        (function () {
-            // Fix Livewire update endpoint when the app is served from a subfolder (e.g. /care/public on XAMPP).
-            const appBase = @json(rtrim(request()->getBaseUrl(), '/'));
-            function fixLivewireUpdateUri() {
-                if (!appBase) return;
-                document.querySelectorAll('script[data-update-uri][data-csrf], [data-update-uri]').forEach((el) => {
-                    const uri = el.getAttribute('data-update-uri');
-                    if (uri && uri.startsWith('/') && !uri.startsWith(appBase + '/')) {
-                        el.setAttribute('data-update-uri', appBase + uri);
-                    }
-                });
-                if (window.livewireScriptConfig && typeof window.livewireScriptConfig.uri === 'string') {
-                    const uri = window.livewireScriptConfig.uri;
-                    if (uri.startsWith('/') && !uri.startsWith(appBase + '/')) {
-                        window.livewireScriptConfig.uri = appBase + uri;
-                    }
-                }
-            }
-
-            document.addEventListener('livewire:init', () => {
-                fixLivewireUpdateUri();
-
-                Livewire.on('notify', (event) => {
+        document.addEventListener('livewire:init', () => {
+            Livewire.on('notify', (event) => {
                 // Check if event is array or object (Livewire 3 sometimes wraps args)
                 const data = Array.isArray(event) ? event[0] : event;
                 Swal.fire({
