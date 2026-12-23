@@ -429,6 +429,7 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Allergies</h5>
+                    @can('chart-patients')
                     <button type="button"
                         class="btn btn-sm btn-primary"
                         data-bs-toggle="modal"
@@ -436,6 +437,7 @@
                         data-url="{{ route('app.allergies.create', $patient->id) }}">
                         <i class="icon-base ti tabler-plus icon-md"></i> New Allergy
                     </button>
+                    @endcan
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -445,7 +447,9 @@
                                     <th>Allergy</th>
                                     <th>Reaction</th>
                                     <th>Severity</th>
+                                    @can('chart-patients')
                                     <th>Actions</th>
+                                    @endcan
                                 </tr>
                             </thead>
                             <tbody>
@@ -458,6 +462,7 @@
                                             {{ ucfirst($allergy->severity) }}
                                         </span>
                                     </td>
+                                    @can('chart-patients')
                                     <td>
                                         <div class="d-inline-block">
                                             <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
@@ -481,6 +486,7 @@
                                             </div>
                                         </div>
                                     </td>
+                                    @endcan
                                 </tr>
                                 @empty
                                 <tr>
@@ -1010,9 +1016,6 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Ophthalmology Records</h5>
-                    <a href="{{ route('app.ophthalmology.create', ['patient_id' => $patient->id]) }}" class="btn btn-primary btn-sm">
-                        <i class="ti tabler-plus me-1"></i> New Record
-                    </a>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive text-nowrap">
@@ -1045,8 +1048,8 @@
                                         <a href="{{ route('app.ophthalmology.show', $eyeRecord->id) }}" class="btn btn-sm btn-icon btn-text-secondary rounded-pill" title="View">
                                             <i class="ti tabler-eye"></i>
                                         </a>
-                                        <a href="{{ route('app.ophthalmology.edit', $eyeRecord->id) }}" class="btn btn-sm btn-icon btn-text-primary rounded-pill" title="Edit">
-                                            <i class="ti tabler-edit"></i>
+                                        <a href="{{ route('app.ophthalmology.show', $eyeRecord->id) }}?print=1" target="_blank" class="btn btn-sm btn-icon btn-text-primary rounded-pill" title="Print">
+                                            <i class="ti tabler-printer"></i>
                                         </a>
                                     </td>
                                 </tr>

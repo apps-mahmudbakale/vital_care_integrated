@@ -739,13 +739,12 @@ class ReportController extends Controller
         return view('reports.cashpoint-revenue', array_merge($data, $this->financialContext($filter), [
             'columns' => $this->detailColumns('cashpoint-revenue'),
             'filterFields' => [$this->field('cashpoint_id', 'Cash Point', $this->cashPointOptions())],
-            'cashpointChart' => $this->barChart('Revenue by Cash Point', $data['revenue_by_cashpoint'], 'cashpoint_name', 'total'),
         ]));
     }
 
     public function cashierEndOfDay(Request $request)
     {
-        $filter = ReportFilter::fromDateRequest($request);
+        $filter = ReportFilter::fromRequest($request);
         $data = $this->reports->get('cashier-end-of-day')->run($filter);
 
         return view('reports.cashier-end-of-day', array_merge($data, $this->financialContext($filter), [
@@ -753,8 +752,8 @@ class ReportController extends Controller
             'filterFields' => [
                 $this->field('cashpoint_id', 'Cash Point', $this->cashPointOptions()),
                 $this->field('user_id', 'Cashier', $this->cashierOptions()),
+                $this->field('payment_method_id', 'Payment Method', PaymentMethod::orderBy('name')->pluck('name', 'id')->all()),
             ],
-            'methodChart' => $this->donutChart('Payment Method Breakdown', $data['method_breakdown'], 'method_name', 'total'),
         ]));
     }
 
@@ -948,9 +947,7 @@ class ReportController extends Controller
             $this->authorize($modulePermission);
         }
 
-        $filter = $report === 'cashier-end-of-day'
-            ? ReportFilter::fromDateRequest($request)
-            : ReportFilter::fromRequest($request);
+        $filter = ReportFilter::fromRequest($request);
 
         $rows = $this->reports->exportRows($report, $filter);
         $columns = $this->detailColumns($report);
@@ -991,7 +988,7 @@ class ReportController extends Controller
 
     public function exportCashierEndOfDay(Request $request)
     {
-        $filter = ReportFilter::fromDateRequest($request);
+        $filter = ReportFilter::fromRequest($request);
         $rows = $this->reports->exportRows('cashier-end-of-day', $filter);
 
         return $this->streamCsv(

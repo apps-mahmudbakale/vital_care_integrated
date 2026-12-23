@@ -7,9 +7,9 @@
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h4 class="py-3 mb-0"><span class="text-muted fw-light">Clinical /</span> Ophthalmology Record</h4>
             <div class="d-flex gap-2">
-                <a href="{{ route('app.ophthalmology.edit', $ophthalmology->id) }}" class="btn btn-primary">
-                    <i class="ti tabler-edit me-2"></i>Edit
-                </a>
+                <button type="button" class="btn btn-label-secondary" onclick="window.print()">
+                    <i class="ti tabler-printer me-2"></i>Print
+                </button>
                 <a href="{{ route('app.ophthalmology.index') }}" class="btn btn-secondary">
                     <i class="ti tabler-arrow-left me-2"></i>Back
                 </a>
@@ -248,19 +248,18 @@
                         <h5 class="card-title mb-0">Actions</h5>
                     </div>
                     <div class="card-body">
-                        <a href="{{ route('app.ophthalmology.edit', $ophthalmology->id) }}" class="btn btn-primary w-100 mb-2">
-                            <i class="ti tabler-edit me-2"></i>Edit Record
-                        </a>
-                        <form action="{{ route('app.ophthalmology.destroy', $ophthalmology->id) }}" method="POST">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-danger w-100" onclick="return confirm('Are you sure? This action cannot be undone.')">
-                                <i class="ti tabler-trash me-2"></i>Delete Record
-                            </button>
-                        </form>
+                        <button type="button" class="btn btn-label-secondary w-100 mb-2" onclick="window.print()">
+                            <i class="ti tabler-printer me-2"></i>Print Record
+                        </button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 @endsection
+
+@if(request()->boolean('print'))
+@push('scripts')
+<script>window.addEventListener('load', function () { window.print(); });</script>
+@endpush
+@endif

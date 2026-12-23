@@ -40,18 +40,8 @@
                 <h5 class="card-title mb-0">Service Charges</h5>
                 <span class="badge bg-label-primary">₦{{ number_format($total_revenue ?? 0, 2) }} · {{ $rows->total() }} records</span>
             </div>
-            <div class="revenue-table">
-                <x-reports.report-table :columns="$columns" :rows="$rows" />
-            </div>
+            <x-reports.report-table :columns="$columns" :rows="$rows" fit />
         </div>
     @endif
 </div>
-
-<style>
-    .revenue-table table th,
-    .revenue-table table td {
-        white-space: normal;
-        font-size: 0.8rem;
-    }
-</style>
 @endsection

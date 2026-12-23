@@ -185,7 +185,7 @@
                             @endif
                         </td>
                         <td class="text-end">
-                            @can('manage-queue')
+                            @can('view-queue')
                             <div class="dropdown">
                                 <button type="button"
                                         class="btn btn-icon btn-text-secondary rounded-pill dropdown-toggle hide-arrow"
@@ -196,6 +196,7 @@
                                     <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                                 </button>
                                 <div class="dropdown-menu dropdown-menu-end">
+                                    @can('chart-patients')
                                     @if(isset($chartUrls[$entry->id]))
                                         <a class="dropdown-item" href="#"
                                            data-bs-toggle="modal"
@@ -204,8 +205,9 @@
                                             <i class="icon-base ti tabler-stethoscope icon-xs me-2"></i> Chart
                                         </a>
                                     @endif
+                                    @endcan
 
-                                    @if($entry->service_type === 'nursing' && !in_array($entry->status, ['completed', 'cancelled']))
+                                    @if(!in_array($entry->status, ['completed', 'cancelled']))
                                         <a class="dropdown-item" href="#"
                                            data-bs-toggle="modal"
                                            data-bs-target="#global-modal"

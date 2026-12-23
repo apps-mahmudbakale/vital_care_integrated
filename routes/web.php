@@ -80,7 +80,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('patients/{patient}/invoices', [\App\Http\Controllers\BillingController::class, 'invoicesForm'])->name('patients.invoices');
     Route::post('patients/{patient}/misc-charge', [\App\Http\Controllers\BillingController::class, 'storeMiscCharge'])->name('patients.misc-charge.store');
     Route::get('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refundForm'])->name('billing.creditors.refund.form');
-    Route::post('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refund'])->name('billing.creditors.refund.store');
+    Route::post('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refund'])->name('billing.creditors.refund.store')->middleware('permission:approve-refunds');
     Route::get('/admissions/tab/{tab}', [\App\Http\Controllers\AdmissionController::class, 'loadTab'])->name('admissions.tabs.load');
     Route::get('admissions/create/{patient}', [\App\Http\Controllers\AdmissionController::class, 'create'])->name('admissions.create');
     Route::get('admissions/beds', [\App\Http\Controllers\AdmissionController::class, 'beds'])->name('admissions.beds');
@@ -150,12 +150,12 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('vitals/create/{patient}', [\App\Http\Controllers\VitalsController::class, 'create'])->name('vitals.create');
     Route::get('checkins/complaint/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'complaint'])->name('checkins.complaint');
     Route::get('checkins/view/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'viewChart'])->name('checkins.view');
-    Route::post('checkins/charting/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'storeCharting'])->name('checkins.charting.store');
+    Route::post('checkins/charting/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'storeCharting'])->name('checkins.charting.store')->middleware('permission:chart-patients');
     Route::get('checkins/charting/drugs/{store}', [\App\Http\Controllers\CheckInController::class, 'getDrugsByStore'])->name('checkins.charting.drugs');
     Route::get('checkins/{checkIn}/print', [\App\Http\Controllers\CheckInController::class, 'printChart'])->name('checkins.print');
     Route::get('allergies/create/{patient}', [\App\Http\Controllers\AllergyController::class, 'create'])->name('allergies.create');
     Route::get('allergies/edit/{allergy}', [\App\Http\Controllers\AllergyController::class, 'edit'])->name('allergies.edit');
-    Route::delete('allergies/{allergy}', [\App\Http\Controllers\AllergyController::class, 'destroy'])->name('allergies.destroy');
+    Route::delete('allergies/{allergy}', [\App\Http\Controllers\AllergyController::class, 'destroy'])->name('allergies.destroy')->middleware('permission:chart-patients');
 
     Route::get('queue/waiting-list', [\App\Http\Controllers\Queue\QueueController::class, 'index'])->name('waiting-list');
     Route::get('queue/entries', [\App\Http\Controllers\Queue\QueueController::class, 'entries'])->name('app.queue.entries');
@@ -198,10 +198,10 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('bills/tab', [\App\Http\Controllers\InsuranceBillingController::class, 'billsTab'])->name('bills.tab');
         Route::get('review/tab', [\App\Http\Controllers\InsuranceBillingController::class, 'reviewTab'])->name('review.tab');
         Route::post('bulk', [\App\Http\Controllers\InsuranceBillingController::class, 'bulk'])->name('bulk');
-        Route::get('{billing}/authorize', [\App\Http\Controllers\InsuranceBillingController::class, 'authoriseForm'])->name('authorize');
-        Route::post('{billing}/authorize', [\App\Http\Controllers\InsuranceBillingController::class, 'authorise'])->name('authorize.store');
-        Route::post('{billing}/transfer', [\App\Http\Controllers\InsuranceBillingController::class, 'transfer'])->name('transfer');
-        Route::post('{billing}/cancel', [\App\Http\Controllers\InsuranceBillingController::class, 'cancel'])->name('cancel');
+        Route::get('{billing}/authorize', [\App\Http\Controllers\InsuranceBillingController::class, 'authoriseForm'])->name('authorize')->middleware('permission:billing-sensitive');
+        Route::post('{billing}/authorize', [\App\Http\Controllers\InsuranceBillingController::class, 'authorise'])->name('authorize.store')->middleware('permission:billing-sensitive');
+        Route::post('{billing}/transfer', [\App\Http\Controllers\InsuranceBillingController::class, 'transfer'])->name('transfer')->middleware('permission:billing-sensitive');
+        Route::post('{billing}/cancel', [\App\Http\Controllers\InsuranceBillingController::class, 'cancel'])->name('cancel')->middleware('permission:billing-sensitive');
         Route::get(
             '/services-report',
             [\App\Http\Controllers\InsuranceBillingController::class, 'servicesReport']
@@ -210,21 +210,21 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
 
     Route::get('billing/sponsors', [\App\Http\Controllers\SponsorBillingController::class, 'index'])->name('billing.sponsors');
     Route::get('billing/sponsors/plan/{plan}/invoices', [\App\Http\Controllers\SponsorBillingController::class, 'invoices'])->name('billing.sponsors.invoices');
-    Route::post('billing/sponsors/plan/{plan}/invoices', [\App\Http\Controllers\SponsorBillingController::class, 'storeInvoice'])->name('billing.sponsors.invoices.store');
-    Route::post('billing/sponsors/plan/{plan}/invoices/{invoice}/add', [\App\Http\Controllers\SponsorBillingController::class, 'addBills'])->name('billing.sponsors.invoices.add');
-    Route::post('billing/sponsors/plan/{plan}/invoices/{invoice}/remove/{billingId}', [\App\Http\Controllers\SponsorBillingController::class, 'removeBill'])->name('billing.sponsors.invoices.remove');
-    Route::post('billing/sponsors/invoices/{invoice}/issue', [\App\Http\Controllers\SponsorBillingController::class, 'issue'])->name('billing.sponsors.invoices.issue');
+    Route::post('billing/sponsors/plan/{plan}/invoices', [\App\Http\Controllers\SponsorBillingController::class, 'storeInvoice'])->name('billing.sponsors.invoices.store')->middleware('permission:billing-sensitive');
+    Route::post('billing/sponsors/plan/{plan}/invoices/{invoice}/add', [\App\Http\Controllers\SponsorBillingController::class, 'addBills'])->name('billing.sponsors.invoices.add')->middleware('permission:billing-sensitive');
+    Route::post('billing/sponsors/plan/{plan}/invoices/{invoice}/remove/{billingId}', [\App\Http\Controllers\SponsorBillingController::class, 'removeBill'])->name('billing.sponsors.invoices.remove')->middleware('permission:billing-sensitive');
+    Route::post('billing/sponsors/invoices/{invoice}/issue', [\App\Http\Controllers\SponsorBillingController::class, 'issue'])->name('billing.sponsors.invoices.issue')->middleware('permission:billing-sensitive');
     Route::get('billing/sponsors/plan/{plan}/payment', [\App\Http\Controllers\SponsorBillingController::class, 'paymentForm'])->name('billing.sponsors.payment');
-    Route::post('billing/sponsors/plan/{plan}/payment', [\App\Http\Controllers\SponsorBillingController::class, 'receivePayment'])->name('billing.sponsors.payment.store');
+    Route::post('billing/sponsors/plan/{plan}/payment', [\App\Http\Controllers\SponsorBillingController::class, 'receivePayment'])->name('billing.sponsors.payment.store')->middleware('permission:billing-sensitive');
     Route::get('billing/sponsors/plan/{plan}/payment/{payment}', [\App\Http\Controllers\SponsorBillingController::class, 'paymentReceipt'])->name('billing.sponsors.payment.receipt');
-    Route::post('billing/sponsors/invoice', [\App\Http\Controllers\SponsorBillingController::class, 'invoice'])->name('billing.sponsors.invoice');
+    Route::post('billing/sponsors/invoice', [\App\Http\Controllers\SponsorBillingController::class, 'invoice'])->name('billing.sponsors.invoice')->middleware('permission:billing-sensitive');
     Route::get('billing/sponsors/invoice/{invoice}', [\App\Http\Controllers\SponsorBillingController::class, 'showInvoice'])->name('billing.sponsor-invoice');
     Route::get('billing/new-payment', [\App\Http\Controllers\BillingController::class, 'newPaymentForm'])->name('billing.new-payment');
     Route::post('billing/new-payment', [\App\Http\Controllers\BillingController::class, 'storeNewPayment'])->name('billing.new-payment.store');
-    Route::get('billing/refunds', [\App\Http\Controllers\BillingController::class, 'refunds'])->name('billing.refunds');
+    Route::get('billing/refunds', [\App\Http\Controllers\BillingController::class, 'refunds'])->name('billing.refunds')->middleware('permission:approve-refunds');
     Route::get('billing/proformas', [\App\Http\Controllers\BillingController::class, 'proformas'])->name('billing.proformas');
-    Route::post('billing/refunds/{refundRequest}/resolve', [\App\Http\Controllers\BillingController::class, 'resolveRefund'])->name('billing.refunds.resolve');
-    Route::post('billing/refunds/{refundRequest}/decline', [\App\Http\Controllers\BillingController::class, 'declineRefund'])->name('billing.refunds.decline');
+    Route::post('billing/refunds/{refundRequest}/resolve', [\App\Http\Controllers\BillingController::class, 'resolveRefund'])->name('billing.refunds.resolve')->middleware('permission:approve-refunds');
+    Route::post('billing/refunds/{refundRequest}/decline', [\App\Http\Controllers\BillingController::class, 'declineRefund'])->name('billing.refunds.decline')->middleware('permission:approve-refunds');
     Route::resource('billing', \App\Http\Controllers\BillingController::class);
     Route::get('billing/payment/{ref}', [\App\Http\Controllers\BillingController::class, 'paymentForm'])->name('billing.payment_form');
     Route::post('billing/payment', [\App\Http\Controllers\BillingController::class, 'processPayment'])->name('billing.process_payment');

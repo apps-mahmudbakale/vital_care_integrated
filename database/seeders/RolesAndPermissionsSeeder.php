@@ -79,6 +79,13 @@ class RolesAndPermissionsSeeder extends Seeder
     Permission::firstOrCreate(['name' => 'approve-medical-report']);
     Permission::firstOrCreate(['name' => 'cancel-medical-report']);
 
+    // Clinical charting — only privileged clinical staff may chart patients
+    Permission::firstOrCreate(['name' => 'chart-patients']);
+
+    // Billing sensitivity — tabs/actions beyond basic debtors/creditors
+    Permission::firstOrCreate(['name' => 'billing-sensitive']);
+    Permission::firstOrCreate(['name' => 'approve-refunds']);
+
     // Create roles
     foreach ($roles as $roleName) {
       Role::firstOrCreate(['name' => $roleName]);

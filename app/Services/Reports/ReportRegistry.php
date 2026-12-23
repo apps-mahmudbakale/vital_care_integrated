@@ -946,11 +946,6 @@ final class ReportRegistry
                         ->groupBy('payments.cashpoint_id', 'cash_points.name')
                         ->orderByDesc('total')
                         ->get(),
-                    'daily_by_cashpoint' => (clone $base)
-                        ->selectRaw('payments.cashpoint_id, cash_points.name as cashpoint_name, DATE(payments.created_at) as date, SUM(payments.paying_amount) as total, COUNT(*) as count')
-                        ->groupBy('payments.cashpoint_id', 'cash_points.name', 'date')
-                        ->orderBy('date')
-                        ->get(),
                     'method_by_cashpoint' => $methodRows
                         ->groupBy('cashpoint_id')
                         ->flatMap(function (Collection $group) {
@@ -980,11 +975,6 @@ final class ReportRegistry
                     $base->where('payments.user_id', $filter->get('user_id'));
                 }
 
-                $methodRows = (clone $base)
-                    ->selectRaw('payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
-                    ->groupBy('payments.payment_method')
-                    ->get();
-
                 $rows = (clone $base)
                     ->select([
                         'payments.id as id',
@@ -1003,13 +993,16 @@ final class ReportRegistry
                     ->orderByDesc('payments.created_at');
 
                 return [
-                    'date' => $filter->start->toDateString(),
-                    'total_revenue' => (clone $base)->sum('payments.paying_amount'),
                     'cashier_summary' => (clone $base)
-                        ->selectRaw('payments.user_id, users.firstname, users.lastname, payments.cashpoint_id, cash_points.name as cashpoint_name, SUM(payments.paying_amount) as total, COUNT(*) as count')
-                        ->groupBy('payments.user_id', 'users.firstname', 'users.lastname', 'payments.cashpoint_id', 'cash_points.name')
-                        ->get(),
-                    'method_breakdown' => $this->paymentMethods->consolidate($methodRows),
+                        ->selectRaw('payments.user_id, users.firstname, users.lastname, payments.payment_method, SUM(payments.paying_amount) as total, COUNT(*) as count')
+                        ->groupBy('payments.user_id', 'users.firstname', 'users.lastname', 'payments.payment_method')
+                        ->orderByDesc('total')
+                        ->get()
+                        ->map(function ($row) {
+                            $row->method_name = $this->paymentMethods->name($row->payment_method);
+
+                            return $row;
+                        }),
                     'rows' => $this->withMethodNames($this->paginate($rows, $filter)),
                 ];
             },

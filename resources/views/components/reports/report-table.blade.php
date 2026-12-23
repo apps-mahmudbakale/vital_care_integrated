@@ -2,9 +2,20 @@
     'columns',
     'rows',
     'empty' => 'No records found for the selected filters.',
+    'fit' => false,
 ])
 
-<div class="table-responsive">
+@if($fit)
+<style>
+    .report-table-fit table th,
+    .report-table-fit table td {
+        white-space: normal;
+        font-size: 0.8rem;
+    }
+</style>
+@endif
+
+<div class="table-responsive {{ $fit ? 'report-table-fit' : '' }}">
     <table class="table table-sm table-hover align-middle">
         <thead>
             <tr>

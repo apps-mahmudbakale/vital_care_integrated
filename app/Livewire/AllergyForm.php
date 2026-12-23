@@ -35,6 +35,8 @@ class AllergyForm extends Component
 
     public function save()
     {
+        abort_unless(Auth::user()->can('chart-patients'), 403);
+
         $this->validate();
 
         if ($this->allergy) {

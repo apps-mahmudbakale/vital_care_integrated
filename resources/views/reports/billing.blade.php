@@ -33,7 +33,7 @@
                 :export="route('app.reports.export', array_merge(['report' => 'billing'], request()->query()))"
             />
         </div>
-        <x-reports.report-table :columns="$columns" :rows="$rows" />
+        <x-reports.report-table :columns="$columns" :rows="$rows" fit />
     </div>
 </div>
 @endsection

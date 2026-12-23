@@ -111,7 +111,9 @@ class CheckInController extends Controller
             ->get()
             ->unique('vital_reference_id');
         $icds = ICD10::all();
-        $readOnly = request()->boolean('view') || ($checkIn->status === 'completed' && !$this->withinEditWindow($checkIn));
+        $readOnly = request()->boolean('view')
+            || ($checkIn->status === 'completed' && !$this->withinEditWindow($checkIn))
+            || !auth()->user()->can('chart-patients');
 
         // Existing chart data for pre-population on edit
         $existingDiagnoses   = $checkIn->diagnoses()->with('icd10')->get();

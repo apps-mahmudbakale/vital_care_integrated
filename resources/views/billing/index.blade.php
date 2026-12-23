@@ -27,15 +27,18 @@
         <ul class="nav nav-tabs billing-tabs" id="billingTabs" role="tablist">
 
             @php
-                $tabs = [
-                    'debtors' => 'Debtors',
-                    'creditors' => 'Creditors',
-                    'insurance-debtors' => 'Insurance Debtors',
-                    'review' => 'Bills Awaiting Review',
-                    'insurance-bills' => 'Insurance Bills',
-                    'proforma' => 'Pro Forma Invoices',
-                    'refunds' => 'Refunds to Approve',
-                ];
+                $tabs = ['debtors' => 'Debtors', 'creditors' => 'Creditors'];
+                if (auth()->user()->can('billing-sensitive')) {
+                    $tabs += [
+                        'insurance-debtors' => 'Insurance Debtors',
+                        'review' => 'Bills Awaiting Review',
+                        'insurance-bills' => 'Insurance Bills',
+                        'proforma' => 'Pro Forma Invoices',
+                    ];
+                }
+                if (auth()->user()->can('approve-refunds')) {
+                    $tabs['refunds'] = 'Refunds to Approve';
+                }
             @endphp
 
             @foreach($tabs as $key => $label)

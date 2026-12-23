@@ -140,17 +140,20 @@ class AppointmentList extends Component
                     ? trim(($creator->firstname ?? '') . ' ' . ($creator->lastname ?? ''))
                     : 'System';
 
+                $patientName = trim(($appointment->patient?->user?->firstname ?? '') . ' ' . ($appointment->patient?->user?->lastname ?? ''));
+                $typeName = $appointment->appointmentType?->name ?? 'Appointment';
+
                 return [
                     'id' => $appointment->id,
-                    'title' => $appointment->patient->user->firstname . ' ' . $appointment->patient->user->lastname . ' (' . $appointment->appointmentType->name . ')',
+                    'title' => ($patientName ?: 'Patient') . ' (' . $typeName . ')',
                     'start' => $appointment->start_at->toIso8601String(),
                     'end'   => $appointment->end_at->toIso8601String(),
                     'allDay' => $appointment->is_all_day,
                     'extendedProps' => [
                         'status'           => $appointment->status,
-                        'hospital_no'      => $appointment->patient->hospital_no,
-                        'patient_name'     => $appointment->patient->user->firstname . ' ' . $appointment->patient->user->lastname,
-                        'appointment_type' => $appointment->appointmentType->name,
+                        'hospital_no'      => $appointment->patient?->hospital_no ?? '—',
+                        'patient_name'     => $patientName ?: '—',
+                        'appointment_type' => $typeName,
                         'clinic'           => $appointment->clinic?->name ?? '—',
                         'specialty'        => $appointment->specialty?->name ?? '—',
                         'notes'            => $appointment->notes ?? '',

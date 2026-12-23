@@ -29,6 +29,7 @@
                     </td>
                     <td class="text-end fw-semibold">₦{{ number_format((float) $refund->amount, 2) }}</td>
                     <td class="text-end">
+                        @can('approve-refunds')
                         <div class="dropdown">
                             <button type="button"
                                     class="btn btn-sm p-0 border-0 bg-transparent shadow-none"
@@ -55,6 +56,7 @@
                                 </li>
                             </ul>
                         </div>
+                        @endcan
                     </td>
                 </tr>
             @empty

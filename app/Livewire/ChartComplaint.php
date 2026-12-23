@@ -17,6 +17,8 @@ class ChartComplaint extends Component
 
     public function save()
     {
+        abort_unless(auth()->user()->can('chart-patients'), 403);
+
         $this->checkIn->update([
             'presenting_complaint' => $this->complaint
         ]);

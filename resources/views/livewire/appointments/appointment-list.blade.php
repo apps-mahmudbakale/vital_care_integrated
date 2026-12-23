@@ -144,12 +144,12 @@
                                         <div class="d-flex align-items-center">
                                             <div class="avatar avatar-sm me-2">
                                                 <span class="avatar-initial rounded-circle bg-label-primary">
-                                                    {{ substr($appointment->patient->user->firstname, 0, 1) }}{{ substr($appointment->patient->user->lastname, 0, 1) }}
+                                                    {{ substr($appointment->patient?->user?->firstname ?? '', 0, 1) }}{{ substr($appointment->patient?->user?->lastname ?? '', 0, 1) }}
                                                 </span>
                                             </div>
                                             <div>
-                                                <div class="fw-medium text-heading">{{ $appointment->patient->user->firstname }} {{ $appointment->patient->user->lastname }}</div>
-                                                <small class="text-muted">{{ $appointment->patient->hospital_no }}</small>
+                                                <div class="fw-medium text-heading">{{ trim(($appointment->patient?->user?->firstname ?? '').' '.($appointment->patient?->user?->lastname ?? '')) ?: '—' }}</div>
+                                                <small class="text-muted">{{ $appointment->patient?->hospital_no ?? '—' }}</small>
                                             </div>
                                         </div>
                                     </td>
@@ -161,8 +161,8 @@
                                         <div class="small text-muted">{{ $appointment->start_at->format('h:i A') }} - {{ $appointment->end_at->format('h:i A') }}</div>
                                     </td>
                                     <td>
-                                        <div class="small fw-medium">{{ $appointment->appointmentType->name }}</div>
-                                        <div class="small text-muted">{{ $appointment->clinic->name }} | {{ $appointment->specialty->name }}</div>
+                                        <div class="small fw-medium">{{ $appointment->appointmentType?->name ?? '—' }}</div>
+                                        <div class="small text-muted">{{ $appointment->clinic?->name ?? '—' }} | {{ $appointment->specialty?->name ?? '—' }}</div>
                                     </td>
                                     <td>
                                         @php
@@ -192,6 +192,7 @@
                                                 @endphp
 
                                                 {{-- Chart / Edit Chart --}}
+                                                @can('chart-patients')
                                                 @if(!$isCharted && $hasCheckIn)
                                                     @if($consultPaid)
                                                         <li>
@@ -224,6 +225,7 @@
                                                         </span>
                                                     </li>
                                                 @endif
+                                                @endcan
 
                                                 {{-- View Chart --}}
                                                 @if($hasCheckIn)

@@ -254,16 +254,6 @@
             @endif
 
             {{-- Ophthalmology --}}
-            @if($settings->show_ophthalmology)
-                @can('read-ophthalmology')
-                <li class="menu-item {{ request()->is('app/ophthalmology*') ? 'active' : '' }}">
-                    <a href="{{ route('app.ophthalmology.index') }}" class="menu-link">
-                        <i class="icon-base ti tabler-eye icon-22px me-3"></i>
-                        <div>Ophthalmology</div>
-                    </a>
-                </li>
-                @endcan
-            @endif
 
             {{-- Dental --}}
             @if($settings->show_dental)

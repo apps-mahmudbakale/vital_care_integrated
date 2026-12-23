@@ -298,6 +298,7 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Allergies</h5>
+                    @can('chart-patients')
                     <button type="button"
                         class="btn btn-sm btn-primary"
                         data-bs-toggle="modal"
@@ -305,6 +306,7 @@
                         data-url="{{ route('app.allergies.create', $patient->id) }}">
                         <i class="icon-base ti tabler-plus icon-md"></i> New Allergy
                     </button>
+                    @endcan
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -314,7 +316,9 @@
                                     <th>Allergy</th>
                                     <th>Reaction</th>
                                     <th>Severity</th>
+                                    @can('chart-patients')
                                     <th>Actions</th>
+                                    @endcan
                                 </tr>
                             </thead>
                             <tbody>
@@ -327,6 +331,7 @@
                                             {{ ucfirst($allergy->severity) }}
                                         </span>
                                     </td>
+                                    @can('chart-patients')
                                     <td>
                                         <div class="d-inline-block">
                                             <a href="javascript:;" class="btn btn-sm btn-icon dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
@@ -350,6 +355,7 @@
                                             </div>
                                         </div>
                                     </td>
+                                    @endcan
                                 </tr>
                                 @empty
                                 <tr>

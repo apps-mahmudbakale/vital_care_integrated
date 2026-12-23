@@ -36,6 +36,7 @@
                                 <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                             </a>
                             <div class="dropdown-menu dropdown-menu-end m-0">
+                                @can('chart-patients')
                                 @if(!$isCharted)
                                     @if($consultPaid)
                                         <a data-bs-toggle="modal" data-bs-target="#global-modal"
@@ -61,6 +62,7 @@
                                         <i class="ti tabler-lock me-1"></i> Chart Locked
                                     </span>
                                 @endif
+                                @endcan
 
                                 <a data-bs-toggle="modal"
                                    data-bs-target="#global-modal"

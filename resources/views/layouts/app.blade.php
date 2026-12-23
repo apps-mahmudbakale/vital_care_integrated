@@ -263,7 +263,8 @@
             Livewire.on('close-modal', () => {
                 $('#global-modal').modal('hide');
             });
-        });
+            });
+        })();
         // Global Modal AJAX Loader
         const GLOBAL_MODAL_SIZES = ['modal-sm', 'modal-lg', 'modal-xl', 'modal-fullscreen'];
 
