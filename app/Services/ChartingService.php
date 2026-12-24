@@ -379,6 +379,16 @@ class ChartingService
     }
 
     /**
+     * Save just the ophthalmic examination (VA / IOP / refraction) for a
+     * check-in without touching the rest of the chart — used when an
+     * optometrist fills the optical sheet while the visit stays open.
+     */
+    public function saveOphthalmology(CheckIn $checkIn, array $data, $userId): int
+    {
+        return $this->storeOphthalmology($checkIn, $checkIn->patient_id, $userId, $data);
+    }
+
+    /**
      * Persist an ophthalmology examination (VA / IOP / refraction sheet)
      * captured in the charting form's Ophthalmology tab.
      */
@@ -403,6 +413,8 @@ class ChartingService
         // Re-charting updates the existing exam instead of duplicating it.
         $record = OphthalmologyRecord::where('check_in_id', $checkIn->id)->latest()->first();
 
+        // Only apply filled values — a charting submit must not wipe optical
+        // data an optometrist already recorded (empty inputs arrive as '').
         $attributes = [
             'patient_id' => $patientId,
             'check_in_id' => $checkIn->id,
@@ -413,12 +425,17 @@ class ChartingService
             'chief_complaint' => $checkIn->presenting_complaint
                 ? strip_tags($checkIn->presenting_complaint->toHtml())
                 : null,
-            ...collect($data)->only($fields)->all(),
-            'refraction_data' => $data['refraction'] ?? null,
+            ...collect($data)->only($fields)->filter(fn ($v) => filled($v))->all(),
         ];
 
+        if (! empty($data['refraction'])) {
+            $attributes['refraction_data'] = $data['refraction'];
+        }
+
         if ($record) {
-            $record->update($attributes);
+            // Keep the original examiner credited — a charting submit by the
+            // doctor must not re-attribute the optical exam to them.
+            $record->update(collect($attributes)->except('user_id')->all());
         } else {
             OphthalmologyRecord::create($attributes);
         }

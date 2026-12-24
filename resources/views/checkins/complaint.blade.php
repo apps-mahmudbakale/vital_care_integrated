@@ -463,17 +463,24 @@ $patient = $checkIn->patient;
                                 <p class="text-muted small">Visual acuity, intraocular pressure and refraction for this visit.</p>
                             </div>
                             <div class="col-12">
-                                <fieldset class="border p-3 rounded" @if($readOnly ?? false) disabled @endif>
+                                <fieldset class="border p-3 rounded" @if(($readOnly ?? false) && !auth()->user()->can('create-ophthalmology')) disabled @endif>
                                     @include('ophthalmology._vision-exam', ['record' => $existingOphthalmology ?? null])
                                 </fieldset>
                             </div>
                             <div class="d-flex justify-content-between mt-4">
                                 <button type="button" class="btn btn-secondary prev-tab"><i class="ti tabler-chevron-left me-1"></i> Previous</button>
-                                @if(!($readOnly ?? false))
-                                <button type="submit" class="btn btn-success"><i class="ti tabler-device-floppy me-1"></i> Complete Charting</button>
-                                @else
-                                <span class="text-muted small"><i class="ti tabler-lock me-1"></i> Chart locked — read only</span>
-                                @endif
+                                <div class="d-flex gap-2">
+                                    @can('create-ophthalmology')
+                                    <button type="button" class="btn btn-info" id="save-optical-exam">
+                                        <i class="ti tabler-device-floppy me-1"></i> Save Optical Exam
+                                    </button>
+                                    @endcan
+                                    @if(!($readOnly ?? false))
+                                    <button type="submit" class="btn btn-success"><i class="ti tabler-device-floppy me-1"></i> Complete Charting</button>
+                                    @else
+                                    <span class="text-muted small"><i class="ti tabler-lock me-1"></i> Chart locked — read only</span>
+                                    @endif
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -681,6 +688,40 @@ $patient = $checkIn->patient;
 
     window.addEventListener('refreshVitals', event => {
         window.location.reload();
+    });
+
+    // Save only the optical exam — does not submit/conclude the chart
+    $('#save-optical-exam').on('click', function () {
+        const btn = $(this);
+        btn.prop('disabled', true);
+
+        const data = new FormData(document.getElementById('chartingForm'));
+
+        fetch('{{ route("app.ophthalmology.checkin.store", $checkIn) }}', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json',
+            },
+            body: data,
+        })
+        .then(response => response.json())
+        .then(res => {
+            btn.prop('disabled', false);
+            if (res.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Optical exam saved',
+                    text: 'The optometrist can continue charting — the visit stays open.',
+                    timer: 2000,
+                    showConfirmButton: false,
+                });
+            }
+        })
+        .catch(() => {
+            btn.prop('disabled', false);
+            Swal.fire({ icon: 'error', title: 'Save failed', text: 'Could not save the optical exam. Please try again.' });
+        });
     });
 </script>
 

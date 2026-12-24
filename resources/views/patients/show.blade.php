@@ -1016,6 +1016,11 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Ophthalmology Records</h5>
+                    @can('create-ophthalmology')
+                    <a href="{{ route('app.ophthalmology.optometry-exam', $patient) }}" class="btn btn-sm btn-primary">
+                        <i class="ti tabler-plus me-1"></i> New Optical Exam
+                    </a>
+                    @endcan
                 </div>
                 <div class="card-body">
                     <div class="table-responsive text-nowrap">

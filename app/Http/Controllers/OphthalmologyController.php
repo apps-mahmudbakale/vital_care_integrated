@@ -2,10 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Billing;
+use App\Models\CheckIn;
 use App\Models\OphthalmologyRecord;
 use App\Models\OphthalmologyProcedure;
 use App\Models\OphthalmologyPrescription;
 use App\Models\Patient;
+use App\Models\Specialty;
+use App\Services\Billing\BillingService;
+use App\Services\ChartingService;
 use Illuminate\Http\Request;
 
 class OphthalmologyController extends Controller
@@ -139,5 +144,62 @@ class OphthalmologyController extends Controller
         $ophthalmology->delete();
         return redirect()->route('app.ophthalmology.index')
             ->with('success', 'Ophthalmology record deleted successfully.');
+    }
+
+    /**
+     * Standalone optical/optometry examination. Raises (or reuses) an unpaid
+     * 'optometry' charge for the patient and only opens the exam form once
+     * that charge is settled — the exam runs solo, no charting required.
+     */
+    public function optometryExam(Patient $patient)
+    {
+        abort_unless(auth()->user()->can('create-ophthalmology'), 403);
+
+        $open = Billing::where('user_id', $patient->id)
+            ->where('service', 'like', 'optometry:%')
+            ->whereNotIn('status', [Billing::STATUS_PAID, Billing::STATUS_VOID])
+            ->latest()
+            ->first();
+
+        if (! $open) {
+            $specialty = Specialty::where('name', 'Optometry')->first()
+                ?? Specialty::create([
+                    'name'            => 'Optometry',
+                    'price'           => 5000,
+                    'follow_up_price' => 0,
+                ]);
+
+            $open = app(BillingService::class)->createCharge(
+                $specialty,
+                'optometry',
+                'OPTEXAM-' . $patient->id . '-' . now()->timestamp,
+                $patient,
+                1
+            );
+        }
+
+        if (! $open->isSettled()) {
+            return view('ophthalmology.payment-required', [
+                'patient' => $patient,
+                'billing' => $open,
+            ]);
+        }
+
+        $procedures = OphthalmologyProcedure::where('is_active', true)->get();
+
+        return view('ophthalmology.create', compact('procedures', 'patient'));
+    }
+
+    /**
+     * Save only the ophthalmic examination for an open visit — the charting
+     * flow stays untouched so the doctor can conclude it separately.
+     */
+    public function storeForCheckIn(Request $request, CheckIn $checkIn)
+    {
+        abort_unless(auth()->user()->can('create-ophthalmology'), 403);
+
+        app(ChartingService::class)->saveOphthalmology($checkIn, $request->all(), auth()->id());
+
+        return response()->json(['success' => true]);
     }
 }

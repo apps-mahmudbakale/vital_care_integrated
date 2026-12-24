@@ -350,6 +350,8 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::resource('dental', \App\Http\Controllers\DentalController::class);
 
     // Ophthalmology Module
+    Route::get('patients/{patient}/optometry-exam', [\App\Http\Controllers\OphthalmologyController::class, 'optometryExam'])->name('ophthalmology.optometry-exam')->middleware('permission:create-ophthalmology');
+    Route::post('checkins/{checkIn}/ophthalmology', [\App\Http\Controllers\OphthalmologyController::class, 'storeForCheckIn'])->name('ophthalmology.checkin.store')->middleware('permission:create-ophthalmology');
     Route::resource('ophthalmology', \App\Http\Controllers\OphthalmologyController::class);
 
     // Lab AI

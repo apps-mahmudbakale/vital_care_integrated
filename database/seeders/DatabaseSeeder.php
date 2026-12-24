@@ -34,5 +34,6 @@ class DatabaseSeeder extends Seeder
     $this->call(AppointmentTypeSeeder::class);
     $this->call(ClinicSeeder::class);
     $this->call(SpecialtySeeder::class);
+    $this->call(OphthalmicInvestigationSeeder::class);
   }
 }
