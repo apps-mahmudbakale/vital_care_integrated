@@ -75,7 +75,7 @@ class AppointmentController extends Controller
 
     public function events()
     {
-        $appointments = Appointment::with(['patient.user', 'appointmentType', 'clinic', 'specialty', 'creator'])
+        $appointments = Appointment::with(['patient.user', 'appointmentType', 'clinic', 'specialty', 'creator', 'checkIn'])
             ->when(auth()->user()->hasRole('patient'), function ($query) {
                 $query->whereHas('patient', fn($q) => $q->where('user_id', auth()->id()));
             })
@@ -117,6 +117,7 @@ class AppointmentController extends Controller
                     'created_by_id'    => $appointment->created_by,
                     'consult_price'    => $consultPrice,
                     'has_checkin'      => $appointment->checkIn()->exists(),
+                    'is_charted'       => (bool) ($appointment->checkIn?->charted_at || $appointment->checkIn?->status === 'completed'),
                 ],
                 'backgroundColor' => $this->statusColor($appointment->status),
                 'borderColor'     => $this->statusColor($appointment->status),

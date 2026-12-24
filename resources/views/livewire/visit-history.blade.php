@@ -21,6 +21,8 @@
                     <td>
                         @if($item->status === 'completed')
                             <span class="badge bg-label-success"><i class="ti tabler-circle-check me-1"></i>Concluded</span>
+                        @elseif($item->status === 'cancelled')
+                            <span class="badge bg-label-danger"><i class="ti tabler-x me-1"></i>Cancelled</span>
                         @else
                             <span class="badge bg-label-warning"><i class="ti tabler-clock me-1"></i>In Progress</span>
                         @endif
@@ -28,6 +30,7 @@
                     <td>
                         @php
                             $isCharted    = $item->status === 'completed' && $item->charted_at;
+                            $isCancelled  = $item->status === 'cancelled';
                             $withinWindow = $isCharted && now()->diffInHours($item->charted_at, false) <= 3;
                             $consultPaid  = isset($consultPaidIds[$item->appointment_id]);
                         @endphp
@@ -37,7 +40,8 @@
                             </a>
                             <div class="dropdown-menu dropdown-menu-end m-0">
                                 @can('chart-patients')
-                                @if(!$isCharted)
+                                @if($isCancelled)
+                                @elseif(!$isCharted)
                                     @if($consultPaid)
                                         <a data-bs-toggle="modal" data-bs-target="#global-modal"
                                             data-url="{{ route('app.checkins.complaint', $item->id) }}"
@@ -71,11 +75,20 @@
                                     <i class="ti tabler-eye me-1"></i> View
                                 </a>
 
-                                @if($isCharted)
+                                @if($isCharted && !$isCancelled)
                                 <a href="{{ route('app.checkins.print', $item->id) }}"
                                    target="_blank"
                                    class="dropdown-item">
                                     <i class="ti tabler-printer me-1"></i> Print
+                                </a>
+                                @endif
+
+                                @if(!$isCharted && !in_array($item->status, ['cancelled', 'concluded']))
+                                <a href="javascript:void(0)"
+                                   class="dropdown-item text-warning cancel-visit-btn"
+                                   data-id="{{ $item->id }}"
+                                   data-patient="{{ $item->patient?->user?->FullName() ?? 'Patient' }}">
+                                    <i class="ti tabler-x me-1"></i> Cancel Visit
                                 </a>
                                 @endif
                             </div>
@@ -90,4 +103,32 @@
             </tbody>
         </table>
     </div>
+
+    <script>
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.cancel-visit-btn');
+            if (!btn) return;
+
+            e.preventDefault();
+            const id = btn.dataset.id;
+            const patient = btn.dataset.patient;
+
+            Swal.fire({
+                title: 'Cancel Visit?',
+                html: `Cancel the visit for <strong>${patient}</strong>? The consultation charge will be voided and any payment refunded.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Cancel Visit',
+                customClass: {
+                    confirmButton: 'btn btn-danger me-3',
+                    cancelButton:  'btn btn-label-secondary'
+                },
+                buttonsStyling: false
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    @this.call('cancelVisit', id);
+                }
+            });
+        });
+    </script>
 </div>

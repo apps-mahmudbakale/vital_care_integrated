@@ -123,10 +123,12 @@ class ChartingService
     private function storeNarrative(?CheckIn $checkIn, ?AntenatalVisit $visit, array $data): void
     {
         $complaint = $data['presenting_complaint'] ?? null;
+        $findings  = $data['findings'] ?? null;
         $plan = $data['treatment_plan'] ?? null;
 
         if ($checkIn) {
             $checkIn->presenting_complaint = $complaint;
+            $checkIn->findings = $findings;
             $checkIn->treatment_plan = $plan;
             $checkIn->save();
 
@@ -204,11 +206,20 @@ class ChartingService
         $count = 0;
 
         foreach ($data['investigations'] ?? [] as $investigation) {
-            if (!isset($investigation['id']) || !filled($investigation['id'])) {
+            $type = $investigation['type'] ?? null;
+            $testId = $investigation['id'] ?? null;
+
+            // Custom (typed) investigations are find-or-created in the
+            // radiology/investigation catalogue so they flow through the
+            // normal request → worklist → billing pipeline.
+            if ($type === 'radiology' && (! $testId || ! filled($testId)) && filled($investigation['name'] ?? null)) {
+                $testId = $this->findOrCreateInvestigation($investigation['name']);
+            }
+
+            if (! $testId || ! filled($testId)) {
                 continue;
             }
 
-            $type = $investigation['type'] ?? null;
             $reference = $billRef ?? ($legacyRef ??= str()->random(6));
             $common = [
                 'patient_id' => $patient->id,
@@ -221,13 +232,13 @@ class ChartingService
             ];
 
             if ($type === 'lab') {
-                LabRequest::create($antenatal + $common + ['test_id' => $investigation['id']]);
-                $test = LabTest::find($investigation['id']);
+                LabRequest::create($antenatal + $common + ['test_id' => $testId]);
+                $test = LabTest::find($testId);
                 $category = 'laboratory';
                 $counts['lab_requests']++;
             } elseif ($type === 'radiology') {
-                RadiologyRequest::create($antenatal + $common + ['radiology_test_id' => $investigation['id']]);
-                $test = RadiologyTest::find($investigation['id']);
+                RadiologyRequest::create($antenatal + $common + ['radiology_test_id' => $testId]);
+                $test = RadiologyTest::find($testId);
                 $category = 'radiology';
                 $counts['radiology_requests']++;
             } else {
@@ -251,6 +262,27 @@ class ChartingService
         }
 
         return $count;
+    }
+
+    private function findOrCreateInvestigation(string $name): int
+    {
+        $name = trim($name);
+
+        $test = RadiologyTest::where('name', $name)->first()
+            ?? RadiologyTest::create([
+                'radiology_category_id' => $this->otherInvestigationsCategoryId(),
+                'name' => $name,
+                'price' => 0,
+            ]);
+
+        return $test->id;
+    }
+
+    private function otherInvestigationsCategoryId(): int
+    {
+        return \App\Models\RadiologyCategory::firstOrCreate(
+            ['name' => 'OTHER INVESTIGATIONS']
+        )->id;
     }
 
     private function storePrescriptions(

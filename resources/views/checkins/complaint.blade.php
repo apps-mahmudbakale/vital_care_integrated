@@ -60,7 +60,12 @@ $patient = $checkIn->patient;
                     </li>
                     <li class="nav-item">
                         <button class="nav-link" type="button" data-bs-toggle="tab" data-bs-target="#tab-complaint">
-                            <i class="ti tabler-notes me-1"></i> Complaint
+                            <i class="ti tabler-history me-1"></i> Medical History
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" type="button" data-bs-toggle="tab" data-bs-target="#tab-findings">
+                            <i class="ti tabler-search me-1"></i> Findings
                         </button>
                     </li>
                     <li class="nav-item">
@@ -134,15 +139,32 @@ $patient = $checkIn->patient;
                         </div>
                     </div>
 
-                    <!-- TAB 2: Complaint -->
+                    <!-- TAB 2: Medical History -->
                     <div class="tab-pane fade" id="tab-complaint">
                         <div class="row">
                             <div class="col-12 mb-3">
-                                <h5 class="mb-0">Presenting Complaint</h5>
-                                <p class="text-muted small">Detail the reason for the patient's visit</p>
+                                <h5 class="mb-0">Medical History</h5>
+                                <p class="text-muted small">Detail the patient's history and reason for this visit</p>
                             </div>
                             <div class="col-12" wire:ignore>
                                 <x-trix-input id="presenting_complaint_field" name="presenting_complaint" value="{{ $existingComplaint ?? '' }}" />
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-secondary prev-tab"><i class="ti tabler-chevron-left me-1"></i> Previous</button>
+                            <button type="button" class="btn btn-primary next-tab">Next <i class="ti tabler-chevron-right ms-1"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- TAB 3: Findings -->
+                    <div class="tab-pane fade" id="tab-findings">
+                        <div class="row">
+                            <div class="col-12 mb-3">
+                                <h5 class="mb-0">Examination Findings</h5>
+                                <p class="text-muted small">Record examination findings and clinical observations</p>
+                            </div>
+                            <div class="col-12" wire:ignore>
+                                <x-trix-input id="findings_field" name="findings" value="{{ $existingFindings ?? '' }}" />
                             </div>
                         </div>
                         <div class="d-flex justify-content-between mt-4">
@@ -294,31 +316,30 @@ $patient = $checkIn->patient;
                         </div>
                     </div>
 
-                    <!-- TAB 5: Investigation -->
+                    <!-- TAB 6: Investigation -->
                     <div class="tab-pane fade" id="tab-investigation">
                         <div class="row">
                             <div class="col-12 mb-3">
                                 <h5 class="mb-0">Investigations</h5>
+                                <p class="text-muted small">Request investigations — pick from the catalog or type a custom test</p>
                             </div>
 
-                            <!-- Lab Investigations Section -->
                             <div class="col-12 mb-4">
-                                <h6 class="fw-bold text-secondary mb-3"><i class="ti tabler-flask me-1"></i> Lab Investigations</h6>
-                                <div id="lab-investigations-container">
-                                    <div class="lab-entry mb-3">
+                                <div id="investigations-container">
+                                    <div class="investigation-entry mb-3">
                                         <fieldset class="border p-3 rounded position-relative">
-                                            <legend class="float-none w-auto px-2 fs-7 fw-bold text-primary">Lab Test</legend>
+                                            <legend class="float-none w-auto px-2 fs-7 fw-bold text-primary">Investigation</legend>
                                             <button type="button" class="btn btn-sm btn-icon btn-label-danger position-absolute top-0 end-0 mt-n2 me-2 remove-investigation" style="display: none;">
                                                 <i class="ti tabler-trash"></i>
                                             </button>
                                             <div class="row">
                                                 <div class="col-md-6 mb-2">
-                                                    <label class="form-label">Search Lab Test</label>
-                                                    <input type="hidden" name="investigations[0][type]" value="lab">
+                                                    <label class="form-label">Search Investigations</label>
+                                                    <input type="hidden" name="investigations[0][type]" value="radiology">
                                                     <select name="investigations[0][id]" class="form-select select2">
-                                                        <option value="">Select Lab Investigation</option>
-                                                        @foreach(\App\Models\LabTest::all() as $lab_investigation)
-                                                        <option value="{{$lab_investigation->id}}">{{$lab_investigation->name}}</option>
+                                                        <option value="">Select Investigation</option>
+                                                        @foreach(\App\Models\RadiologyTest::orderBy('name')->get() as $investigation)
+                                                        <option value="{{$investigation->id}}">{{$investigation->name}}</option>
                                                         @endforeach
                                                     </select>
                                                 </div>
@@ -330,44 +351,8 @@ $patient = $checkIn->patient;
                                         </fieldset>
                                     </div>
                                 </div>
-                                <button type="button" class="btn btn-sm btn-label-primary w-100 mt-2" id="add-lab-investigation">
-                                    <i class="ti tabler-plus me-1"></i> Add Another Lab Investigation
-                                </button>
-                            </div>
-
-                            <hr class="my-4">
-
-                            <!-- Radiology Investigations Section -->
-                            <div class="col-12 mb-4">
-                                <h6 class="fw-bold text-secondary mb-3"><i class="ti tabler-scan me-1"></i> Radiology Investigations</h6>
-                                <div id="radiology-investigations-container">
-                                    <div class="radiology-entry mb-3">
-                                        <fieldset class="border p-3 rounded position-relative">
-                                            <legend class="float-none w-auto px-2 fs-7 fw-bold text-primary">Radiology Test</legend>
-                                            <button type="button" class="btn btn-sm btn-icon btn-label-danger position-absolute top-0 end-0 mt-n2 me-2 remove-investigation" style="display: none;">
-                                                <i class="ti tabler-trash"></i>
-                                            </button>
-                                            <div class="row">
-                                                <div class="col-md-6 mb-2">
-                                                    <label class="form-label">Search Radiology Test</label>
-                                                    <input type="hidden" name="investigations[100][type]" value="radiology">
-                                                    <select name="investigations[100][id]" class="form-select select2">
-                                                        <option value="">Select Radiology Investigation</option>
-                                                        @foreach(\App\Models\RadiologyTest::all() as $radiology_investigation)
-                                                        <option value="{{$radiology_investigation->id}}">{{$radiology_investigation->name}}</option>
-                                                        @endforeach
-                                                    </select>
-                                                </div>
-                                                <div class="col-md-6 mb-2">
-                                                    <label class="form-label">Notes</label>
-                                                    <textarea name="investigations[100][notes]" class="form-control" rows="1" placeholder="Instructions/Notes"></textarea>
-                                                </div>
-                                            </div>
-                                        </fieldset>
-                                    </div>
-                                </div>
-                                <button type="button" class="btn btn-sm btn-label-primary w-100 mt-2" id="add-radiology-investigation">
-                                    <i class="ti tabler-plus me-1"></i> Add Another Radiology Investigation
+                                <button type="button" class="btn btn-sm btn-label-primary w-100 mt-2" id="add-investigation">
+                                    <i class="ti tabler-plus me-1"></i> Add Another Investigation
                                 </button>
                             </div>
                         </div>
@@ -459,7 +444,9 @@ $patient = $checkIn->patient;
                             </div>
                             <div class="d-flex justify-content-between mt-4">
                                 <button type="button" class="btn btn-secondary prev-tab"><i class="ti tabler-chevron-left me-1"></i> Previous</button>
-                                @if(!($readOnly ?? false))
+                                @if(app(App\Settings\SystemSettings::class)->show_ophthalmology)
+                                <button type="button" class="btn btn-primary next-tab">Next <i class="ti tabler-chevron-right ms-1"></i></button>
+                                @elseif(!($readOnly ?? false))
                                 <button type="submit" class="btn btn-success"><i class="ti tabler-device-floppy me-1"></i> Complete Charting</button>
                                 @else
                                 <span class="text-muted small"><i class="ti tabler-lock me-1"></i> Chart locked — read only</span>
@@ -538,40 +525,31 @@ $patient = $checkIn->patient;
         });
 
         // Investigations Repeater Logic
-        let labCount = $('#lab-investigations-container .lab-entry').length;
-        let radiologyCount = 100 + $('#radiology-investigations-container .radiology-entry').length;
+        let investigationCount = $('#investigations-container .investigation-entry').length;
 
-        function addInvestigationRow(containerId, entryClass, counter, type) {
-            let container = $('#' + containerId);
-            let firstEntry = container.find('.' + entryClass).first();
+        $('#add-investigation').on('click', function() {
+            let container = $('#investigations-container');
+            let firstEntry = container.find('.investigation-entry').first();
             let newEntry = firstEntry.clone();
 
             newEntry.find('[name]').each(function() {
                 let name = $(this).attr('name');
-                if (name) $(this).attr('name', name.replace(/\[\d+\]/, '[' + counter + ']'));
+                if (name) $(this).attr('name', name.replace(/\[\d+\]/, '[' + investigationCount + ']'));
             });
 
             newEntry.find('select').val('');
-            newEntry.find('textarea').val('');
+            newEntry.find('input[type="text"], textarea').val('');
             newEntry.find('.select2-container').remove();
             newEntry.find('.select2').removeClass('select2-hidden-accessible').removeAttr('data-select2-id').find('option').removeAttr('data-select2-id');
             newEntry.find('.remove-investigation').show();
 
             container.append(newEntry);
             newEntry.find('.select2').each(function() { initSelect2(this); });
-            return counter + 1;
-        }
-
-        $('#add-lab-investigation').on('click', function() {
-            labCount = addInvestigationRow('lab-investigations-container', 'lab-entry', labCount, 'lab');
-        });
-
-        $('#add-radiology-investigation').on('click', function() {
-            radiologyCount = addInvestigationRow('radiology-investigations-container', 'radiology-entry', radiologyCount, 'radiology');
+            investigationCount++;
         });
 
         $(document).on('click', '.remove-investigation', function() {
-            $(this).closest('.lab-entry, .radiology-entry').remove();
+            $(this).closest('.investigation-entry').remove();
         });
 
         // Procedure Repeater Logic

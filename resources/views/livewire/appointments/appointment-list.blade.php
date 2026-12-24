@@ -99,6 +99,10 @@
                                 <button type="button" id="apptStartVisitBtn" class="btn btn-success btn-sm d-none">
                                     <i class="ti tabler-player-play me-1"></i> Start Visit
                                 </button>
+                                {{-- Cancel — hidden once charted or already cancelled/completed --}}
+                                <button type="button" id="apptCancelBtn" class="btn btn-label-danger btn-sm d-none">
+                                    <i class="ti tabler-x me-1"></i> Cancel
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -256,9 +260,11 @@
                                                 <li><a class="dropdown-item" href="javascript:void(0)" wire:click="updateStatus({{ $appointment->id }}, 'Completed')">
                                                     <i class="ti tabler-check me-1"></i> Mark Completed
                                                 </a></li>
-                                                <li><a class="dropdown-item text-warning" href="javascript:void(0)" wire:click="updateStatus({{ $appointment->id }}, 'Cancelled')">
+                                                @if(!in_array($appointment->status, ['Cancelled', 'Completed']) && !$isCharted)
+                                                <li><a class="dropdown-item text-warning" href="javascript:void(0)" onclick="confirm('Cancel this appointment? The consultation charge will be voided and refunded if paid.') || event.stopImmediatePropagation()" wire:click="cancel({{ $appointment->id }})">
                                                     <i class="ti tabler-x me-1"></i> Cancel
                                                 </a></li>
+                                                @endif
                                                 <li><hr class="dropdown-divider"></li>
                                                 <li><a class="dropdown-item text-danger" href="javascript:void(0)" onclick="confirm('Are you sure?') || event.stopImmediatePropagation()" wire:click="delete({{ $appointment->id }})">
                                                     <i class="ti tabler-trash me-1"></i> Delete
@@ -472,6 +478,38 @@
                                 });
                             } else {
                                 startBtn.classList.add('d-none');
+                            }
+
+                            // Cancel button — only before the visit is charted
+                            const cancelBtn = document.getElementById('apptCancelBtn');
+                            const canCancel = !['Cancelled', 'Completed', 'completed'].includes(p.status) && !p.is_charted;
+                            if (canCancel) {
+                                cancelBtn.classList.remove('d-none');
+                                const newCancelBtn = cancelBtn.cloneNode(true);
+                                cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
+
+                                newCancelBtn.addEventListener('click', function() {
+                                    Swal.fire({
+                                        title: 'Cancel Appointment?',
+                                        html: `Cancel the appointment for <strong>${p.patient_name}</strong>? The consultation charge will be voided${p.consult_price > 0 ? ' and any payment refunded' : ''}.`,
+                                        icon: 'warning',
+                                        showCancelButton: true,
+                                        confirmButtonText: 'Yes, Cancel',
+                                        customClass: {
+                                            confirmButton: 'btn btn-danger me-3',
+                                            cancelButton:  'btn btn-label-secondary'
+                                        },
+                                        buttonsStyling: false
+                                    }).then((result) => {
+                                        if (result.isConfirmed) {
+                                            const detailModal = bootstrap.Modal.getInstance(document.getElementById('appointmentDetailModal'));
+                                            if (detailModal) detailModal.hide();
+                                            @this.call('cancel', id);
+                                        }
+                                    });
+                                });
+                            } else {
+                                cancelBtn.classList.add('d-none');
                             }
 
                             const modal = new bootstrap.Modal(document.getElementById('appointmentDetailModal'));

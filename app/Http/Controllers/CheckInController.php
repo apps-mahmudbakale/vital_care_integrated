@@ -103,7 +103,7 @@ class CheckInController extends Controller
         }
 
         $currentStep = 1;
-        $totalSteps = 6;
+        $totalSteps = 7;
         $patient = $checkIn->patient;
         $vitalReferences = VitalReading::where('patient_id', $patient->id)
             ->whereDate('created_at', today())
@@ -141,13 +141,14 @@ class CheckInController extends Controller
 
         // Plain-text versions for Trix pre-population (rich text stored as HTML via HasRichText)
         $existingComplaint     = $checkIn->presenting_complaint ? $checkIn->presenting_complaint->toHtml() : '';
+        $existingFindings      = $checkIn->findings ? $checkIn->findings->toHtml() : '';
         $existingTreatmentPlan = $checkIn->treatment_plan ? $checkIn->treatment_plan->toHtml() : '';
 
         return view('checkins.complaint', compact(
             'checkIn', 'currentStep', 'totalSteps', 'icds', 'vitalReferences', 'readOnly',
             'existingDiagnoses', 'existingLabRequests', 'existingRadRequests',
             'existingDrugRequests', 'existingProcedures',
-            'existingComplaint', 'existingTreatmentPlan', 'existingOphthalmology'
+            'existingComplaint', 'existingFindings', 'existingTreatmentPlan', 'existingOphthalmology'
         ));
     }
 

@@ -16,6 +16,102 @@ class VisitHistory extends Component
         $this->patient = $patient;
     }
 
+    public function cancelVisit($checkInId)
+    {
+        $checkIn = \App\Models\CheckIn::with(['queueEntries', 'appointment'])->find($checkInId);
+        if (! $checkIn) {
+            return;
+        }
+
+        if (in_array($checkIn->status, ['completed', 'concluded']) || $checkIn->charted_at) {
+            $this->dispatch('notify', ['type' => 'error', 'message' => 'Cannot cancel — this visit has already been charted.']);
+            return;
+        }
+
+        if ($checkIn->status === 'cancelled') {
+            return;
+        }
+
+        \DB::transaction(function () use ($checkIn) {
+            $queue = app(\App\Services\QueueService::class);
+            foreach ($checkIn->queueEntries()->whereNotIn('status', ['completed', 'cancelled'])->get() as $entry) {
+                try {
+                    $queue->cancelQueueEntry($entry, 'Visit cancelled', auth()->user());
+                } catch (\Throwable $e) {
+                    // Already closed — skip
+                }
+            }
+
+            $checkIn->update(['status' => 'cancelled']);
+
+            $appointment = $checkIn->appointment;
+            if ($appointment) {
+                $appointment->update(['status' => 'Cancelled']);
+
+                $refs = Billing::where('service', 'like', 'consultation:%')
+                    ->where('bill_ref', 'like', 'CONSULT-' . $appointment->id . '-%')
+                    ->where('status', '!=', Billing::STATUS_VOID)
+                    ->pluck('bill_ref')
+                    ->unique();
+
+                $void = app(\App\Services\Billing\RequestChargeService::class);
+                foreach ($refs as $ref) {
+                    $void->voidForBillRef($ref, 'consultation', 'Visit cancelled');
+                }
+            }
+
+            $this->cancelVisitRequests($checkIn);
+        });
+
+        $this->dispatch('notify', ['type' => 'success', 'message' => 'Visit cancelled and consultation charge voided.']);
+        $this->dispatch('refreshVisits');
+    }
+
+    /**
+     * Cancel every open service request raised during the visit (lab,
+     * radiology, pharmacy, consumables) and reverse its charges — mirrors
+     * the per-module cancel actions.
+     */
+    private function cancelVisitRequests(\App\Models\CheckIn $checkIn): void
+    {
+        $void = app(\App\Services\Billing\RequestChargeService::class);
+        $reason = 'Visit cancelled';
+
+        foreach (\App\Models\LabRequest::where('check_in_id', $checkIn->id)
+            ->whereNotIn('status', ['completed', 'cancelled'])->get() as $request) {
+            $request->update(['status' => 'cancelled']);
+            $void->voidForBillRef($request->request_ref, ['laboratory', 'lab'], $reason);
+        }
+
+        foreach (\App\Models\RadiologyRequest::where('check_in_id', $checkIn->id)
+            ->whereNotIn('status', ['completed', 'cancelled'])->get() as $request) {
+            $request->update(['status' => 'cancelled']);
+            $void->voidForBillRef($request->request_ref, 'radiology', $reason);
+        }
+
+        foreach (\App\Models\DrugRequest::where('check_in_id', $checkIn->id)
+            ->whereNotIn('status', ['done', 'cancelled'])
+            ->where('fulfilled_quantity', '<=', 0)->get() as $request) {
+            $request->update(['status' => 'cancelled', 'notes' => $reason]);
+            $void->voidForBillRef($request->bill_ref, 'pharmacy', $reason);
+        }
+
+        foreach (\App\Models\ConsumableRequest::where('check_in_id', $checkIn->id)
+            ->whereNotIn('status', ['done', 'cancelled'])->get() as $request) {
+            if ($request->status === 'packaged' && $request->batch_id) {
+                \App\Models\ConsumableBatch::where('id', $request->batch_id)
+                    ->increment('quantity', (int) $request->quantity);
+            }
+
+            $request->update([
+                'status' => 'cancelled',
+                'cancellation_reason' => $reason,
+            ]);
+
+            $void->voidForBillRef($request->bill_ref, 'consumable', $reason, $request->consumable_id);
+        }
+    }
+
     public function render()
     {
         $history = $this->patient->checkIns()

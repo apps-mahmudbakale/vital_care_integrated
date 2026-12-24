@@ -44,11 +44,58 @@ class AppointmentList extends Component
         }
     }
 
+    public function cancel($id)
+    {
+        $appointment = Appointment::find($id);
+        if (! $appointment) {
+            return;
+        }
+
+        $charted = $appointment->checkIn()
+            ->where('status', 'completed')
+            ->orWhereNotNull('charted_at')
+            ->exists();
+
+        if ($charted) {
+            $this->dispatch('notify', ['type' => 'error', 'message' => 'Cannot cancel — this visit has already been charted.']);
+            return;
+        }
+
+        $appointment->update(['status' => 'Cancelled']);
+        $this->voidConsultationCharges($appointment);
+
+        $this->dispatch('notify', ['type' => 'success', 'message' => 'Appointment cancelled and consultation charge voided.']);
+        $this->dispatch('refreshCalendar');
+    }
+
     public function delete($id)
     {
+        $appointment = Appointment::find($id);
+        if ($appointment) {
+            $this->voidConsultationCharges($appointment);
+        }
+
         Appointment::destroy($id);
         $this->dispatch('notify', ['type' => 'success', 'message' => 'Appointment deleted successfully.']);
         $this->dispatch('refreshCalendar');
+    }
+
+    /**
+     * Void every outstanding consultation charge raised for the appointment
+     * (booking-time and check-in-time), refunding anything already paid.
+     */
+    private function voidConsultationCharges(Appointment $appointment): void
+    {
+        $refs = Billing::where('service', 'like', 'consultation:%')
+            ->where('bill_ref', 'like', 'CONSULT-' . $appointment->id . '-%')
+            ->where('status', '!=', Billing::STATUS_VOID)
+            ->pluck('bill_ref')
+            ->unique();
+
+        $void = app(\App\Services\Billing\RequestChargeService::class);
+        foreach ($refs as $ref) {
+            $void->voidForBillRef($ref, 'consultation', 'Appointment cancelled');
+        }
     }
 
     public function updateAppointmentTime($id, $start, $end)
@@ -165,6 +212,7 @@ class AppointmentList extends Component
                         'created_by_id'    => $appointment->created_by,
                         'consult_price'    => $consultPrice,
                         'has_checkin'      => $appointment->checkIn()->exists(),
+                        'is_charted'       => (bool) ($appointment->checkIn?->charted_at || $appointment->checkIn?->status === 'completed'),
                     ],
                     'backgroundColor' => $this->getStatusColor($appointment->status),
                     'borderColor'     => $this->getStatusColor($appointment->status),

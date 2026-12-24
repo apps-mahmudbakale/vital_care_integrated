@@ -88,7 +88,7 @@ class BillingService
         if (!$cost) {
             $selfPayCost = ServiceItemCost::coveredFor($item, $this->defaultPlan());
             $gross = $selfPayCost
-                ? $this->componentPrice($selfPayCost, $options) * $qty
+                ? $this->componentPrice($selfPayCost, $options, $item->serviceable) * $qty
                 : $this->basePrice($item->serviceable, $options) * $qty;
 
             return new PriceBreakdown(
@@ -102,7 +102,7 @@ class BillingService
             );
         }
 
-        $gross = $this->componentPrice($cost, $options) * $qty;
+        $gross = $this->componentPrice($cost, $options, $item->serviceable) * $qty;
         $coPay = (int) $cost->co_pay;
         $payable = round($gross * $coPay / 100, 2);
 
@@ -117,14 +117,24 @@ class BillingService
         );
     }
 
-    protected function componentPrice(ServiceItemCost $cost, array $options): float
+    protected function componentPrice(ServiceItemCost $cost, array $options, ?Model $serviceable = null): float
     {
+        // Cost columns come back as strings ('0.00' is truthy in PHP), so
+        // compare numerically — a zero component means "not set", not "free".
         if ($options['nursing'] ?? false) {
-            return (float) ($cost->other ?: $cost->price);
+            return (float) $cost->other ?: (float) $cost->price;
         }
 
         if ($options['follow_up'] ?? false) {
-            return (float) ($cost->follow_up ?: $cost->price);
+            $followUp = (float) $cost->follow_up;
+            if ($followUp > 0) {
+                return $followUp;
+            }
+            if ($serviceable && ($serviceable->follow_up_price ?? null) !== null) {
+                return (float) $serviceable->follow_up_price;
+            }
+
+            return (float) $cost->price;
         }
 
         return (float) $cost->price;

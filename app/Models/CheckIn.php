@@ -16,6 +16,7 @@ class CheckIn extends Model
 
   protected $richTextAttributes = [
     'presenting_complaint',
+    'findings',
     'treatment_plan',
   ];
 
