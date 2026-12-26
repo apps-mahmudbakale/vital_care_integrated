@@ -107,8 +107,8 @@
                             </span>
                         </td>
                         <td>
-                            <span class="badge bg-label-{{ $request->status == 'Completed' ? 'success' : ($request->status == 'Processing' ? 'info' : 'secondary') }}">
-                                {{ $request->status }}
+                            <span class="badge bg-label-{{ $request->status == 'Completed' ? 'success' : ($request->status == 'cancelled' ? 'danger' : ($request->status == 'Processing' ? 'info' : 'secondary')) }}">
+                                {{ $request->status == 'cancelled' ? 'Cancelled' : $request->status }}
                             </span>
                         </td>
                         <td>
@@ -175,13 +175,14 @@
                                         data-url="{{ route('app.lab-requests.show', $request->id) }}">
                                         <i class="icon-base ti tabler-eye icon-xs me-2"></i> View
                                     </a>
-                                    <form action="{{ route('app.lab-requests.destroy', $request->id) }}" method="POST" class="delete-form">
+                                    @if(!in_array($request->status, ['Completed', 'cancelled'], true))
+                                    <form action="{{ route('app.lab-requests.cancel', $request->id) }}" method="POST" class="reason-form">
                                         @csrf
-                                        @method('DELETE')
-                                        <button type="button" class="dropdown-item text-danger confirm-delete">
-                                            <i class="icon-base ti tabler-trash icon-xs me-2"></i> Delete
+                                        <button type="submit" class="dropdown-item text-danger">
+                                            <i class="icon-base ti tabler-ban icon-xs me-2"></i> Cancel Request
                                         </button>
                                     </form>
+                                    @endif
                                 </div>
                             </div>
                         </td>
@@ -304,11 +305,36 @@
             Swal.fire({ title: 'Approve Result?', text: 'Once approved, the result will be ready for printing. This cannot be undone.', icon: 'info', showCancelButton: true, confirmButtonText: 'Yes, Approve', customClass: { confirmButton: 'btn btn-success me-1', cancelButton: 'btn btn-label-secondary' }, buttonsStyling: false })
                 .then(r => { if (r.isConfirmed) form.submit(); });
         });
-        $(document).on('click', '.confirm-delete', function (e) {
+        $(document).on('submit', '.reason-form', function (e) {
+            const form = this;
+            if (form.dataset.reasonConfirmed === '1') return;
             e.preventDefault();
-            const form = $(this).closest('.delete-form');
-            Swal.fire({ title: 'Are you sure?', text: "You won't be able to revert this!", icon: 'warning', showCancelButton: true, confirmButtonText: 'Yes, delete it!', customClass: { confirmButton: 'btn btn-danger me-1', cancelButton: 'btn btn-label-secondary' }, buttonsStyling: false })
-                .then(r => { if (r.isConfirmed) form.submit(); });
+            Swal.fire({
+                title: 'Cancel Lab Request?',
+                input: 'textarea',
+                inputLabel: 'Reason',
+                inputPlaceholder: 'Why is this request being cancelled?',
+                inputAttributes: { maxlength: 500 },
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, cancel it',
+                confirmButtonColor: '#d33',
+                customClass: { confirmButton: 'btn btn-danger me-1', cancelButton: 'btn btn-label-secondary' },
+                buttonsStyling: false,
+                inputValidator: (value) => (!value || !value.trim()) ? 'Please provide a reason.' : undefined,
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+                let input = form.querySelector('input[name="reason"]');
+                if (!input) {
+                    input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'reason';
+                    form.appendChild(input);
+                }
+                input.value = result.value;
+                form.dataset.reasonConfirmed = '1';
+                form.submit();
+            });
         });
 
         // ── init filter patient select on load ────────────────────────────────

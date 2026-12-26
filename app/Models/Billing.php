@@ -37,6 +37,7 @@ class Billing extends Model
         'transferred_at',
         'written_off_amount',
         'cancelled_reason',
+        'cancelled_by',
         'payer_id',
         'plan_id',
         'admission_id',

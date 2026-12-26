@@ -304,7 +304,7 @@
                             <p class="card-text text-uppercase text-body-secondary small mb-0">Insurance (HMO)</p>
                             <ul class="list-unstyled mb-0 mt-3 pt-1">
                                 <li class="d-flex align-items-center mb-4">
-                                    <i class="icon-base ti tabler-shield-check icon-lg"></i><span class="fw-medium mx-2">Provider:</span> <span>{{ $patient->hmo?->name ?? 'None' }}</span>
+                                    <i class="icon-base ti tabler-shield-check icon-lg"></i><span class="fw-medium mx-2">Plan:</span> <span>{{ $patient->hmoPlan?->name ?? $patient->hmo?->name ?? 'None' }}</span>
                                 </li>
                                 @if($patient->hmo_id)
                                 <li class="d-flex align-items-center mb-4">
@@ -894,7 +894,7 @@
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="button" class="dropdown-item text-danger confirm-delete-drug">
-                                                            <i class="icon-base ti tabler-trash icon-xs me-2"></i> Delete Item
+                                                            <i class="icon-base ti tabler-ban icon-xs me-2"></i> Cancel Item
                                                         </button>
                                                     </form>
                                                 </div>
@@ -1126,8 +1126,8 @@
             let form = $(this).closest('.delete-drug-form');
 
             Swal.fire({
-                title: 'Delete Drug Request?',
-                text: "This action cannot be undone!",
+                title: 'Cancel Drug Request?',
+                text: "The request will be cancelled and any charges raised for it will be reversed.",
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',

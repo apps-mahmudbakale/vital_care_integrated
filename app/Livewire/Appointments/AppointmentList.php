@@ -44,7 +44,7 @@ class AppointmentList extends Component
         }
     }
 
-    public function cancel($id)
+    public function cancel($id, $reason = null)
     {
         $appointment = Appointment::find($id);
         if (! $appointment) {
@@ -62,7 +62,7 @@ class AppointmentList extends Component
         }
 
         $appointment->update(['status' => 'Cancelled']);
-        $this->voidConsultationCharges($appointment);
+        $this->voidConsultationCharges($appointment, $reason);
 
         $this->dispatch('notify', ['type' => 'success', 'message' => 'Appointment cancelled and consultation charge voided.']);
         $this->dispatch('refreshCalendar');
@@ -84,7 +84,7 @@ class AppointmentList extends Component
      * Void every outstanding consultation charge raised for the appointment
      * (booking-time and check-in-time), refunding anything already paid.
      */
-    private function voidConsultationCharges(Appointment $appointment): void
+    private function voidConsultationCharges(Appointment $appointment, ?string $reason = null): void
     {
         $refs = Billing::where('service', 'like', 'consultation:%')
             ->where('bill_ref', 'like', 'CONSULT-' . $appointment->id . '-%')
@@ -94,7 +94,7 @@ class AppointmentList extends Component
 
         $void = app(\App\Services\Billing\RequestChargeService::class);
         foreach ($refs as $ref) {
-            $void->voidForBillRef($ref, 'consultation', 'Appointment cancelled');
+            $void->voidForBillRef($ref, 'consultation', 'Appointment cancelled' . ($reason ? ': ' . $reason : ''));
         }
     }
 

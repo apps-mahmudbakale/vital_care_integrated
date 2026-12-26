@@ -180,6 +180,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('radiology-requests/findings', [\App\Http\Controllers\RadiologyRequestController::class, 'addFindings'])->name('radiology-requests.add_findings');
     Route::get('radiology-requests/{radiologyRequest}/add-study-uid', [\App\Http\Controllers\RadiologyRequestController::class, 'addStudyUid'])->name('radiology-requests.add-study-uid');
     Route::post('radiology-requests/{radiologyRequest}/store-study-uid', [\App\Http\Controllers\RadiologyRequestController::class, 'storeStudyUid'])->name('radiology-requests.store-study-uid');
+    Route::post('radiology-requests/{radiologyRequest}/cancel', [\App\Http\Controllers\RadiologyRequestController::class, 'cancel'])->name('radiology-requests.cancel');
     Route::get('radiology-requests/{radiologyRequest}/print', [\App\Http\Controllers\RadiologyRequestController::class, 'print'])->name('radiology-requests.print');
     Route::post('radiology-requests/{radiologyRequest}/approve', [\App\Http\Controllers\RadiologyRequestController::class, 'approve'])->name('radiology-requests.approve');
     Route::post('radiology-requests/{radiologyRequest}/cancel', [\App\Http\Controllers\RadiologyRequestController::class, 'cancel'])->name('radiology-requests.cancel');
@@ -234,6 +235,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('drug-requests/create/{patient}', [\App\Http\Controllers\DrugRequestController::class, 'create'])->name('drug-requests.create');
     Route::get('drug-requests/tab/pending',  [\App\Http\Controllers\DrugRequestController::class, 'pending'])->name('drug-requests.tab.pending');
     Route::get('drug-requests/tab/packaged', [\App\Http\Controllers\DrugRequestController::class, 'packaged'])->name('drug-requests.tab.packaged');
+    Route::get('drug-requests/tab/history',   [\App\Http\Controllers\DrugRequestController::class, 'history'])->name('drug-requests.tab.history');
     Route::get('drug-requests/count',        [\App\Http\Controllers\DrugRequestController::class, 'pendingCount'])->name('drug-requests.count');
     Route::resource('drug-requests', \App\Http\Controllers\DrugRequestController::class)->except(['create']);
     Route::get('drug-requests/{drugRequest}/print', [\App\Http\Controllers\DrugRequestController::class, 'print'])->name('drug-requests.print');

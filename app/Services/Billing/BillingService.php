@@ -309,8 +309,12 @@ class BillingService
         });
     }
 
-    public function void(Billing $billing): void
+    public function void(Billing $billing, ?string $reason = null): void
     {
-        $billing->update(['status' => Billing::STATUS_VOID]);
+        $billing->update([
+            'status' => Billing::STATUS_VOID,
+            'cancelled_reason' => $reason ? \Illuminate\Support\Str::limit($reason, 250, '') : $billing->cancelled_reason,
+            'cancelled_by' => $billing->cancelled_by ?? auth()->id(),
+        ]);
     }
 }

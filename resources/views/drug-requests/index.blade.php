@@ -66,6 +66,18 @@
                     <span class="badge bg-label-secondary ms-1" id="badge-packaged">{{ $packagedCount }}</span>
                 </button>
             </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link px-4 py-3"
+                        id="tab-history"
+                        data-bs-toggle="tab"
+                        data-bs-target="#pane-history"
+                        type="button" role="tab"
+                        data-tab-url="{{ route('app.drug-requests.tab.history') }}">
+                    <i class="ti tabler-history me-1"></i>
+                    History
+                    <span class="badge bg-label-secondary ms-1" id="badge-history">{{ $historyCount }}</span>
+                </button>
+            </li>
         </ul>
     </div>
 
@@ -154,6 +166,51 @@
                 </div>
             </div>
             <div id="content-packaged">
+                <div class="tab-loading">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2 small">Loading…</p>
+                </div>
+            </div>
+        </div>
+
+        {{-- ── Tab 3: History (completed / cancelled) ── --}}
+        <div class="tab-pane fade pharmacy-tab-pane" id="pane-history" role="tabpanel">
+            <div class="px-4 py-3 border-bottom">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="ti tabler-search icon-xs"></i></span>
+                            <input type="text" id="search-history" class="form-control" placeholder="Search patient, drug, ref…">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1">Location</label>
+                        <select id="branch-history" class="form-select">
+                            <option value="">All Locations</option>
+                            @foreach($branches as $branch)
+                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1">Prescription Date</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="ti tabler-calendar icon-xs"></i></span>
+                            <input type="text" id="daterange-history" class="form-control date-range-picker"
+                                   placeholder="Any date" readonly autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button class="btn btn-sm btn-label-primary" id="refresh-history" title="Refresh">
+                            <i class="ti tabler-refresh icon-xs me-1"></i> Refresh
+                        </button>
+                        <button class="btn btn-sm btn-label-secondary" id="clear-history" title="Clear filters">
+                            <i class="ti tabler-filter-off icon-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div id="content-history">
                 <div class="tab-loading">
                     <div class="spinner-border text-primary" role="status"></div>
                     <p class="mt-2 small">Loading…</p>
@@ -284,6 +341,7 @@
     /* ── Constants ─────────────────────────────────────────────────────── */
     const PENDING_URL  = @json(route('app.drug-requests.tab.pending'));
     const PACKAGED_URL = @json(route('app.drug-requests.tab.packaged'));
+    const HISTORY_URL  = @json(route('app.drug-requests.tab.history'));
     const COUNT_URL    = @json(route('app.drug-requests.count'));
     const STORE_URL    = @json(route('app.drug-requests.store'));
     const GENERICS_URL = @json(route('app.drug-generics.list'));
@@ -291,7 +349,7 @@
     const LS_KEY       = 'pharmacyActiveTab';
 
     /* ── Tab AJAX loader ────────────────────────────────────────────────── */
-    const loaded = { pending: false, packaged: false };
+    const loaded = { pending: false, packaged: false, history: false };
     let searchTimers = {};
 
     // Bind pagination links inside a loaded tab (re-bound after every replace)
@@ -309,7 +367,7 @@
     }
 
     function loadTab(tabId, extraParams) {
-        const urls    = { pending: PENDING_URL, packaged: PACKAGED_URL };
+        const urls    = { pending: PENDING_URL, packaged: PACKAGED_URL, history: HISTORY_URL };
         const url     = urls[tabId];
         if (!url) return;
         const $target = $('#content-' + tabId);
@@ -355,7 +413,10 @@
     /* ── Search & filters ───────────────────────────────────────────────── */
     function readFilters(tabId) {
         const pickerApi = $('#daterange-' + tabId).data('daterangepicker');
-        const range = pickerApi && pickerApi.startDate && pickerApi.endDate
+        // Only send a range when the user has actually picked one — the picker
+        // defaults startDate/endDate to today even before any selection.
+        const hasRange = $('#daterange-' + tabId).val() && pickerApi && pickerApi.startDate && pickerApi.endDate;
+        const range = hasRange
             ? {
                 from: pickerApi.startDate.format('YYYY-MM-DD'),
                 to:   pickerApi.endDate.format('YYYY-MM-DD'),
@@ -370,7 +431,7 @@
         };
     }
 
-    ['pending', 'packaged'].forEach(function (tabId) {
+    ['pending', 'packaged', 'history'].forEach(function (tabId) {
         $('#daterange-' + tabId).daterangepicker({
             autoUpdateInput: false,
             autoApply: true,
@@ -440,6 +501,7 @@
         $.getJSON(COUNT_URL, function (data) {
             $('#badge-pending').text(data.pending);
             $('#badge-packaged').text(data.packaged);
+            $('#badge-history').text(data.history);
         });
     }
     setInterval(refreshBadges, 30000);

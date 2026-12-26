@@ -261,7 +261,7 @@
                                                     <i class="ti tabler-check me-1"></i> Mark Completed
                                                 </a></li>
                                                 @if(!in_array($appointment->status, ['Cancelled', 'Completed']) && !$isCharted)
-                                                <li><a class="dropdown-item text-warning" href="javascript:void(0)" onclick="confirm('Cancel this appointment? The consultation charge will be voided and refunded if paid.') || event.stopImmediatePropagation()" wire:click="cancel({{ $appointment->id }})">
+                                                <li><a class="dropdown-item text-warning" href="javascript:void(0)" data-cancel-appt="{{ $appointment->id }}">
                                                     <i class="ti tabler-x me-1"></i> Cancel
                                                 </a></li>
                                                 @endif
@@ -492,19 +492,25 @@
                                     Swal.fire({
                                         title: 'Cancel Appointment?',
                                         html: `Cancel the appointment for <strong>${p.patient_name}</strong>? The consultation charge will be voided${p.consult_price > 0 ? ' and any payment refunded' : ''}.`,
+                                        input: 'textarea',
+                                        inputLabel: 'Reason',
+                                        inputPlaceholder: 'Why is this appointment being cancelled?',
+                                        inputAttributes: { maxlength: 500 },
                                         icon: 'warning',
                                         showCancelButton: true,
                                         confirmButtonText: 'Yes, Cancel',
+                                        confirmButtonColor: '#d33',
                                         customClass: {
                                             confirmButton: 'btn btn-danger me-3',
                                             cancelButton:  'btn btn-label-secondary'
                                         },
-                                        buttonsStyling: false
+                                        buttonsStyling: false,
+                                        inputValidator: (value) => (!value || !value.trim()) ? 'Please provide a reason.' : undefined,
                                     }).then((result) => {
                                         if (result.isConfirmed) {
                                             const detailModal = bootstrap.Modal.getInstance(document.getElementById('appointmentDetailModal'));
                                             if (detailModal) detailModal.hide();
-                                            @this.call('cancel', id);
+                                            @this.call('cancel', id, result.value);
                                         }
                                     });
                                 });
@@ -582,6 +588,35 @@
                             @this.call('checkIn', data.id);
                         }
                     });
+                });
+            });
+
+            // List-view cancel — prompt for a reason, then cancel via Livewire
+            $(document).on('click', '[data-cancel-appt]', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const id = $(this).data('cancel-appt');
+                Swal.fire({
+                    title: 'Cancel Appointment?',
+                    text: 'The consultation charge will be voided and any payment refunded.',
+                    input: 'textarea',
+                    inputLabel: 'Reason',
+                    inputPlaceholder: 'Why is this appointment being cancelled?',
+                    inputAttributes: { maxlength: 500 },
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, Cancel',
+                    confirmButtonColor: '#d33',
+                    customClass: {
+                        confirmButton: 'btn btn-danger me-3',
+                        cancelButton:  'btn btn-label-secondary'
+                    },
+                    buttonsStyling: false,
+                    inputValidator: (value) => (!value || !value.trim()) ? 'Please provide a reason.' : undefined,
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        @this.call('cancel', id, result.value);
+                    }
                 });
             });
         </script>

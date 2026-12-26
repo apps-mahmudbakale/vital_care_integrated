@@ -16,7 +16,7 @@ class VisitHistory extends Component
         $this->patient = $patient;
     }
 
-    public function cancelVisit($checkInId)
+    public function cancelVisit($checkInId, $reason = null)
     {
         $checkIn = \App\Models\CheckIn::with(['queueEntries', 'appointment'])->find($checkInId);
         if (! $checkIn) {
@@ -32,11 +32,13 @@ class VisitHistory extends Component
             return;
         }
 
-        \DB::transaction(function () use ($checkIn) {
+        $voidReason = 'Visit cancelled' . ($reason ? ': ' . $reason : '');
+
+        \DB::transaction(function () use ($checkIn, $voidReason) {
             $queue = app(\App\Services\QueueService::class);
             foreach ($checkIn->queueEntries()->whereNotIn('status', ['completed', 'cancelled'])->get() as $entry) {
                 try {
-                    $queue->cancelQueueEntry($entry, 'Visit cancelled', auth()->user());
+                    $queue->cancelQueueEntry($entry, $voidReason, auth()->user());
                 } catch (\Throwable $e) {
                     // Already closed — skip
                 }
@@ -56,11 +58,11 @@ class VisitHistory extends Component
 
                 $void = app(\App\Services\Billing\RequestChargeService::class);
                 foreach ($refs as $ref) {
-                    $void->voidForBillRef($ref, 'consultation', 'Visit cancelled');
+                    $void->voidForBillRef($ref, 'consultation', $voidReason);
                 }
             }
 
-            $this->cancelVisitRequests($checkIn);
+            $this->cancelVisitRequests($checkIn, $voidReason);
         });
 
         $this->dispatch('notify', ['type' => 'success', 'message' => 'Visit cancelled and consultation charge voided.']);
@@ -72,20 +74,19 @@ class VisitHistory extends Component
      * radiology, pharmacy, consumables) and reverse its charges — mirrors
      * the per-module cancel actions.
      */
-    private function cancelVisitRequests(\App\Models\CheckIn $checkIn): void
+    private function cancelVisitRequests(\App\Models\CheckIn $checkIn, string $reason): void
     {
         $void = app(\App\Services\Billing\RequestChargeService::class);
-        $reason = 'Visit cancelled';
 
         foreach (\App\Models\LabRequest::where('check_in_id', $checkIn->id)
             ->whereNotIn('status', ['completed', 'cancelled'])->get() as $request) {
-            $request->update(['status' => 'cancelled']);
+            $request->update(['status' => 'cancelled', 'cancellation_reason' => $reason]);
             $void->voidForBillRef($request->request_ref, ['laboratory', 'lab'], $reason);
         }
 
         foreach (\App\Models\RadiologyRequest::where('check_in_id', $checkIn->id)
             ->whereNotIn('status', ['completed', 'cancelled'])->get() as $request) {
-            $request->update(['status' => 'cancelled']);
+            $request->update(['status' => 'cancelled', 'cancellation_reason' => $reason]);
             $void->voidForBillRef($request->request_ref, 'radiology', $reason);
         }
 

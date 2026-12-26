@@ -1021,6 +1021,7 @@ final class ReportRegistry
                 $base = Billing::query()
                     ->leftJoin('patients', 'patients.id', '=', 'billings.user_id')
                     ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+                    ->leftJoin('users as cancel_users', 'billings.cancelled_by', '=', 'cancel_users.id')
                     ->leftJoin('branches', 'billings.branch_id', '=', 'branches.id')
                     ->where('billings.status', Billing::STATUS_VOID)
                     ->whereBetween('billings.updated_at', [$start, $end]);
@@ -1045,6 +1046,8 @@ final class ReportRegistry
                         'billings.payable_amount',
                         'billings.written_off_amount',
                         'billings.cancelled_reason',
+                        'cancel_users.firstname as cancelled_by_firstname',
+                        'cancel_users.lastname as cancelled_by_lastname',
                         'billings.status',
                         'billings.branch_id',
                         'branches.name as branch_name',
@@ -1066,7 +1069,7 @@ final class ReportRegistry
                     'rows' => $this->paginate($rows, $filter),
                 ];
             },
-            columns: ['Cancelled', 'Ref', 'Patient', 'Service', 'Amount', 'Written Off', 'Reason', 'Status'],
+            columns: ['Cancelled', 'Patient', 'Service', 'Amount', 'Reason', 'Cancelled By'],
             view: 'reports.cancelled-bills',
         ));
 
@@ -1086,6 +1089,7 @@ final class ReportRegistry
 
                 $this->applyFilters($base, $filter, [
                     'plan_id' => 'patients.hmo_plan_id',
+                    'hmo_group_id' => 'hmo_plans.hmo_id',
                     'dependent' => 'patients.dependent',
                 ]);
 
@@ -1121,6 +1125,11 @@ final class ReportRegistry
                         ->groupBy('hmo_groups.name', 'hmo_plans.name')
                         ->orderBy('hmo_groups.name')
                         ->orderBy('hmo_plans.name')
+                        ->get(),
+                    'hmo_groups' => (clone $base)
+                        ->selectRaw('hmo_groups.id as id, hmo_groups.name as name, COUNT(*) as count')
+                        ->groupBy('hmo_groups.id', 'hmo_groups.name')
+                        ->orderBy('hmo_groups.name')
                         ->get(),
                     'rows' => $this->paginate($rows, $filter),
                 ];

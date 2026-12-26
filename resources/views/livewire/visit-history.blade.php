@@ -72,14 +72,14 @@
                                    data-bs-target="#global-modal"
                                    data-url="{{ route('app.checkins.view', $item->id) }}"
                                    class="dropdown-item">
-                                    <i class="ti tabler-eye me-1"></i> View
+                                    View
                                 </a>
 
                                 @if($isCharted && !$isCancelled)
                                 <a href="{{ route('app.checkins.print', $item->id) }}"
                                    target="_blank"
                                    class="dropdown-item">
-                                    <i class="ti tabler-printer me-1"></i> Print
+                                 Print
                                 </a>
                                 @endif
 
@@ -88,7 +88,7 @@
                                    class="dropdown-item text-warning cancel-visit-btn"
                                    data-id="{{ $item->id }}"
                                    data-patient="{{ $item->patient?->user?->FullName() ?? 'Patient' }}">
-                                    <i class="ti tabler-x me-1"></i> Cancel Visit
+                                    Cancel
                                 </a>
                                 @endif
                             </div>
@@ -116,17 +116,23 @@
             Swal.fire({
                 title: 'Cancel Visit?',
                 html: `Cancel the visit for <strong>${patient}</strong>? The consultation charge will be voided and any payment refunded.`,
+                input: 'textarea',
+                inputLabel: 'Reason',
+                inputPlaceholder: 'Why is this visit being cancelled?',
+                inputAttributes: { maxlength: 500 },
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonText: 'Yes, Cancel Visit',
+                confirmButtonColor: '#d33',
                 customClass: {
                     confirmButton: 'btn btn-danger me-3',
                     cancelButton:  'btn btn-label-secondary'
                 },
-                buttonsStyling: false
+                buttonsStyling: false,
+                inputValidator: (value) => (!value || !value.trim()) ? 'Please provide a reason.' : undefined,
             }).then((result) => {
                 if (result.isConfirmed) {
-                    @this.call('cancelVisit', id);
+                    @this.call('cancelVisit', id, result.value);
                 }
             });
         });

@@ -16,6 +16,7 @@ use App\Models\DialysisMachine;
 use App\Models\DialysisSession;
 use App\Models\DialysisStation;
 use App\Models\HmoPlan;
+use App\Models\HmoGroup;
 use App\Models\ICD10;
 use App\Models\LabCategory;
 use App\Models\LabRequest;
@@ -213,6 +214,7 @@ class ReportController extends Controller
             'specialties' => Specialty::orderBy('name')->pluck('name', 'id')->all(),
             'wards' => Ward::orderBy('name')->pluck('name', 'id')->all(),
             'plans' => HmoPlan::orderBy('name')->pluck('name', 'id')->all(),
+            'hmo_groups' => HmoGroup::orderBy('name')->pluck('name', 'id')->all(),
             'vitalTypes' => VitalReference::orderBy('name')->pluck('name', 'id')->all(),
             'diagnoses' => ICD10::orderBy('number')->limit(300)->get()
                 ->mapWithKeys(fn ($icd) => [$icd->id => trim($icd->number.' - '.$icd->name)])
@@ -524,13 +526,11 @@ class ReportController extends Controller
             ],
             'billing.cancelled' => [
                 ['label' => 'Cancelled', 'key' => 'cancelled_at', 'format' => 'datetime'],
-                ['label' => 'Ref', 'key' => 'bill_ref'],
                 ['label' => 'Patient', 'format' => 'name'],
                 ['label' => 'Service', 'key' => 'service'],
                 ['label' => 'Amount', 'key' => 'amount', 'format' => 'currency', 'align' => 'right'],
-                ['label' => 'Written Off', 'key' => 'written_off_amount', 'format' => 'currency', 'align' => 'right'],
                 ['label' => 'Reason', 'key' => 'cancelled_reason'],
-                ['label' => 'Status', 'key' => 'status', 'format' => 'badge'],
+                ['label' => 'Cancelled By', 'format' => 'name', 'first' => 'cancelled_by_firstname', 'last' => 'cancelled_by_lastname'],
                 ['label' => 'Branch', 'key' => 'branch_name'],
             ],
             'billing.enrollees' => [
@@ -826,6 +826,7 @@ class ReportController extends Controller
         return view('reports.enrollees', array_merge($data, $this->financialContext($filter), [
             'columns' => $this->detailColumns('billing.enrollees'),
             'filterFields' => [
+                $this->field('hmo_group_id', 'HMO Group', $options['hmo_groups']),
                 $this->field('plan_id', 'Plan', $options['plans']),
                 $this->field('dependent', 'Dependent', ['Yes' => 'Yes', 'No' => 'No']),
             ],

@@ -14,51 +14,30 @@
 
     <x-reports.financial-tabs active="billing.cancelled" />
 
-    <x-reports.filter-bar
-        :action="route('app.reports.billing.cancelled')"
-        :filter="$filter"
-        :branches="$branches"
-        :show-branch="$is_super_admin"
-        :fields="$filterFields"
-        :print="true"
-        :export="route('app.reports.export', array_merge(['report' => 'billing.cancelled'], request()->query()))"
-    />
-
-    <div class="row g-4 mb-4">
-        <x-reports.summary-card label="Cancelled Bills" :value="number_format($total_cancelled)" icon="tabler-ban" color="danger" col="col-md-4" />
-        <x-reports.summary-card label="Cancelled Value" :value="number_format($total_amount, 2)" prefix="₦" icon="tabler-receipt" color="warning" col="col-md-4" />
-        <x-reports.summary-card label="Written Off" :value="number_format($total_written_off, 2)" prefix="₦" icon="tabler-file-x" color="secondary" col="col-md-4" />
-    </div>
-
-    <div class="card mb-4">
-        <div class="card-header"><h5 class="card-title mb-0">Cancelled by Service</h5></div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-sm">
-                    <thead><tr><th>Service</th><th class="text-end">Count</th><th class="text-end">Value</th></tr></thead>
-                    <tbody>
-                        @forelse($cancelled_by_service as $row)
-                        <tr>
-                            <td>{{ $row->service ?: 'Unspecified' }}</td>
-                            <td class="text-end">{{ $row->count }}</td>
-                            <td class="text-end">₦{{ number_format($row->total, 2) }}</td>
-                        </tr>
-                        @empty
-                        <tr><td colspan="3" class="text-center text-muted py-3">No cancelled bills for this period.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
     <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="card-title mb-0">Cancelled Bills</h5>
-            <span class="badge bg-label-primary">{{ $rows->total() }} records</span>
+        <div class="card-header">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h5 class="card-title mb-0">Cancelled Bills</h5>
+                <span class="badge bg-label-primary">{{ $rows->total() }} records</span>
+            </div>
+            <x-reports.filter-bar
+                :action="route('app.reports.billing.cancelled')"
+                :filter="$filter"
+                :branches="$branches"
+                :show-branch="$is_super_admin"
+                :fields="$filterFields"
+                :print="true"
+                :export="route('app.reports.export', array_merge(['report' => 'billing.cancelled'], request()->query()))"
+                :bare="true"
+                :inline="true"
+            />
         </div>
         <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle">
+            <style>
+                .cancelled-bills-table { font-size: 0.8rem; }
+                .cancelled-bills-table td, .cancelled-bills-table th { white-space: normal; }
+            </style>
+            <table class="table table-sm table-hover align-middle cancelled-bills-table">
                 <thead>
                     <tr>
                         @foreach($columns as $column)

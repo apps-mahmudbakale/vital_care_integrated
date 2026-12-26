@@ -54,7 +54,7 @@ class RequestChargeService
                 $stats['refunded'] += $paid;
             }
 
-            $this->billing->void($billing);
+            $this->billing->void($billing, $reason);
             $stats['voided']++;
         }
 

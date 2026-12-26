@@ -83,23 +83,28 @@ class RadiologyRequestController extends Controller
         return redirect()->route('app.radiology-requests.index')->with('success', 'Radiology request updated successfully.');
     }
 
-    public function destroy(RadiologyRequest $radiologyRequest)
+    public function destroy(RadiologyRequest $radiologyRequest, \Illuminate\Http\Request $request)
     {
-        return $this->cancel($radiologyRequest);
+        return $this->cancel($radiologyRequest, $request);
     }
 
-    public function cancel(RadiologyRequest $radiologyRequest)
+    public function cancel(RadiologyRequest $radiologyRequest, \Illuminate\Http\Request $request)
     {
         if (in_array($radiologyRequest->status, ['completed', 'cancelled'], true)) {
             return back()->with('error', 'This request can no longer be cancelled.');
         }
 
-        $radiologyRequest->update(['status' => 'cancelled']);
+        $data = $request->validate(['reason' => 'required|string|max:500']);
+
+        $radiologyRequest->update([
+            'status' => 'cancelled',
+            'cancellation_reason' => $data['reason'],
+        ]);
 
         app(\App\Services\Billing\RequestChargeService::class)->voidForBillRef(
             $radiologyRequest->request_ref,
             'radiology',
-            'Radiology request cancelled'
+            'Radiology request cancelled: ' . $data['reason']
         );
 
         return back()->with('success', 'Radiology request cancelled and charges reversed.');

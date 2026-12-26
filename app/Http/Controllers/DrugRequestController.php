@@ -15,10 +15,11 @@ class DrugRequestController extends Controller
     public function index()
     {
         $pendingCount  = DrugRequest::where('status', 'pending')->count();
-        $packagedCount = DrugRequest::whereIn('status', ['packaged'])->count();
+        $packagedCount = DrugRequest::where('status', 'packaged')->count();
+        $historyCount  = DrugRequest::whereIn('status', ['done', 'cancelled'])->count();
         $branches      = $this->filterBranches();
 
-        return view('drug-requests.index', compact('pendingCount', 'packagedCount', 'branches'));
+        return view('drug-requests.index', compact('pendingCount', 'packagedCount', 'historyCount', 'branches'));
     }
 
     /**
@@ -59,6 +60,28 @@ class DrugRequestController extends Controller
             ->withQueryString();
 
         return view('drug-requests.partials.packaged-requests', [
+            'drugRequests' => $drugRequests,
+            'filters'      => $filters,
+            'branches'     => $this->filterBranches(),
+        ]);
+    }
+
+    /**
+     * AJAX: return completed/cancelled requests for the History tab.
+     */
+    public function history(\Illuminate\Http\Request $request)
+    {
+        $filters = $this->tabFilters($request);
+
+        $drugRequests = $this->applyTabFilters(
+                DrugRequest::with(['patient.user', 'drug', 'generic', 'user', 'store'])->whereIn('status', ['done', 'cancelled']),
+                $filters
+            )
+            ->orderBy('updated_at', 'desc')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('drug-requests.partials.history-requests', [
             'drugRequests' => $drugRequests,
             'filters'      => $filters,
             'branches'     => $this->filterBranches(),
@@ -106,6 +129,7 @@ class DrugRequestController extends Controller
         return response()->json([
             'pending'  => DrugRequest::where('status', 'pending')->count(),
             'packaged' => DrugRequest::where('status', 'packaged')->count(),
+            'history'  => DrugRequest::whereIn('status', ['done', 'cancelled'])->count(),
         ]);
     }
 
