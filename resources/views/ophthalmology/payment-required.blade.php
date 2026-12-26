@@ -36,7 +36,11 @@
                     </div>
 
                     <div class="d-flex justify-content-center gap-2">
-                        <a href="{{ route('app.billing.payment_form', $billing->bill_ref) }}" target="_blank" class="btn btn-primary">
+                        <a href="javascript:void(0)"
+                           class="btn btn-primary"
+                           data-bs-toggle="modal"
+                           data-bs-target="#global-modal"
+                           data-url="{{ route('app.billing.payment_form', $billing->bill_ref) }}">
                             <i class="ti tabler-credit-card me-1"></i> Take Payment
                         </a>
                         <a href="{{ route('app.ophthalmology.optometry-exam', $patient) }}" class="btn btn-label-secondary">
