@@ -395,15 +395,10 @@ class BillingController extends Controller
 
     $plans = HmoPlan::insurance()->orderBy('name')->get();
 
-    $patientBalances = [];
-    foreach ($patients as $patient) {
-      $keys = array_values(array_unique([$patient->id, $patient->user_id]));
-      $patientBalances[$patient->id] = round(Billing::query()
-        ->unsettled()
-        ->whereIn('user_id', $keys)
-        ->get()
-        ->sum(fn (Billing $bill) => $bill->outstanding()), 2);
-    }
+    $patientBalances = $this->patientOutstandingBalances($patients);
+
+    $walletBalances = Wallet::whereIn('patient_id', $patients->pluck('id'))
+      ->pluck('balance', 'patient_id');
 
     $planBalances = collect($this->bills->planSummary())
       ->pluck('balance', 'plan_id')
@@ -419,11 +414,56 @@ class BillingController extends Controller
       'cashpoints' => CashPoint::orderBy('name')->get(),
       'paymentMethods' => PaymentMethod::orderBy('name')->get(),
       'patientBalances' => $patientBalances,
+      'walletBalances' => $walletBalances,
       'planBalances' => $planBalances,
       'selectedPatientId' => $selectedPatientId,
       'selectedPlanId' => $selectedPlanId,
       'activeTab' => $selectedPlanId ? 'plan' : 'patient',
     ]);
+  }
+
+  /**
+   * Outstanding balance per patient for the New Payment modal.
+   *
+   * billings.user_id holds either patients.id (new rows) or patients.user_id
+   * (legacy rows), so both keys are indexed per patient. Computed with two
+   * aggregate queries instead of a per-patient/per-bill loop, which timed out
+   * on large datasets.
+   */
+  private function patientOutstandingBalances($patients): array
+  {
+    $keyToPatientIds = [];
+    foreach ($patients as $patient) {
+      foreach (array_unique(array_filter([$patient->id, $patient->user_id])) as $key) {
+        $keyToPatientIds[$key][] = $patient->id;
+      }
+    }
+
+    $balances = [];
+
+    $bills = Billing::query()
+      ->unsettled()
+      ->get(['id', 'user_id', 'amount', 'payable_amount']);
+
+    if ($bills->isNotEmpty()) {
+      $paid = DB::table('payments')
+        ->join('billings', 'payments.billing_id', '=', 'billings.id')
+        ->whereNotIn('billings.status', [Billing::STATUS_PAID, Billing::STATUS_VOID])
+        ->groupBy('payments.billing_id')
+        ->selectRaw('payments.billing_id as billing_id, SUM(payments.paying_amount) as total')
+        ->pluck('total', 'billing_id');
+
+      foreach ($bills as $bill) {
+        $payable = $bill->payable_amount !== null ? (float) $bill->payable_amount : (float) $bill->amount;
+        $outstanding = max(0, round($payable - (float) ($paid[$bill->id] ?? 0), 2));
+
+        foreach ($keyToPatientIds[$bill->user_id] ?? [] as $patientId) {
+          $balances[$patientId] = ($balances[$patientId] ?? 0) + $outstanding;
+        }
+      }
+    }
+
+    return array_map(fn ($balance) => round($balance, 2), $balances);
   }
 
   public function storeNewPayment(Request $request)
@@ -523,11 +563,17 @@ class BillingController extends Controller
     });
 
     $applied = round($amount - $remaining, 2);
+    $walletCredit = round($remaining, 2);
+
+    $message = '₦' . number_format($amount, 2) . ' received. ₦' . number_format($applied, 2) . ' applied to outstanding bills.';
+    if ($walletCredit > 0) {
+      $message .= ' ₦' . number_format($walletCredit, 2) . ' credited to the patient\'s wallet.';
+    }
 
     $response = [
       'notify' => [
         'type' => 'success',
-        'message' => '₦' . number_format($amount, 2) . ' received. ₦' . number_format($applied, 2) . ' applied to outstanding bills.',
+        'message' => $message,
       ],
     ];
 

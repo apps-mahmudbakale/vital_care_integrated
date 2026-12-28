@@ -1017,12 +1017,112 @@
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Ophthalmology Records</h5>
                     @can('create-ophthalmology')
-                    <a href="{{ route('app.ophthalmology.optometry-exam', $patient) }}" class="btn btn-sm btn-primary">
-                        <i class="ti tabler-plus me-1"></i> New Optical Exam
-                    </a>
+                    <form method="POST" action="{{ route('app.ophthalmology.optometry-request.store', $patient) }}" class="d-inline">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-primary">
+                            <i class="ti tabler-plus me-1"></i> New Optical Exam
+                        </button>
+                    </form>
                     @endcan
                 </div>
                 <div class="card-body">
+                    @can('create-ophthalmology')
+                    @php
+                        $optometryRequests = \App\Models\OptometryRequest::where('patient_id', $patient->id)
+                            ->with(['requester', 'exam', 'billing'])->latest()->get();
+                    @endphp
+                    <h6 class="mb-3">Optical Exam Requests</h6>
+                    <div class="table-responsive text-nowrap mb-4">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Date Requested</th>
+                                    <th>Requested By</th>
+                                    <th>Fee</th>
+                                    <th>Status</th>
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="table-border-bottom-0">
+                                @forelse($optometryRequests as $req)
+                                @php $reqBilling = $req->billing; @endphp
+                                <tr>
+                                    <td>{{ $req->created_at->format('d M Y H:i') }}</td>
+                                    <td>{{ $req->requester?->FullName() ?? '—' }}</td>
+                                    <td>
+                                        @if($reqBilling)
+                                            ₦{{ number_format((float) ($reqBilling->payable_amount ?? $reqBilling->amount), 2) }}
+                                            <span class="badge bg-label-{{ $reqBilling->isSettled() ? 'success' : 'warning' }} ms-1">
+                                                {{ $reqBilling->isSettled() ? 'Paid' : 'Unpaid' }}
+                                            </span>
+                                        @else
+                                            <span class="text-muted">—</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if($req->isCompleted())
+                                            <span class="badge bg-label-success">Completed</span>
+                                        @elseif($req->status === 'cancelled')
+                                            <span class="badge bg-label-danger">Cancelled</span>
+                                        @else
+                                            <span class="badge bg-label-warning">Pending</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="dropdown">
+                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-label="Request actions">
+                                                <i class="ti tabler-dots-vertical"></i>
+                                            </button>
+                                            <div class="dropdown-menu dropdown-menu-end">
+                                                @if($req->isPending())
+                                                    @php $examLocked = $reqBilling && ! $reqBilling->isSettled(); @endphp
+                                                    @if($examLocked)
+                                                        <span class="dropdown-item disabled">
+                                                            <i class="ti tabler-lock me-1"></i> Take Exam
+                                                        </span>
+                                                        <a class="dropdown-item" href="javascript:void(0);"
+                                                           data-url="{{ route('app.billing.payment_form', $reqBilling->bill_ref) }}"
+                                                           data-bs-toggle="modal" data-bs-target="#global-modal">
+                                                            <i class="ti tabler-credit-card me-1"></i> Take Payment
+                                                        </a>
+                                                    @else
+                                                        <a class="dropdown-item" href="{{ route('app.ophthalmology.optometry-request.exam', $req) }}">
+                                                            <i class="ti tabler-stethoscope me-1"></i> Take Exam
+                                                        </a>
+                                                    @endif
+                                                    <form method="POST" action="{{ route('app.ophthalmology.optometry-request.cancel', $req) }}"
+                                                          onsubmit="return confirm('Cancel this optical exam request?');">
+                                                        @csrf
+                                                        <button type="submit" class="dropdown-item text-danger">
+                                                            <i class="ti tabler-x me-1"></i> Cancel Request
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                                @if($req->isCompleted() && $req->exam)
+                                                    <a class="dropdown-item" href="{{ route('app.ophthalmology.show', $req->exam) }}">
+                                                        <i class="ti tabler-eye me-1"></i> View Exam
+                                                    </a>
+                                                    <a class="dropdown-item" href="{{ route('app.ophthalmology.show', $req->exam) }}?print=1" target="_blank">
+                                                        <i class="ti tabler-printer me-1"></i> Print Exam
+                                                    </a>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="5" class="text-center py-4">
+                                        <div class="text-muted small">No optical exam requests yet.</div>
+                                    </td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    <hr>
+                    @endcan
+                    <h6 class="mb-3">Ophthalmology Records</h6>
                     <div class="table-responsive text-nowrap">
                         <table class="table table-hover">
                             <thead>
@@ -1048,7 +1148,7 @@
                                     </td>
                                     <td>{{ $eyeRecord->iop_od ?? '—' }} / {{ $eyeRecord->iop_os ?? '—' }}</td>
                                     <td><small class="text-muted">{{ \Illuminate\Support\Str::limit(strip_tags($eyeRecord->diagnosis ?? ''), 50) ?: '—' }}</small></td>
-                                    <td>{{ $eyeRecord->user->name ?? 'N/A' }}</td>
+                                    <td>{{ $eyeRecord->user?->FullName() ?? 'N/A' }}</td>
                                     <td>
                                         <a href="{{ route('app.ophthalmology.show', $eyeRecord->id) }}" class="btn btn-sm btn-icon btn-text-secondary rounded-pill" title="View">
                                             <i class="ti tabler-eye"></i>

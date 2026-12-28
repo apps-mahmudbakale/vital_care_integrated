@@ -9,6 +9,9 @@
 <form action="{{ $isEdit ? route('app.ophthalmology.update', $record) : route('app.ophthalmology.store') }}" method="POST">
     @csrf
     @if($isEdit) @method('PUT') @endif
+    @if(isset($optometryRequest) && $optometryRequest)
+        <input type="hidden" name="optometry_request_id" value="{{ $optometryRequest->id }}">
+    @endif
 
     {{-- Patient & Visit --}}
     <div class="row mb-3">

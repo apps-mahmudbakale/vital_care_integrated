@@ -180,7 +180,8 @@
 
 @push('scripts')
 <script>
-    $(function () {
+    (function () {
+        function boot() {
 
         const $planFilter = $('#debtor_plan_id');
 
@@ -243,7 +244,16 @@
 
         }
 
-    });
+        }
+
+        // jQuery loads in the layout footer; wait for it on first render,
+        // run immediately when this fragment is injected via AJAX.
+        if (window.jQuery) {
+            boot();
+        } else {
+            document.addEventListener('DOMContentLoaded', boot);
+        }
+    })();
 </script>
 @endpush
 

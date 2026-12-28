@@ -43,7 +43,7 @@
                            data-url="{{ route('app.billing.payment_form', $billing->bill_ref) }}">
                             <i class="ti tabler-credit-card me-1"></i> Take Payment
                         </a>
-                        <a href="{{ route('app.ophthalmology.optometry-exam', $patient) }}" class="btn btn-label-secondary">
+                        <a href="{{ isset($optometryRequest) && $optometryRequest ? route('app.ophthalmology.optometry-request.exam', $optometryRequest) : route('app.ophthalmology.optometry-exam', $patient) }}" class="btn btn-label-secondary">
                             <i class="ti tabler-refresh me-1"></i> Check Payment
                         </a>
                     </div>
