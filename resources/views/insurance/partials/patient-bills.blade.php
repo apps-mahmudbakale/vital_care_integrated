@@ -5,6 +5,17 @@
         'patient_id' => $billActions['patient_id'] ?? null,
         'admission_id' => $billActions['admission_id'] ?? null,
     ]);
+
+    // Patient's active insurance plan — used to offer "Transfer to Payer" on
+    // self-pay charges whose service the plan covers.
+    $transferPatient = !empty($billActions['patient_id'])
+        ? \App\Models\Patient::find($billActions['patient_id'])
+        : null;
+    $transferPlan = $transferPatient
+        ? app(\App\Services\Billing\BillingService::class)->activePlanFor($transferPatient)
+        : null;
+    $transferPlan = ($transferPlan && $transferPlan->is_insurance) ? $transferPlan : null;
+    $coverageCache = [];
 @endphp
 
 <div class="card-header">
@@ -124,6 +135,17 @@
                     @php
                         $billing = $entry->billing;
                         $settled = $entry->settled;
+
+                        $canTransferPayer = false;
+                        if ($transferPlan && !$settled && $billing->service_item_id) {
+                            $covKey = $billing->service_item_id . ':' . $transferPlan->id;
+                            if (!array_key_exists($covKey, $coverageCache)) {
+                                $coverageCache[$covKey] = \App\Models\ServiceItemCost::coveredFor(
+                                    $billing->service_item_id, $transferPlan->id
+                                ) !== null;
+                            }
+                            $canTransferPayer = $coverageCache[$covKey] && !($entry->isInsurance && $billing->plan_id);
+                        }
                     @endphp
                     <tr>
                         <td>
@@ -167,11 +189,18 @@
                                             <i class="ti tabler-eye me-1"></i> View Details
                                         </a>
                                     @endif
-                                    @if($entry->isInsurance && $billing->plan_id)
+                                    @if($entry->isInsurance && $billing->plan_id && $billing->plan?->is_insurance)
                                         <a class="dropdown-item" href="javascript:void(0);"
                                            data-url="{{ route('app.insurance.authorize', $billing) }}"
                                            data-bs-toggle="modal" data-bs-target="#global-modal" data-size="lg">
                                             <i class="ti tabler-arrows-exchange me-1"></i> Transfer to sponsor
+                                        </a>
+                                    @endif
+                                    @if($canTransferPayer)
+                                        <a class="dropdown-item" href="javascript:void(0);"
+                                           data-url="{{ route('app.insurance.authorize', $billing) }}"
+                                           data-bs-toggle="modal" data-bs-target="#global-modal" data-size="lg">
+                                            <i class="ti tabler-arrows-exchange me-1"></i> Transfer to {{ $transferPlan->name }}
                                         </a>
                                     @endif
                                     @if(!$settled)

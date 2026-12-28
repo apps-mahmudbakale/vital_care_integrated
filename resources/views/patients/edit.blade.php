@@ -12,7 +12,7 @@
                 <h5 class="card-header">Patient Registration</h5>
                 <hr class="my-0">
                 <div class="card-body">
-                    <form action="{{ route('app.patients.update', $patient->id) }}" method="POST">
+                    <form action="{{ route('app.patients.update', $patient->id) }}" method="POST" enctype="multipart/form-data">
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="temp_id" value="{{ $patient->id }}">
@@ -44,6 +44,7 @@
                                     </div>
                                 @endif
                             </div>
+                            @include('patients._photo-capture', ['patient' => $patient])
                             <div class="col-md-4">
                                 <label class="form-label" for="email">Email</label>
                                 <input type="email" name="email" value="{{ old('email') ?? $data->email }}" id="email"

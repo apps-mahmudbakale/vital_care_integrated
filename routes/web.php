@@ -72,6 +72,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     // Search must be registered BEFORE the resource so it isn't swallowed by patients/{patient}
     Route::get('patients/search', [\App\Http\Controllers\PatientController::class, 'search'])->name('patients.search');
     Route::resource('patients', \App\Http\Controllers\PatientController::class);
+    Route::post('patients/{patient}/photo', [\App\Http\Controllers\PatientController::class, 'updatePhoto'])->name('patients.photo');
     Route::post('patients/{patient}/wallet/fund', [\App\Http\Controllers\WalletController::class, 'fund'])->name('patients.wallet.fund');
     Route::post('patients/{patient}/wallet/set-limit', [\App\Http\Controllers\WalletController::class, 'setLimit'])->name('patients.wallet.set-limit');
     Route::post('patients/{patient}/wallet/settle-credit', [\App\Http\Controllers\WalletController::class, 'settleCredit'])->name('patients.wallet.settle-credit');

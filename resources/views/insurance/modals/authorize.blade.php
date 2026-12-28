@@ -45,7 +45,7 @@
                 <label class="form-label" for="payer_id">Insurance Plan</label>
                 <select name="payer_id" id="payer_id" class="form-select select2" required>
                     @foreach($plans as $plan)
-                        <option value="{{ $plan->id }}" @selected($billing->plan_id === $plan->id)>{{ $plan->name }}</option>
+                        <option value="{{ $plan->id }}" @selected($billing->plan_id === $plan->id || (!$billing->plan_id && $patient?->hmo_plan_id === $plan->id))>{{ $plan->name }}</option>
                     @endforeach
                 </select>
                 <div class="form-text">What the sponsor will cover for this service.</div>

@@ -77,7 +77,13 @@ class BillQueryService
                 'void' => $query->where('status', Billing::STATUS_VOID),
                 'unpaid' => $query->whereIn('status', [Billing::STATUS_UNPAID, Billing::STATUS_PARTIALLY_PAID]),
                 'all' => $query,
-                default => $query->whereNotIn('status', [Billing::STATUS_PAID, Billing::STATUS_VOID]),
+                // Default hides settled self-pay history, but keeps insurance-settled
+                // bills visible so transferred/covered charges still show on the ledger.
+                default => $query->where(function ($q) {
+                    $q->whereNotIn('status', [Billing::STATUS_PAID, Billing::STATUS_VOID])
+                        ->orWhere(fn ($q2) => $q2->where('status', Billing::STATUS_PAID)
+                            ->where('is_insurance_bill', true));
+                }),
             };
         } elseif (!in_array($mode, [self::MODE_DEBTORS, self::MODE_INVOICED], true)) {
             if (!empty($filters['status']) && $filters['status'] !== 'all') {

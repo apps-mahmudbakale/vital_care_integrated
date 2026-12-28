@@ -131,6 +131,7 @@ class PatientController extends Controller
             'plan_valid_from' => 'nullable|date',
             'plan_valid_to' => 'nullable|date|after_or_equal:plan_valid_from',
             'hospital_no' => 'nullable|string|unique:patients,hospital_no',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         // Generate Hospital No if not provided
@@ -166,10 +167,16 @@ class PatientController extends Controller
             abort(403, 'No active branch selected. Please select a branch first.');
         }
 
+        // Store patient photo if uploaded
+        $photoPath = $request->hasFile('photo')
+            ? $request->file('photo')->store('patients', 'public')
+            : null;
+
         // Create Patient
         $patient = $user->patient()->create([
             'branch_id' => $activeBranchId,
             'hospital_no' => $validated['hospital_no'],
+            'photo' => $photoPath,
             'middlename' => $validated['middlename'],
             'date_of_birth' => $validated['date_of_birth'],
             'gender' => $validated['gender'],
@@ -258,6 +265,7 @@ class PatientController extends Controller
             'plan_valid_from' => 'nullable|date',
             'plan_valid_to' => 'nullable|date|after_or_equal:plan_valid_from',
             'hmo_expiry_date' => 'nullable|date',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         $patient->user->update([
@@ -268,6 +276,13 @@ class PatientController extends Controller
         ]);
 
         $previousPlanId = $patient->hmo_plan_id;
+
+        if ($request->hasFile('photo')) {
+            if ($patient->photo) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($patient->photo);
+            }
+            $patient->photo = $request->file('photo')->store('patients', 'public');
+        }
 
         $patient->update([
             'middlename' => $request->middlename,
@@ -297,6 +312,23 @@ class PatientController extends Controller
         $this->chargeEnrollmentFee($patient, $previousPlanId);
 
         return redirect()->route('app.patients.show', $patient->id)->with('success', 'Patient updated successfully.');
+    }
+
+    public function updatePhoto(Request $request, \App\Models\Patient $patient)
+    {
+        $request->validate([
+            'photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        if ($patient->photo) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($patient->photo);
+        }
+
+        $patient->update([
+            'photo' => $request->file('photo')->store('patients', 'public'),
+        ]);
+
+        return redirect()->route('app.patients.show', $patient->id)->with('success', 'Patient photo updated.');
     }
 
     public function show(\App\Models\Patient $patient)

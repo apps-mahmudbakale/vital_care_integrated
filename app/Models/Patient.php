@@ -14,6 +14,7 @@ class Patient extends Model
 
     protected $fillable = [
         'user_id',
+        'photo',
         'branch_id',
         'hospital_no',
         'middlename',
@@ -48,6 +49,11 @@ class Patient extends Model
         'plan_valid_from' => 'date',
         'plan_valid_to'   => 'date',
     ];
+
+    public function getPhotoUrlAttribute(): ?string
+    {
+        return $this->photo ? '/storage/' . $this->photo : null;
+    }
 
     public function hmoPlan()
     {

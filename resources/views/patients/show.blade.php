@@ -19,7 +19,7 @@
                 </div>
                 <div class="user-profile-header d-flex flex-column flex-lg-row text-sm-start text-center mb-5">
                     <div class="flex-shrink-0 mt-n2 mx-sm-0 mx-auto">
-                        <img src="{{ asset('assets/img/avatars/1.png') }}" alt="user image" class="d-block h-auto ms-0 ms-sm-6 rounded-circle user-profile-img" style="width: 120px; border: 5px solid #fff;" />
+                        <img src="{{ $patient->photo_url ?? asset('assets/img/avatars/1.png') }}" alt="user image" class="d-block h-auto ms-0 ms-sm-6 rounded-circle user-profile-img" style="width: 120px; border: 5px solid #fff;" />
                     </div>
                     <div class="flex-grow-1 mt-3 mt-lg-5">
                         <div class="d-flex align-items-md-end align-items-sm-start align-items-center justify-content-md-between justify-content-start mx-5 flex-md-row flex-column gap-4">
@@ -48,6 +48,9 @@
                                     <div class="dropdown-menu dropdown-menu-end" aria-labelledby="patientActions">
                                         <a class="dropdown-item" href="{{ route('app.patients.edit', $patient->id) }}">
                                             <i class="icon-base ti tabler-edit icon-xs me-2"></i>Edit Patient
+                                        </a>
+                                        <a class="dropdown-item" href="javascript:void(0)" data-bs-toggle="modal" data-bs-target="#updatePhotoModal">
+                                            <i class="icon-base ti tabler-camera icon-xs me-2"></i>Update Photo
                                         </a>
                                         <a class="dropdown-item" href="javascript:void(0)"
                                             data-bs-toggle="modal"
@@ -1083,6 +1086,28 @@
         </div>
     </div>
 <!-- / Content -->
+
+{{-- Update Patient Photo Modal --}}
+<div class="modal fade" id="updatePhotoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form action="{{ route('app.patients.photo', $patient->id) }}" method="POST" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title">Update Patient Photo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    @include('patients._photo-capture', ['patient' => $patient, 'pcCol' => 'col-12'])
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="ti tabler-device-floppy me-1"></i> Save Photo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
 @push('scripts')
 <script>

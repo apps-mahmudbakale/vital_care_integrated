@@ -15,7 +15,7 @@
         return implode(' ', $parts);
     };
 
-    $numberToWords = function (float $amount) use ($threeDigits): string {
+    $numberToWords = function (float $amount) use ($threeDigits, $twoDigits): string {
         $naira = (int) floor($amount);
         $kobo = (int) round(($amount - $naira) * 100);
 

@@ -12,7 +12,7 @@
                 <h5 class="card-header">Patient Registration</h5>
                 <hr class="my-0">
                 <div class="card-body">
-                    <form action="{{ route('app.patients.store') }}" method="POST">
+                    <form action="{{ route('app.patients.store') }}" method="POST" enctype="multipart/form-data">
                         @csrf
                       <input type="hidden" name="temp_id" value="{{$data->id}}">
                         <div class="row g-3">
@@ -43,6 +43,7 @@
                                     </div>
                                 @endif
                             </div>
+                            @include('patients._photo-capture')
                             <div class="col-md-4">
 
                                 <label class="form-label" for="email">Email</label>
