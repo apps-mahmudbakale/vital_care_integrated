@@ -1016,17 +1016,17 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Ophthalmology Records</h5>
-                    @can('create-ophthalmology')
+                    @canany(['request-optometry', 'create-ophthalmology'])
                     <form method="POST" action="{{ route('app.ophthalmology.optometry-request.store', $patient) }}" class="d-inline">
                         @csrf
                         <button type="submit" class="btn btn-sm btn-primary">
                             <i class="ti tabler-plus me-1"></i> New Optical Exam
                         </button>
                     </form>
-                    @endcan
+                    @endcanany
                 </div>
                 <div class="card-body">
-                    @can('create-ophthalmology')
+                    @canany(['request-optometry', 'create-ophthalmology', 'read-ophthalmology'])
                     @php
                         $optometryRequests = \App\Models\OptometryRequest::where('patient_id', $patient->id)
                             ->with(['requester', 'exam', 'billing'])->latest()->get();
@@ -1075,21 +1075,26 @@
                                             </button>
                                             <div class="dropdown-menu dropdown-menu-end">
                                                 @if($req->isPending())
+                                                    @can('create-ophthalmology')
                                                     @php $examLocked = $reqBilling && ! $reqBilling->isSettled(); @endphp
                                                     @if($examLocked)
                                                         <span class="dropdown-item disabled">
                                                             <i class="ti tabler-lock me-1"></i> Take Exam
                                                         </span>
-                                                        <a class="dropdown-item" href="javascript:void(0);"
-                                                           data-url="{{ route('app.billing.payment_form', $reqBilling->bill_ref) }}"
-                                                           data-bs-toggle="modal" data-bs-target="#global-modal">
-                                                            <i class="ti tabler-credit-card me-1"></i> Take Payment
-                                                        </a>
                                                     @else
                                                         <a class="dropdown-item" href="{{ route('app.ophthalmology.optometry-request.exam', $req) }}">
                                                             <i class="ti tabler-stethoscope me-1"></i> Take Exam
                                                         </a>
                                                     @endif
+                                                    @endcan
+                                                    @if($reqBilling && ! $reqBilling->isSettled())
+                                                        <a class="dropdown-item" href="javascript:void(0);"
+                                                           data-url="{{ route('app.billing.payment_form', $reqBilling->bill_ref) }}"
+                                                           data-bs-toggle="modal" data-bs-target="#global-modal">
+                                                            <i class="ti tabler-credit-card me-1"></i> Take Payment
+                                                        </a>
+                                                    @endif
+                                                    @canany(['request-optometry', 'create-ophthalmology'])
                                                     <form method="POST" action="{{ route('app.ophthalmology.optometry-request.cancel', $req) }}"
                                                           onsubmit="return confirm('Cancel this optical exam request?');">
                                                         @csrf
@@ -1097,14 +1102,17 @@
                                                             <i class="ti tabler-x me-1"></i> Cancel Request
                                                         </button>
                                                     </form>
+                                                    @endcanany
                                                 @endif
                                                 @if($req->isCompleted() && $req->exam)
+                                                    @can('read-ophthalmology')
                                                     <a class="dropdown-item" href="{{ route('app.ophthalmology.show', $req->exam) }}">
                                                         <i class="ti tabler-eye me-1"></i> View Exam
                                                     </a>
                                                     <a class="dropdown-item" href="{{ route('app.ophthalmology.show', $req->exam) }}?print=1" target="_blank">
                                                         <i class="ti tabler-printer me-1"></i> Print Exam
                                                     </a>
+                                                    @endcan
                                                 @endif
                                             </div>
                                         </div>
@@ -1121,7 +1129,8 @@
                         </table>
                     </div>
                     <hr>
-                    @endcan
+                    @endcanany
+                    @can('read-ophthalmology')
                     <h6 class="mb-3">Ophthalmology Records</h6>
                     <div class="table-responsive text-nowrap">
                         <table class="table table-hover">
@@ -1168,6 +1177,7 @@
                             </tbody>
                         </table>
                     </div>
+                    @endcan
                 </div>
             </div>
         </div>

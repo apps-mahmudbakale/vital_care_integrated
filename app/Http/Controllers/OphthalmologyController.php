@@ -18,12 +18,14 @@ class OphthalmologyController extends Controller
 {
     public function index()
     {
+        abort_unless(auth()->user()->can('read-ophthalmology'), 403);
         $records = OphthalmologyRecord::with(['patient', 'user'])->latest()->paginate(20);
         return view('ophthalmology.index', compact('records'));
     }
 
     public function create(Request $request)
     {
+        abort_unless(auth()->user()->can('create-ophthalmology'), 403);
         $procedures = OphthalmologyProcedure::where('is_active', true)->get();
         $patient = $request->filled('patient_id') ? Patient::find($request->patient_id) : null;
         return view('ophthalmology.create', compact('procedures', 'patient'));
@@ -31,6 +33,7 @@ class OphthalmologyController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless(auth()->user()->can('create-ophthalmology'), 403);
         $validated = $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'visit_date' => 'required|date',
@@ -103,12 +106,14 @@ class OphthalmologyController extends Controller
 
     public function show(OphthalmologyRecord $ophthalmology)
     {
+        abort_unless(auth()->user()->can('read-ophthalmology'), 403);
         $ophthalmology->load(['patient', 'user', 'proceduresPerformed.procedure', 'prescriptions']);
         return view('ophthalmology.show', compact('ophthalmology'));
     }
 
     public function edit(OphthalmologyRecord $ophthalmology)
     {
+        abort_unless(auth()->user()->can('update-ophthalmology'), 403);
         $procedures = OphthalmologyProcedure::where('is_active', true)->get();
         $ophthalmology->load(['proceduresPerformed', 'prescriptions']);
         return view('ophthalmology.edit', compact('ophthalmology', 'procedures'));
@@ -116,6 +121,7 @@ class OphthalmologyController extends Controller
 
     public function update(Request $request, OphthalmologyRecord $ophthalmology)
     {
+        abort_unless(auth()->user()->can('update-ophthalmology'), 403);
         $validated = $request->validate([
             'visit_date' => 'required|date',
             'chief_complaint' => 'nullable|string',
@@ -153,6 +159,7 @@ class OphthalmologyController extends Controller
 
     public function destroy(OphthalmologyRecord $ophthalmology)
     {
+        abort_unless(auth()->user()->can('delete-ophthalmology'), 403);
         $ophthalmology->delete();
         return redirect()->route('app.ophthalmology.index')
             ->with('success', 'Ophthalmology record deleted successfully.');
@@ -164,7 +171,7 @@ class OphthalmologyController extends Controller
      */
     public function optometryExam(Patient $patient)
     {
-        abort_unless(auth()->user()->can('create-ophthalmology'), 403);
+        abort_unless(auth()->user()->can('request-optometry'), 403);
 
         return redirect(route('app.patients.show', $patient) . '#ophthalmology');
     }
@@ -174,7 +181,7 @@ class OphthalmologyController extends Controller
      */
     public function storeOptometryRequest(Patient $patient)
     {
-        abort_unless(auth()->user()->can('create-ophthalmology'), 403);
+        abort_unless(auth()->user()->can('request-optometry'), 403);
 
         $request = OptometryRequest::create([
             'patient_id' => $patient->id,
@@ -227,7 +234,7 @@ class OphthalmologyController extends Controller
      */
     public function cancelOptometryRequest(OptometryRequest $optometryRequest)
     {
-        abort_unless(auth()->user()->can('create-ophthalmology'), 403);
+        abort_unless(auth()->user()->can('request-optometry'), 403);
 
         if (! $optometryRequest->isPending()) {
             return redirect()->back()->with('error', 'Only pending requests can be cancelled.');

@@ -40,6 +40,9 @@ class UsersList extends Component
             ->whereDoesntHave('roles', function ($query) {
                 $query->where('name', 'patient');
             })
+            // Patient portal accounts have no role assigned — exclude anyone
+            // with a patient profile so only staff appear in this list.
+            ->whereDoesntHave('patient')
             ->when($this->search, function ($query) {
                 $query->where(function ($q) {
                     $q->where('firstname', 'like', '%' . $this->search . '%')

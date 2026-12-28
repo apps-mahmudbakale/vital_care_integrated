@@ -148,11 +148,11 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::resource('appointments', \App\Http\Controllers\AppointmentController::class);
     Route::get('appointments-events', [\App\Http\Controllers\AppointmentController::class, 'events'])->name('appointments.events');
     Route::get('vitals/create/{patient}', [\App\Http\Controllers\VitalsController::class, 'create'])->name('vitals.create');
-    Route::get('checkins/complaint/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'complaint'])->name('checkins.complaint');
-    Route::get('checkins/view/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'viewChart'])->name('checkins.view');
+    Route::get('checkins/complaint/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'complaint'])->name('checkins.complaint')->middleware('permission:chart-patients');
+    Route::get('checkins/view/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'viewChart'])->name('checkins.view')->middleware('permission:chart-patients');
     Route::post('checkins/charting/{checkIn}', [\App\Http\Controllers\CheckInController::class, 'storeCharting'])->name('checkins.charting.store')->middleware('permission:chart-patients');
     Route::get('checkins/charting/drugs/{store}', [\App\Http\Controllers\CheckInController::class, 'getDrugsByStore'])->name('checkins.charting.drugs');
-    Route::get('checkins/{checkIn}/print', [\App\Http\Controllers\CheckInController::class, 'printChart'])->name('checkins.print');
+    Route::get('checkins/{checkIn}/print', [\App\Http\Controllers\CheckInController::class, 'printChart'])->name('checkins.print')->middleware('permission:chart-patients');
     Route::get('allergies/create/{patient}', [\App\Http\Controllers\AllergyController::class, 'create'])->name('allergies.create');
     Route::get('allergies/edit/{allergy}', [\App\Http\Controllers\AllergyController::class, 'edit'])->name('allergies.edit');
     Route::delete('allergies/{allergy}', [\App\Http\Controllers\AllergyController::class, 'destroy'])->name('allergies.destroy')->middleware('permission:chart-patients');
@@ -350,10 +350,10 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::resource('dental', \App\Http\Controllers\DentalController::class);
 
     // Ophthalmology Module
-    Route::get('patients/{patient}/optometry-exam', [\App\Http\Controllers\OphthalmologyController::class, 'optometryExam'])->name('ophthalmology.optometry-exam')->middleware('permission:create-ophthalmology');
-    Route::post('patients/{patient}/optometry-requests', [\App\Http\Controllers\OphthalmologyController::class, 'storeOptometryRequest'])->name('ophthalmology.optometry-request.store')->middleware('permission:create-ophthalmology');
+    Route::get('patients/{patient}/optometry-exam', [\App\Http\Controllers\OphthalmologyController::class, 'optometryExam'])->name('ophthalmology.optometry-exam')->middleware('permission:request-optometry');
+    Route::post('patients/{patient}/optometry-requests', [\App\Http\Controllers\OphthalmologyController::class, 'storeOptometryRequest'])->name('ophthalmology.optometry-request.store')->middleware('permission:request-optometry');
     Route::get('optometry-requests/{optometryRequest}/exam', [\App\Http\Controllers\OphthalmologyController::class, 'takeOptometryExam'])->name('ophthalmology.optometry-request.exam')->middleware('permission:create-ophthalmology');
-    Route::post('optometry-requests/{optometryRequest}/cancel', [\App\Http\Controllers\OphthalmologyController::class, 'cancelOptometryRequest'])->name('ophthalmology.optometry-request.cancel')->middleware('permission:create-ophthalmology');
+    Route::post('optometry-requests/{optometryRequest}/cancel', [\App\Http\Controllers\OphthalmologyController::class, 'cancelOptometryRequest'])->name('ophthalmology.optometry-request.cancel')->middleware('permission:request-optometry');
     Route::post('checkins/{checkIn}/ophthalmology', [\App\Http\Controllers\OphthalmologyController::class, 'storeForCheckIn'])->name('ophthalmology.checkin.store')->middleware('permission:create-ophthalmology');
     Route::resource('ophthalmology', \App\Http\Controllers\OphthalmologyController::class);
 
