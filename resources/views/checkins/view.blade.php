@@ -42,7 +42,12 @@
         </li>
         <li class="nav-item">
             <button class="nav-link" data-bs-toggle="tab" data-bs-target="#vc-complaint" type="button">
-                <i class="ti tabler-notes me-1"></i> Complaint
+                <i class="ti tabler-history me-1"></i> Medical History
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#vc-findings" type="button">
+                <i class="ti tabler-search me-1"></i> Findings
             </button>
         </li>
         <li class="nav-item">
@@ -98,15 +103,27 @@
             @endif
         </div>
 
-        {{-- Complaint --}}
+        {{-- Medical History --}}
         <div class="tab-pane fade" id="vc-complaint">
-            <h6 class="fw-bold mb-2">Presenting Complaint</h6>
+            <h6 class="fw-bold mb-2">Medical History</h6>
             @if($checkIn->presenting_complaint)
                 <div class="border rounded p-3 bg-light">
                     {!! $checkIn->presenting_complaint->toHtml() !!}
                 </div>
             @else
-                <p class="text-muted">No complaint recorded.</p>
+                <p class="text-muted">No medical history recorded.</p>
+            @endif
+        </div>
+
+        {{-- Findings --}}
+        <div class="tab-pane fade" id="vc-findings">
+            <h6 class="fw-bold mb-2">Examination Findings</h6>
+            @if($checkIn->findings)
+                <div class="border rounded p-3 bg-light">
+                    {!! $checkIn->findings->toHtml() !!}
+                </div>
+            @else
+                <p class="text-muted">No findings recorded.</p>
             @endif
         </div>
 
