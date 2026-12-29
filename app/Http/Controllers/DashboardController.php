@@ -60,19 +60,24 @@ class DashboardController extends Controller
             return view('radiologist-dashboard', compact('radiologistProfile', 'risStats', 'assignedOrders'));
         }
 
-        $stats = [
-            'patients_total'     => \App\Models\Patient::count(),
-            'patients_today'     => \App\Models\Patient::whereDate('created_at', $today)->count(),
-            'checkins_today'     => \App\Models\CheckIn::whereDate('created_at', $today)->count(),
-            'admissions_active'  => \App\Models\Admission::where('status', 'admitted')->count(),
-            'lab_pending'        => \App\Models\LabRequest::whereNull('specimen_received_at')->count(),
-            'radiology_pending'  => \App\Models\RadiologyRequest::where('status', 'pending')->count(),
-            'drug_pending'       => \App\Models\DrugRequest::where('status', 'pending')->count(),
+        $dayStart = now()->startOfDay();
+        $dayEnd = now()->endOfDay();
 
-            'drug_done'          => \App\Models\DrugRequest::where('status', 'done')->count(),
-            'revenue_today'      => \App\Models\Payment::whereDate('created_at', $today)->sum('paying_amount'),
-            'revenue_month'      => \App\Models\Payment::where('created_at', '>=', $thisMonth)->sum('paying_amount'),
-        ];
+        $stats = \Illuminate\Support\Facades\Cache::remember('dashboard.stats.'.($today ?? now()->toDateString()), 60, function () use ($today, $thisMonth, $dayStart, $dayEnd) {
+            return [
+                'patients_total'     => \App\Models\Patient::count(),
+                'patients_today'     => \App\Models\Patient::whereBetween('created_at', [$dayStart, $dayEnd])->count(),
+                'checkins_today'     => \App\Models\CheckIn::whereBetween('created_at', [$dayStart, $dayEnd])->count(),
+                'admissions_active'  => \App\Models\Admission::where('status', 'admitted')->count(),
+                'lab_pending'        => \App\Models\LabRequest::whereNull('specimen_received_at')->count(),
+                'radiology_pending'  => \App\Models\RadiologyRequest::where('status', 'pending')->count(),
+                'drug_pending'       => \App\Models\DrugRequest::where('status', 'pending')->count(),
+
+                'drug_done'          => \App\Models\DrugRequest::where('status', 'done')->count(),
+                'revenue_today'      => \App\Models\Payment::whereBetween('created_at', [$dayStart, $dayEnd])->sum('paying_amount'),
+                'revenue_month'      => \App\Models\Payment::where('created_at', '>=', $thisMonth)->sum('paying_amount'),
+            ];
+        });
 
         // Recent check-ins
         // A patient can be registered in a different branch than the check-in, so
@@ -87,15 +92,24 @@ class DashboardController extends Controller
             ->limit(8)
             ->get();
 
-        // Monthly revenue for chart (last 6 months)
-        $monthlyRevenue = [];
+        // Monthly revenue for chart (last 6 months) — range queries so the
+        // created_at index is used (whereYear/whereMonth wrap the column and
+        // force a full scan).
+        $monthlyRevenue = \Illuminate\Support\Facades\Cache::remember('dashboard.monthly_revenue', 300, function () {
+            $values = [];
+            for ($i = 5; $i >= 0; $i--) {
+                $month = now()->subMonths($i);
+                $values[] = (float) \App\Models\Payment::whereBetween('created_at', [
+                    $month->copy()->startOfMonth(),
+                    $month->copy()->endOfMonth(),
+                ])->sum('paying_amount');
+            }
+            return $values;
+        });
+
         $monthLabels = [];
         for ($i = 5; $i >= 0; $i--) {
-            $month = now()->subMonths($i);
-            $monthLabels[] = $month->format('M');
-            $monthlyRevenue[] = (float) \App\Models\Payment::whereYear('created_at', $month->year)
-                ->whereMonth('created_at', $month->month)
-                ->sum('paying_amount');
+            $monthLabels[] = now()->subMonths($i)->format('M');
         }
 
         $activeBranch = \App\Models\Branch::find(session('active_branch_id'));
