@@ -282,6 +282,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
         Route::get('/billing/cancelled/{billing}', [\App\Http\Controllers\ReportController::class, 'cancelledBillDetails'])->name('billing.cancelled.details');
         Route::get('/billing/cancelled/{billing}/print', [\App\Http\Controllers\ReportController::class, 'cancelledBillPrint'])->name('billing.cancelled.print');
         Route::get('/billing/enrollees', [\App\Http\Controllers\ReportController::class, 'enrollees'])->name('billing.enrollees');
+        Route::get('/billing/enrollees/{plan}/modal', [\App\Http\Controllers\ReportController::class, 'enrolleeModal'])->name('billing.enrollees.modal');
         // Phase 5 specialty reports still require the owning module permission
         // in addition to read-report; the controller repeats the gate.
         Route::get('/dental', [\App\Http\Controllers\ReportController::class, 'dental'])->name('dental')->middleware('permission:read-dental');

@@ -833,6 +833,42 @@ class ReportController extends Controller
         ]));
     }
 
+    public function enrolleeModal(Request $request, int $plan)
+    {
+        $planModel = HmoPlan::with('hmoGroup')->findOrFail($plan);
+        $filter = ReportFilter::fromRequest($request);
+
+        $query = Patient::query()
+            ->join('hmo_plans', 'patients.hmo_plan_id', '=', 'hmo_plans.id')
+            ->leftJoin('users', 'patients.user_id', '=', 'users.id')
+            ->leftJoin('branches', 'patients.branch_id', '=', 'branches.id')
+            ->where('patients.hmo_plan_id', $plan)
+            ->select([
+                'patients.id',
+                'patients.hospital_no',
+                'patients.member_no',
+                'patients.dependent',
+                'patients.plan_valid_from',
+                'patients.plan_valid_to',
+                'branches.name as branch_name',
+                'users.firstname',
+                'users.lastname',
+            ])
+            ->orderBy('users.lastname')
+            ->orderBy('users.firstname');
+
+        if ($request->filled('dependent')) {
+            $query->whereRaw("LOWER(COALESCE(patients.dependent, 'no')) = ?", [strtolower($request->input('dependent'))]);
+        }
+
+        $filter->applyBranchScope($query, 'patients.branch_id');
+
+        return view('reports.enrollees-modal', [
+            'plan' => $planModel,
+            'enrollees' => $query->paginate(50)->withQueryString(),
+        ]);
+    }
+
     public function dental(Request $request)
     {
         $this->authorize('read-dental');

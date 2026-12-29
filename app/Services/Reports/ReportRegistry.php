@@ -1126,6 +1126,13 @@ final class ReportRegistry
                         ->orderBy('hmo_groups.name')
                         ->orderBy('hmo_plans.name')
                         ->get(),
+                    'group_plans' => (clone $base)
+                        ->selectRaw('hmo_groups.id as hmo_id, hmo_groups.name as hmo_name, hmo_plans.id as plan_id, hmo_plans.name as plan_name, COUNT(*) as enrollees')
+                        ->selectRaw("SUM(CASE WHEN LOWER(COALESCE(patients.dependent, 'no')) = 'yes' THEN 1 ELSE 0 END) as dependents")
+                        ->groupBy('hmo_groups.id', 'hmo_groups.name', 'hmo_plans.id', 'hmo_plans.name')
+                        ->orderBy('hmo_groups.name')
+                        ->orderBy('hmo_plans.name')
+                        ->get(),
                     'hmo_groups' => (clone $base)
                         ->selectRaw('hmo_groups.id as id, hmo_groups.name as name, COUNT(*) as count')
                         ->groupBy('hmo_groups.id', 'hmo_groups.name')
