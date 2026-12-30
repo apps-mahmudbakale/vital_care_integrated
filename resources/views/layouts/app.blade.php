@@ -50,6 +50,58 @@
     <link rel="stylesheet" href="{{ asset('assets/vendor/libs/typeahead-js/typeahead.css') }}" />
     <link href="{{ asset('libs/summernote/summernote.css') }}" rel="stylesheet">
 
+    <style>
+        /* Sortable-column arrows for Livewire DataTable headers.
+           Mirrors datatables.bootstrap5.css but without requiring table.dataTable. */
+        thead > tr > th.dt-orderable-asc span.dt-column-order:before,
+        thead > tr > th.dt-ordering-asc span.dt-column-order:before {
+            position: absolute;
+            display: block;
+            bottom: 50%;
+            content: "▲";
+            content: "▲"/"";
+        }
+        thead > tr > th.dt-orderable-desc span.dt-column-order:after,
+        thead > tr > th.dt-ordering-desc span.dt-column-order:after {
+            position: absolute;
+            display: block;
+            top: 50%;
+            content: "▼";
+            content: "▼"/"";
+        }
+        thead > tr > th.dt-orderable-asc,
+        thead > tr > th.dt-orderable-desc,
+        thead > tr > th.dt-ordering-asc,
+        thead > tr > th.dt-ordering-desc {
+            position: relative;
+            padding-right: 30px;
+        }
+        thead > tr > th.dt-orderable-asc span.dt-column-order,
+        thead > tr > th.dt-orderable-desc span.dt-column-order,
+        thead > tr > th.dt-ordering-asc span.dt-column-order,
+        thead > tr > th.dt-ordering-desc span.dt-column-order {
+            position: absolute;
+            right: 12px;
+            top: 0;
+            bottom: 0;
+            width: 12px;
+        }
+        thead > tr > th.dt-orderable-asc span.dt-column-order:before,
+        thead > tr > th.dt-orderable-asc span.dt-column-order:after,
+        thead > tr > th.dt-orderable-desc span.dt-column-order:before,
+        thead > tr > th.dt-orderable-desc span.dt-column-order:after,
+        thead > tr > th.dt-ordering-asc span.dt-column-order:before,
+        thead > tr > th.dt-ordering-asc span.dt-column-order:after,
+        thead > tr > th.dt-ordering-desc span.dt-column-order:before,
+        thead > tr > th.dt-ordering-desc span.dt-column-order:after {
+            font-size: 0.75em;
+            color: var(--bs-heading-color, #566a7f);
+        }
+        thead .dt-column-title[role="button"] {
+            cursor: pointer;
+        }
+    </style>
+
     <!-- Page CSS -->
     @stack('css')
 

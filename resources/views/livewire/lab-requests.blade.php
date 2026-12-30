@@ -12,22 +12,22 @@
         <div class="card-header border-bottom">
             <ul class="nav nav-tabs" role="tablist">
                 <li class="nav-item">
-                    <a class="nav-link {{ $status === 'pending' ? 'active' : '' }}" wire:click="$set('status', 'pending')" href="javascript:void(0)">
+                    <a class="nav-link {{ $status === 'pending' ? 'active' : '' }}" wire:click="setStatus('pending')" href="javascript:void(0)">
                         <i class="ti tabler-clock me-1"></i> Pending
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ $status === 'received_specimen' ? 'active' : '' }}" wire:click="$set('status', 'received_specimen')" href="javascript:void(0)">
+                    <a class="nav-link {{ $status === 'received_specimen' ? 'active' : '' }}" wire:click="setStatus('received_specimen')" href="javascript:void(0)">
                         <i class="ti tabler-test-pipe me-1"></i> Received Specimen
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ $status === 'awaiting_approval' ? 'active' : '' }}" wire:click="$set('status', 'awaiting_approval')" href="javascript:void(0)">
+                    <a class="nav-link {{ $status === 'awaiting_approval' ? 'active' : '' }}" wire:click="setStatus('awaiting_approval')" href="javascript:void(0)">
                         <i class="ti tabler-alert-circle me-1"></i> Awaiting Approval
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ $status === 'approved' ? 'active' : '' }}" wire:click="$set('status', 'approved')" href="javascript:void(0)">
+                    <a class="nav-link {{ $status === 'approved' ? 'active' : '' }}" wire:click="setStatus('approved')" href="javascript:void(0)">
                         <i class="ti tabler-circle-check me-1"></i> Approved Result
                     </a>
                 </li>
@@ -37,14 +37,19 @@
         <!-- Filters -->
         <div class="card-body">
             <div class="row g-3 align-items-end">
-                <div class="col-md-4" wire:ignore>
+                <div class="col-md-3" wire:ignore>
                     <label class="form-label">Search Patient</label>
                     <select id="patient-select" class="form-select select2" data-placeholder="Select a patient">
                         <option value=""></option>
                         @foreach($patients as $patient)
-                        <option value="{{ $patient->id }}">{{ $patient->user->FullName() }} ({{ $patient->hospital_no }})</option>
+                        <option value="{{ $patient->id }}">{{ $patient->user?->FullName() ?? 'Unknown' }} ({{ $patient->hospital_no }})</option>
                         @endforeach
                     </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="lr-search">Search</label>
+                    <input type="text" id="lr-search" wire:model.live.debounce.400ms="search"
+                           class="form-control" placeholder="Name, hospital no or test...">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">Priority</label>
@@ -55,12 +60,21 @@
                         <option value="Emergency">Emergency</option>
                     </select>
                 </div>
-                <div class="col-md-6">
-                    <button type="button" wire:click="$refresh" class="btn btn-primary me-2">
-                        <i class="icon-base ti tabler-refresh me-1"></i> Refresh
+                <div class="col-md-2">
+                    <label class="form-label" for="lr-per-page">Per Page</label>
+                    <select id="lr-per-page" wire:model.live="perPage" class="form-select">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="button" wire:click="$refresh" class="btn btn-sm btn-primary me-1">
+                        <i class="icon-base ti tabler-refresh"></i>
                     </button>
-                    <button type="button" wire:click="resetFilters" class="btn btn-label-secondary">
-                        <i class="icon-base ti tabler-x me-1"></i> Clear Filters
+                    <button type="button" wire:click="resetFilters" class="btn btn-sm btn-label-secondary">
+                        <i class="icon-base ti tabler-x"></i> Clear
                     </button>
                 </div>
             </div>
@@ -81,10 +95,22 @@
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>Date</th>
-                        <th>Patient</th>
-                        <th>Test Name</th>
-                        <th>Priority</th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'created_at' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('created_at')">Date</span>
+                            <span class="dt-column-order"></span>
+                        </th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'patient_name' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('patient_name')">Patient</span>
+                            <span class="dt-column-order"></span>
+                        </th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'test_name' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('test_name')">Test Name</span>
+                            <span class="dt-column-order"></span>
+                        </th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'priority' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('priority')">Priority</span>
+                            <span class="dt-column-order"></span>
+                        </th>
                         <th>Status</th>
                         <th>Specimen</th>
                         <th>Requested By</th>
@@ -97,10 +123,10 @@
                         <td>{{ $request->created_at->format('d M Y H:i') }}</td>
                         <td>
                             <a href="{{ route('app.patients.show', $request->patient_id) }}" class="fw-medium text-primary">
-                                {{ $request->patient->user->firstname }} {{ $request->patient->user->lastname }}
+                                {{ $request->patient?->user?->firstname }} {{ $request->patient?->user?->lastname }}
                             </a>
                         </td>
-                        <td>{{ $request->test->name }}</td>
+                        <td>{{ $request->test?->name ?? '—' }}</td>
                         <td>
                             <span class="badge bg-label-{{ $request->priority == 'Emergency' ? 'danger' : ($request->priority == 'Urgent' ? 'warning' : 'primary') }}">
                                 {{ $request->priority }}
@@ -122,7 +148,7 @@
                                 </span>
                             @endif
                         </td>
-                        <td>{{ $request->user->firstname }} {{ $request->user->lastname }}</td>
+                        <td>{{ $request->user?->firstname }} {{ $request->user?->lastname }}</td>
                         <td>
                             <div class="dropdown">
                                 <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
@@ -195,7 +221,10 @@
                 </tbody>
             </table>
         </div>
-        <div class="card-footer px-3 py-2">
+        <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="text-muted small">
+                Showing {{ $labRequests->firstItem() ?? 0 }} to {{ $labRequests->lastItem() ?? 0 }} of {{ $labRequests->total() }} entries
+            </div>
             {{ $labRequests->links() }}
         </div>
     </div>
@@ -358,7 +387,7 @@
                         <select id="new-lab-patient-select" style="width:100%">
                             <option value=""></option>
                             @foreach($patients as $patient)
-                                <option value="{{ $patient->id }}">{{ $patient->user->FullName() }} ({{ $patient->hospital_no }})</option>
+                                <option value="{{ $patient->id }}">{{ $patient->user?->FullName() ?? 'Unknown' }} ({{ $patient->hospital_no }})</option>
                             @endforeach
                         </select>
                         @error('newRequestPatientId') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
@@ -468,3 +497,33 @@
             </div>
         </div>
     </div>
+
+@script
+<script>
+    // Persist the selected status tab in the URL hash (no query params) so
+    // refresh and browser back/forward restore it.
+    (() => {
+        const VALID_STATUSES = ['pending', 'received_specimen', 'awaiting_approval', 'approved'];
+
+        const syncStatusFromHash = () => {
+            const hash = window.location.hash.replace('#', '');
+            if (VALID_STATUSES.includes(hash) && hash !== $wire.get('status')) {
+                $wire.call('setStatus', hash);
+            }
+        };
+
+        $wire.on('lab-status-changed', () => {
+            const status = $wire.get('status');
+            if (window.location.hash !== '#' + status) {
+                history.pushState(null, '', '#' + status);
+            }
+        });
+
+        window.addEventListener('hashchange', syncStatusFromHash);
+        window.addEventListener('popstate', syncStatusFromHash);
+
+        syncStatusFromHash();
+    })();
+</script>
+@endscript
+</div>

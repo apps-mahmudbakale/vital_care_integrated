@@ -147,22 +147,14 @@
                         <thead>
                             <tr>
                                 <th>Patient</th>
-                                <th>
-                                    <span class="dt-column-title" role="button" wire:click="setSortBy('start_at')" style="cursor:pointer">
-                                        Timing
-                                        @if($sortBy === 'start_at')
-                                            <i class="ti ti-{{ $sortDirection === 'asc' ? 'arrow-up' : 'arrow-down' }}"></i>
-                                        @endif
-                                    </span>
+                                <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'start_at' ? 'dt-ordering-' . $sortDirection : '' }}">
+                                    <span class="dt-column-title" role="button" wire:click="setSortBy('start_at')">Timing</span>
+                                    <span class="dt-column-order"></span>
                                 </th>
                                 <th>Details</th>
-                                <th>
-                                    <span class="dt-column-title" role="button" wire:click="setSortBy('status')" style="cursor:pointer">
-                                        Status
-                                        @if($sortBy === 'status')
-                                            <i class="ti ti-{{ $sortDirection === 'asc' ? 'arrow-up' : 'arrow-down' }}"></i>
-                                        @endif
-                                    </span>
+                                <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'status' ? 'dt-ordering-' . $sortDirection : '' }}">
+                                    <span class="dt-column-title" role="button" wire:click="setSortBy('status')">Status</span>
+                                    <span class="dt-column-order"></span>
                                 </th>
                                 <th class="text-end">Actions</th>
                             </tr>
