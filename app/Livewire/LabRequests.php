@@ -2,15 +2,22 @@
 
 namespace App\Livewire;
 
-use Livewire\Component;
-use Livewire\WithPagination;
 use App\Models\LabRequest;
 use App\Services\ServiceRequestHandler;
+use Illuminate\Database\Eloquent\Builder;
 
-class LabRequests extends Base
+class LabRequests extends DataTable
 {
-    use WithPagination;
+    public const STATUSES = ['pending', 'received_specimen', 'awaiting_approval', 'approved'];
 
+    public function setStatus(string $status): void
+    {
+        if (in_array($status, self::STATUSES, true) && $this->status !== $status) {
+            $this->status = $status;
+            $this->resetPage();
+            $this->dispatch('lab-status-changed');
+        }
+    }
 
     public $patientId;
     public $categoryId;
@@ -18,7 +25,6 @@ class LabRequests extends Base
     public $endDate;
     public $status = 'pending';
     public $priority;
-    public $perPage = 10;
 
     public $selectedRequestId;
     public $findings;
@@ -157,23 +163,24 @@ class LabRequests extends Base
         $this->reset(['selectedRequestId', 'findings']);
     }
 
-    public function updating($field)
+    public function updated($property): void
     {
-        if (in_array($field, ['status', 'priority', 'patientId', 'categoryId', 'startDate', 'endDate'])) {
+        parent::updated($property);
+
+        if (in_array($property, ['patientId', 'categoryId', 'startDate', 'endDate', 'priority'], true)) {
             $this->resetPage();
         }
     }
 
     public function resetFilters()
     {
-        $this->reset(['patientId', 'categoryId', 'startDate', 'endDate', 'priority']);
+        $this->reset(['patientId', 'categoryId', 'startDate', 'endDate', 'priority', 'search']);
         $this->dispatch('filtersReset');
     }
 
-    public function render()
+    protected function query(): Builder
     {
-        $patients = \App\Models\Patient::with('user')->get();
-        $query = LabRequest::query()
+        return LabRequest::query()
             ->with(['patient.user', 'test', 'user', 'result'])
             ->when(auth()->user()->hasRole('patient'), function ($query) {
                 $query->whereHas('patient', function ($q) {
@@ -181,42 +188,91 @@ class LabRequests extends Base
                 });
             })
             ->when($this->patientId, function ($query) {
-                $query->where('patient_id', $this->patientId);
+                $query->where('lab_requests.patient_id', $this->patientId);
             })
             ->when($this->priority, function ($query) {
-                $query->where('priority', $this->priority);
+                $query->where('lab_requests.priority', $this->priority);
             })
             ->when($this->categoryId, function ($query) {
-                $query->where('category_id', $this->categoryId);
+                $query->where('lab_requests.category_id', $this->categoryId);
             })
             ->when($this->startDate && $this->endDate, function ($query) {
-                $query->whereBetween('created_at', [$this->startDate, $this->endDate]);
+                $query->whereBetween('lab_requests.created_at', [$this->startDate, $this->endDate]);
+            })
+            ->when($this->status === 'pending', function ($query) {
+                $query->whereNull('lab_requests.specimen_received_at');
+            })
+            ->when($this->status === 'received_specimen', function ($query) {
+                $query->whereNotNull('lab_requests.specimen_received_at')
+                      ->doesntHave('result');
+            })
+            ->when($this->status === 'awaiting_approval', function ($query) {
+                $query->whereHas('result', function ($q) {
+                    $q->where('is_approved', false);
+                });
+            })
+            ->when($this->status === 'approved', function ($query) {
+                $query->whereHas('result', function ($q) {
+                    $q->where('is_approved', true);
+                });
             });
+    }
 
-        // Tab-based filtering
-        if ($this->status === 'pending') {
-            // Waiting for specimen collection
-            $query->whereNull('specimen_received_at');
-        } elseif ($this->status === 'received_specimen') {
-            // Specimen received, no result entered yet
-            $query->whereNotNull('specimen_received_at')
-                  ->doesntHave('result');
-        } elseif ($this->status === 'awaiting_approval') {
-            // Result entered but not yet approved
-            $query->whereHas('result', function ($q) {
-                $q->where('is_approved', false);
-            });
-        } elseif ($this->status === 'approved') {
-            // Result approved
-            $query->whereHas('result', function ($q) {
-                $q->where('is_approved', true);
-            });
+    protected function applySearch(Builder $query): void
+    {
+        if (! $this->search) {
+            return;
         }
 
-        $labRequests = $query->latest()->paginate($this->perPage);
+        $query->where(function ($q) {
+            $q->whereHas('patient.user', function ($uq) {
+                $uq->where('firstname', 'like', "%{$this->search}%")
+                    ->orWhere('lastname', 'like', "%{$this->search}%");
+            })->orWhereHas('patient', function ($pq) {
+                $pq->where('hospital_no', 'like', "%{$this->search}%");
+            })->orWhereHas('test', function ($tq) {
+                $tq->where('name', 'like', "%{$this->search}%");
+            });
+        });
+    }
 
-        $labTests = \App\Models\LabTest::orderBy('name')->get();
+    protected function searchableColumns(): array
+    {
+        return [];
+    }
 
-        return view('livewire.lab-requests', compact('labRequests', 'patients', 'labTests'));
+    protected function allowedSortColumns(): array
+    {
+        return ['created_at', 'priority', 'patient_name', 'test_name'];
+    }
+
+    protected function applySort(Builder $query): void
+    {
+        $dir = $this->sortDirection;
+
+        match ($this->sortBy) {
+            'patient_name' => $query
+                ->select('lab_requests.*')
+                ->leftJoin('patients', 'patients.id', '=', 'lab_requests.patient_id')
+                ->leftJoin('users', 'users.id', '=', 'patients.user_id')
+                ->orderBy('users.lastname', $dir)
+                ->orderBy('users.firstname', $dir)
+                ->orderBy('lab_requests.id', $dir),
+            'test_name' => $query
+                ->select('lab_requests.*')
+                ->leftJoin('lab_tests', 'lab_tests.id', '=', 'lab_requests.test_id')
+                ->orderBy('lab_tests.name', $dir)
+                ->orderBy('lab_requests.id', $dir),
+            default => parent::applySort($query),
+        };
+    }
+
+    public function render()
+    {
+        return view('livewire.lab-requests', [
+            'labRequests' => $this->rows(),
+            'patients'    => \App\Models\Patient::with('user')->get(),
+            'labTests'    => \App\Models\LabTest::orderBy('name')->get(),
+        ]);
     }
 }

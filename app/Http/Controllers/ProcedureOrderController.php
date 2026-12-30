@@ -10,32 +10,9 @@ use App\Models\Billing;
 
 class ProcedureOrderController extends Controller
 {
-    public function index(Request $request)
+    public function index()
     {
-        $status = $request->get('status', 'pending');
-        $search = $request->get('search', '');
-        $procedure_id = $request->get('procedure_id', '');
-
-        $query = ProcedureOrder::with(['patient.user', 'procedure', 'user'])
-            ->where('status', $status);
-
-        if ($search) {
-            $query->whereHas('patient.user', function($q) use ($search) {
-                $q->where('firstname', 'like', "%{$search}%")
-                  ->orWhere('lastname', 'like', "%{$search}%");
-            })->orWhereHas('patient', function($q) use ($search) {
-                $q->where('hospital_no', 'like', "%{$search}%");
-            });
-        }
-
-        if ($procedure_id) {
-            $query->where('procedure_id', $procedure_id);
-        }
-
-        $procedureOrders = $query->latest()->paginate(20);
-        $procedures = Procedure::all();
-
-        return view('procedure-orders.index', compact('procedureOrders', 'status', 'search', 'procedure_id', 'procedures'));
+        return view('procedure-orders.index');
     }
 
     public function create(Patient $patient)

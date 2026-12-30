@@ -1,4 +1,7 @@
-<div id="drug-requests-root">
+<div id="drug-requests-root" class="position-relative" wire:loading.class="opacity-50" style="transition:opacity .15s ease">
+    <div wire:loading class="position-absolute top-50 start-50 translate-middle" style="z-index:20">
+        <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
+    </div>
     <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h4 class="mb-0">Pharmacy Requests</h4>

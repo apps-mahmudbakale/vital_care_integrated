@@ -1,63 +1,106 @@
 <div class="card-body">
-
-    <form method="GET" data-admission-tab-filter="discharged" class="row g-3 mb-4">
-        <div class="col-md-4">
+    {{-- Filters --}}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <label class="form-label" for="discharged-search">Search</label>
+            <input type="text" id="discharged-search" wire:model.live.debounce.400ms="search"
+                   class="form-control" placeholder="Patient name or hospital no...">
+        </div>
+        <div class="col-md-3">
             <label class="form-label" for="discharged-patient-filter">Filter By Patient</label>
-            <select id="discharged-patient-filter"
-                    name="patient_id"
-                    class="form-select select2-admission-filter"
-                    data-placeholder="Search patient...">
-                <option value=""></option>
+            <select id="discharged-patient-filter" wire:model.live="patient_id" class="form-select">
+                <option value="">All Patients</option>
                 @foreach($admissionPatients as $patient)
-                    <option value="{{ $patient->id }}"
-                        @selected((string) $patientId === (string) $patient->id)>
+                    <option value="{{ $patient->id }}">
                         {{ $patient->user?->FullName() ?? 'Unknown patient' }} — {{ $patient->hospital_no }}
                     </option>
                 @endforeach
             </select>
         </div>
-
         <div class="col-md-3">
             <label class="form-label" for="discharged-ward">Filter By Ward</label>
-            <select name="ward_id" id="discharged-ward" class="form-select">
+            <select id="discharged-ward" wire:model.live="ward_id" class="form-select">
                 <option value="">All Wards</option>
                 @foreach($wards as $ward)
-                    <option value="{{ $ward->id }}" @selected((string) $ward_id === (string) $ward->id)>
-                        {{ $ward->name }}
-                    </option>
+                    <option value="{{ $ward->id }}">{{ $ward->name }}</option>
                 @endforeach
             </select>
         </div>
-
-        <div class="col-md-5">
-            <label class="form-label" for="discharged-date-range">Discharge Date Range</label>
-            <input type="hidden" name="discharged_from" id="discharged-from" value="{{ $dischargedFrom }}">
-            <input type="hidden" name="discharged_to" id="discharged-to" value="{{ $dischargedTo }}">
-            <div class="input-group">
-                <span class="input-group-text"><i class="ti tabler-calendar"></i></span>
-                <input type="text"
-                       id="discharged-date-range"
-                       class="form-control admission-date-range"
-                       placeholder="Any date"
-                       autocomplete="off"
-                       readonly
-                       @if($dischargedFromDisplay && $dischargedToDisplay)
-                           value="{{ $dischargedFromDisplay }} – {{ $dischargedToDisplay }}"
-                       @endif>
-            </div>
+        <div class="col-md-3">
+            <label class="form-label" for="discharged-per-page">Per Page</label>
+            <select id="discharged-per-page" wire:model.live="perPage" class="form-select">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+            </select>
         </div>
-    </form>
+    </div>
 
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <label class="form-label" for="discharged-from">Discharged From</label>
+            <input type="date" id="discharged-from" wire:model.live="discharged_from" class="form-control">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="discharged-to">Discharged To</label>
+            <input type="date" id="discharged-to" wire:model.live="discharged_to" class="form-control">
+        </div>
+        <div class="col-md-3 d-flex align-items-end">
+            @if($discharged_from !== '' || $discharged_to !== '')
+                <button type="button" class="btn btn-label-secondary" wire:click="$set('discharged_from', ''); $set('discharged_to', '')">
+                    <i class="ti tabler-x me-1"></i> Clear Dates
+                </button>
+            @endif
+        </div>
+    </div>
+
+    {{-- Table --}}
     <div class="table-responsive">
         <table class="table table-hover border-top align-middle">
             <thead>
                 <tr>
-                    <th>Patient</th>
-                    <th>Ward / Bed</th>
-                    <th>Admitted</th>
-                    <th>Discharged</th>
+                    <th class="{{ $sortBy === 'patient_name' ? 'dt-ordering-' . $sortDirection : '' }}">
+                        <span class="dt-column-title" role="button" wire:click="setSortBy('patient_name')" style="cursor:pointer">
+                            Patient
+                            @if($sortBy === 'patient_name')
+                                <i class="ti ti-{{ $sortDirection === 'asc' ? 'arrow-up' : 'arrow-down' }}"></i>
+                            @endif
+                        </span>
+                    </th>
+                    <th class="{{ $sortBy === 'ward_name' ? 'dt-ordering-' . $sortDirection : '' }}">
+                        <span class="dt-column-title" role="button" wire:click="setSortBy('ward_name')" style="cursor:pointer">
+                            Ward / Bed
+                            @if($sortBy === 'ward_name')
+                                <i class="ti ti-{{ $sortDirection === 'asc' ? 'arrow-up' : 'arrow-down' }}"></i>
+                            @endif
+                        </span>
+                    </th>
+                    <th class="{{ $sortBy === 'admitted_at' ? 'dt-ordering-' . $sortDirection : '' }}">
+                        <span class="dt-column-title" role="button" wire:click="setSortBy('admitted_at')" style="cursor:pointer">
+                            Admitted
+                            @if($sortBy === 'admitted_at')
+                                <i class="ti ti-{{ $sortDirection === 'asc' ? 'arrow-up' : 'arrow-down' }}"></i>
+                            @endif
+                        </span>
+                    </th>
+                    <th class="{{ $sortBy === 'discharged_at' ? 'dt-ordering-' . $sortDirection : '' }}">
+                        <span class="dt-column-title" role="button" wire:click="setSortBy('discharged_at')" style="cursor:pointer">
+                            Discharged
+                            @if($sortBy === 'discharged_at')
+                                <i class="ti ti-{{ $sortDirection === 'asc' ? 'arrow-up' : 'arrow-down' }}"></i>
+                            @endif
+                        </span>
+                    </th>
                     <th>Duration</th>
-                    <th>Outcome</th>
+                    <th class="{{ $sortBy === 'outcome' ? 'dt-ordering-' . $sortDirection : '' }}">
+                        <span class="dt-column-title" role="button" wire:click="setSortBy('outcome')" style="cursor:pointer">
+                            Outcome
+                            @if($sortBy === 'outcome')
+                                <i class="ti ti-{{ $sortDirection === 'asc' ? 'arrow-up' : 'arrow-down' }}"></i>
+                            @endif
+                        </span>
+                    </th>
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>
@@ -140,10 +183,10 @@
         </table>
     </div>
 
-    @if($admissions->hasPages())
-        <div class="mt-3">
-            {{ $admissions->appends(['search' => $search, 'ward_id' => $ward_id])->links('pagination::bootstrap-5') }}
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4">
+        <div class="text-muted small">
+            Showing {{ $admissions->firstItem() ?? 0 }} to {{ $admissions->lastItem() ?? 0 }} of {{ $admissions->total() }} entries
         </div>
-    @endif
-
+        {{ $admissions->links() }}
+    </div>
 </div>
