@@ -102,6 +102,29 @@
 </head>
 
 <body>
+<!-- Global page loader -->
+<div id="app-loader" style="position:fixed;inset:0;background:rgba(255,255,255,.85);z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .25s ease;">
+    <div class="spinner-border text-primary" style="width:3rem;height:3rem;" role="status">
+        <span class="visually-hidden">Loading…</span>
+    </div>
+    <div class="mt-3 text-muted small">Loading…</div>
+</div>
+<script>
+(function () {
+    var loader = document.getElementById('app-loader');
+    function hideLoader() {
+        if (!loader) return;
+        loader.style.opacity = '0';
+        setTimeout(function () { loader.remove(); }, 300);
+    }
+    if (document.readyState === 'complete') {
+        hideLoader();
+    } else {
+        window.addEventListener('load', hideLoader);
+        setTimeout(hideLoader, 10000);
+    }
+})();
+</script>
 <!-- Layout wrapper -->
 <div class="layout-wrapper layout-content-navbar">
     <div class="layout-container">

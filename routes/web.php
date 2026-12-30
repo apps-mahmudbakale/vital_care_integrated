@@ -82,7 +82,6 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('patients/{patient}/misc-charge', [\App\Http\Controllers\BillingController::class, 'storeMiscCharge'])->name('patients.misc-charge.store');
     Route::get('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refundForm'])->name('billing.creditors.refund.form');
     Route::post('billing/creditors/{patient}/refund', [\App\Http\Controllers\WalletController::class, 'refund'])->name('billing.creditors.refund.store')->middleware('permission:approve-refunds');
-    Route::get('/admissions/tab/{tab}', [\App\Http\Controllers\AdmissionController::class, 'loadTab'])->name('admissions.tabs.load');
     Route::get('admissions/create/{patient}', [\App\Http\Controllers\AdmissionController::class, 'create'])->name('admissions.create');
     Route::get('admissions/beds', [\App\Http\Controllers\AdmissionController::class, 'beds'])->name('admissions.beds');
     Route::get('admissions/{admission}/assign-bed', [\App\Http\Controllers\AdmissionController::class, 'assignBedForm'])->name('admissions.assign-bed.form');

@@ -2,20 +2,14 @@
 
 namespace App\Livewire\Appointments;
 
+use App\Livewire\DataTable;
 use App\Models\Appointment;
 use App\Models\Billing;
 use App\Models\CheckIn;
-use Illuminate\Support\Facades\DB;
-use Livewire\Component;
-use Livewire\WithPagination;
+use Illuminate\Database\Eloquent\Builder;
 
-class AppointmentList extends Component
+class AppointmentList extends DataTable
 {
-    use WithPagination;
-
-    protected $paginationTheme = 'bootstrap';
-
-    public $search = '';
     public $status_filter = '';
     public $view = 'calendar'; // 'calendar' or 'list'
 
@@ -24,9 +18,42 @@ class AppointmentList extends Component
         'updateAppointment' => 'updateAppointmentTime'
     ];
 
-    public function updatedSearch()
+    protected function query(): Builder
     {
-        $this->resetPage();
+        return Appointment::with(['patient.user', 'appointmentType', 'clinic', 'specialty', 'checkIn'])
+            ->when(auth()->user()->hasRole('patient'), function($query) {
+                 $query->whereHas('patient', function($q) {
+                     $q->where('user_id', auth()->id());
+                 });
+            })
+            ->when($this->status_filter, function($query) {
+                $query->where('status', $this->status_filter);
+            });
+    }
+
+    protected function applySearch(Builder $query): void
+    {
+        if (! $this->search) {
+            return;
+        }
+
+        $query->whereHas('patient', function($q) {
+            $q->whereHas('user', function($uq) {
+                $uq->where('firstname', 'like', '%' . $this->search . '%')
+                  ->orWhere('lastname', 'like', '%' . $this->search . '%');
+            })
+            ->orWhere('hospital_no', 'like', '%' . $this->search . '%');
+        });
+    }
+
+    protected function allowedSortColumns(): array
+    {
+        return ['start_at', 'status', 'created_at'];
+    }
+
+    protected function searchableColumns(): array
+    {
+        return [];
     }
 
     public function updatedStatusFilter()
@@ -240,26 +267,7 @@ class AppointmentList extends Component
 
     public function render()
     {
-        $appointments = Appointment::with(['patient.user', 'appointmentType', 'clinic', 'specialty', 'checkIn'])
-            ->when(auth()->user()->hasRole('patient'), function($query) {
-                 $query->whereHas('patient', function($q) {
-                     $q->where('user_id', auth()->id());
-                 });
-            })
-            ->when($this->search, function($query) {
-                $query->whereHas('patient', function($q) {
-                    $q->whereHas('user', function($uq) {
-                        $uq->where('firstname', 'like', '%' . $this->search . '%')
-                          ->orWhere('lastname', 'like', '%' . $this->search . '%');
-                    })
-                    ->orWhere('hospital_no', 'like', '%' . $this->search . '%');
-                });
-            })
-            ->when($this->status_filter, function($query) {
-                $query->where('status', $this->status_filter);
-            })
-            ->latest()
-            ->paginate(10);
+        $appointments = $this->rows();
 
         // Build a set of appointment IDs whose consultation bill is settled
         // bill_ref format: CONSULT-{appointment_id}-{timestamp}

@@ -3,19 +3,42 @@
 namespace App\Livewire;
 
 use App\Models\User;
-use Livewire\Component;
-use Livewire\WithPagination;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\On;
 
-class UsersList extends Component
+class UsersList extends DataTable
 {
-    use WithPagination;
+    public ?int $deleteId = null;
 
-    protected $paginationTheme = 'bootstrap';
+    public array $selected = [];
 
-    public $search = '';
-    public $deleteId;
+    protected function query(): Builder
+    {
+        return User::query()
+            ->with(['roles', 'radiologistProfile'])
+            ->whereDoesntHave('roles', function ($query) {
+                $query->where('name', 'patient');
+            });
+    }
 
-    protected $listeners = ['deleteConfirmed' => 'deleteUser'];
+    protected function allowedSortColumns(): array
+    {
+        return ['firstname', 'lastname', 'email', 'created_at'];
+    }
+
+    protected function searchableColumns(): array
+    {
+        return ['firstname', 'lastname', 'email'];
+    }
+
+    public function toggleSelectAll(): void
+    {
+        $ids = $this->rows()->pluck('id')->all();
+
+        $this->selected = count(array_diff($ids, $this->selected)) === 0
+            ? []
+            : $ids;
+    }
 
     public function confirmDelete($id)
     {
@@ -23,6 +46,7 @@ class UsersList extends Component
         $this->dispatch('show-delete-confirmation');
     }
 
+    #[On('deleteConfirmed')]
     public function deleteUser()
     {
         $user = User::find($this->deleteId);
@@ -35,21 +59,6 @@ class UsersList extends Component
 
     public function render()
     {
-        $users = User::query()
-            ->with('roles')
-            ->whereDoesntHave('roles', function ($query) {
-                $query->where('name', 'patient');
-            })
-            ->when($this->search, function ($query) {
-                $query->where(function ($q) {
-                    $q->where('firstname', 'like', '%' . $this->search . '%')
-                      ->orWhere('lastname', 'like', '%' . $this->search . '%')
-                      ->orWhere('email', 'like', '%' . $this->search . '%');
-                });
-            })
-            ->latest()
-            ->paginate(10);
-
-        return view('livewire.users-list', compact('users'));
+        return view('livewire.users-list', ['users' => $this->rows()]);
     }
 }

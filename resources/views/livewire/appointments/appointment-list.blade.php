@@ -1,4 +1,8 @@
 <div wire:ignore.self>
+    <div class="position-relative" wire:loading.class="opacity-50" style="transition:opacity .15s ease">
+    <div wire:loading class="position-absolute top-50 start-50 translate-middle" style="z-index:20">
+        <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
+    </div>
     <div class="card h-100 shadow-sm border-0">
         <div class="card-header d-flex justify-content-between align-items-md-center flex-column flex-md-row gap-3">
             <h5 class="card-title mb-0 fw-bold">Appointments Management</h5>
@@ -112,7 +116,7 @@
             <!-- List View - FULL SPACE -->
             @if($view === 'list')
                 <div class="row g-3 mb-4 mt-2">
-                    <div class="col-md-8">
+                    <div class="col-md-5">
                         <div class="input-group input-group-merge">
                             <span class="input-group-text"><i class="ti tabler-search"></i></span>
                             <input type="text" class="form-control" wire:model.live.debounce.300ms="search" placeholder="Search by Patient Name or Hospital Number...">
@@ -128,6 +132,14 @@
                             <option value="Cancelled">Cancelled</option>
                         </select>
                     </div>
+                    <div class="col-md-3">
+                        <select class="form-select" wire:model.live="perPage" aria-label="Rows per page">
+                            <option value="10">10 / page</option>
+                            <option value="25">25 / page</option>
+                            <option value="50">50 / page</option>
+                            <option value="100">100 / page</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="table-responsive">
@@ -135,9 +147,23 @@
                         <thead>
                             <tr>
                                 <th>Patient</th>
-                                <th>Timing</th>
+                                <th>
+                                    <span class="dt-column-title" role="button" wire:click="setSortBy('start_at')" style="cursor:pointer">
+                                        Timing
+                                        @if($sortBy === 'start_at')
+                                            <i class="ti ti-{{ $sortDirection === 'asc' ? 'arrow-up' : 'arrow-down' }}"></i>
+                                        @endif
+                                    </span>
+                                </th>
                                 <th>Details</th>
-                                <th>Status</th>
+                                <th>
+                                    <span class="dt-column-title" role="button" wire:click="setSortBy('status')" style="cursor:pointer">
+                                        Status
+                                        @if($sortBy === 'status')
+                                            <i class="ti ti-{{ $sortDirection === 'asc' ? 'arrow-up' : 'arrow-down' }}"></i>
+                                        @endif
+                                    </span>
+                                </th>
                                 <th class="text-end">Actions</th>
                             </tr>
                         </thead>
@@ -285,11 +311,15 @@
                     </table>
                 </div>
 
-                <div class="mt-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4">
+                    <div class="text-muted small">
+                        Showing {{ $appointments->firstItem() ?? 0 }} to {{ $appointments->lastItem() ?? 0 }} of {{ $appointments->total() }} entries
+                    </div>
                     {{ $appointments->links() }}
                 </div>
             @endif
         </div>
+    </div>
     </div>
 
 
