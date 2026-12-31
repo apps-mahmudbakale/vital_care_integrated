@@ -182,7 +182,8 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('radiology-requests/{radiologyRequest}/store-study-uid', [\App\Http\Controllers\RadiologyRequestController::class, 'storeStudyUid'])->name('radiology-requests.store-study-uid');
     Route::post('radiology-requests/{radiologyRequest}/cancel', [\App\Http\Controllers\RadiologyRequestController::class, 'cancel'])->name('radiology-requests.cancel');
     Route::get('radiology-requests/{radiologyRequest}/print', [\App\Http\Controllers\RadiologyRequestController::class, 'print'])->name('radiology-requests.print');
-    Route::post('radiology-requests/{radiologyRequest}/approve', [\App\Http\Controllers\RadiologyRequestController::class, 'approve'])->name('radiology-requests.approve');
+    Route::post('radiology-requests/{radiologyRequest}/approve', [\App\Http\Controllers\RadiologyRequestController::class, 'approve'])->name('radiology-requests.approve')->middleware('permission:approve-radiology-results');
+    Route::post('radiology-requests/{radiologyRequest}/reject', [\App\Http\Controllers\RadiologyRequestController::class, 'reject'])->name('radiology-requests.reject')->middleware('permission:approve-radiology-results');
     Route::post('radiology-requests/{radiologyRequest}/cancel', [\App\Http\Controllers\RadiologyRequestController::class, 'cancel'])->name('radiology-requests.cancel');
     Route::get('radiology-requests/{radiologyRequest}/weasis-manifest', [\App\Http\Controllers\RadiologyRequestController::class, 'weasisManifest'])->name('radiology-requests.weasis_manifest');
     Route::get('radiology-test-viewer', function() {
@@ -233,9 +234,6 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::get('billing/invoice/{ref}', [\App\Http\Controllers\BillingController::class, 'invoice'])->name('billing.invoice');
 
     Route::get('drug-requests/create/{patient}', [\App\Http\Controllers\DrugRequestController::class, 'create'])->name('drug-requests.create');
-    Route::get('drug-requests/tab/pending',  [\App\Http\Controllers\DrugRequestController::class, 'pending'])->name('drug-requests.tab.pending');
-    Route::get('drug-requests/tab/packaged', [\App\Http\Controllers\DrugRequestController::class, 'packaged'])->name('drug-requests.tab.packaged');
-    Route::get('drug-requests/tab/history',   [\App\Http\Controllers\DrugRequestController::class, 'history'])->name('drug-requests.tab.history');
     Route::get('drug-requests/count',        [\App\Http\Controllers\DrugRequestController::class, 'pendingCount'])->name('drug-requests.count');
     Route::resource('drug-requests', \App\Http\Controllers\DrugRequestController::class)->except(['create']);
     Route::get('drug-requests/{drugRequest}/print', [\App\Http\Controllers\DrugRequestController::class, 'print'])->name('drug-requests.print');
@@ -252,6 +250,8 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
 
     // Online Consultations (staff management)
     Route::get('online-consultations', [\App\Http\Controllers\OnlineConsultationController::class, 'index'])->name('online-consultations.index');
+    Route::get('online-consultations/create', [\App\Http\Controllers\OnlineConsultationController::class, 'create'])->name('online-consultations.create')->middleware('permission:create-online-consultations');
+    Route::post('online-consultations', [\App\Http\Controllers\OnlineConsultationController::class, 'store'])->name('online-consultations.store')->middleware('permission:create-online-consultations');
     Route::get('online-consultations/{id}', [\App\Http\Controllers\OnlineConsultationController::class, 'show'])->name('online-consultations.show');
     Route::put('online-consultations/{id}', [\App\Http\Controllers\OnlineConsultationController::class, 'update'])->name('online-consultations.update');
     Route::post('online-consultations/{id}/accept', [\App\Http\Controllers\OnlineConsultationController::class, 'accept'])->name('online-consultations.accept');
@@ -262,6 +262,7 @@ Route::group(['prefix' => 'app', 'as' => 'app.', 'middleware' => ['auth', 'ensur
     Route::post('online-consultations/{id}/recording/start', [\App\Http\Controllers\OnlineConsultationController::class, 'startRecording'])->name('online-consultations.recording.start');
     Route::post('online-consultations/{id}/recording/stop', [\App\Http\Controllers\OnlineConsultationController::class, 'stopRecording'])->name('online-consultations.recording.stop');
     Route::post('online-consultations/{id}/complete', [\App\Http\Controllers\OnlineConsultationController::class, 'complete'])->name('online-consultations.complete');
+    Route::get('notifications/latest', [\App\Http\Controllers\NotificationController::class, 'latest'])->name('notifications.latest');
     Route::get('notifications/read/{id}', [\App\Http\Controllers\NotificationController::class, 'markRead'])->name('notifications.read');
     Route::post('notifications/read-all', [\App\Http\Controllers\NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 

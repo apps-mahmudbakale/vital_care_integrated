@@ -4,23 +4,18 @@
 
 @push('css')
 <style>
-    .pharmacy-tab-pane { min-height: 300px; }
-    .tab-loading { text-align:center; padding: 60px 0; color: #a1acb8; }
-    .tab-loading .spinner-border { width: 2rem; height: 2rem; }
-    .tab-error { text-align:center; padding: 60px 0; color: #ff4c51; }
-    .nav-tabs .nav-link .badge { font-size: 0.7rem; vertical-align: middle; }
-    .search-tab-input { max-width: 280px; }
     .empty-state { padding: 60px 20px; text-align: center; }
     .empty-state i { font-size: 3rem; color: #d9dee3; display: block; margin-bottom: 12px; }
+    .nav-tabs .nav-link .badge { font-size: 0.7rem; vertical-align: middle; }
 </style>
 @endpush
 
 @section('content')
 
-{{-- Breadcrumb --}}
+{{-- Header --}}
 <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
     <div>
-        <h4 class="mb-1">Pharmacy Requests</h4>
+        <h4 class="mb-1"><span class="text-muted fw-light">Pharmacy /</span> Requests</h4>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb breadcrumb-style1 mb-0">
                 <li class="breadcrumb-item">
@@ -38,191 +33,10 @@
     </button>
 </div>
 
-{{-- Tab Navigation --}}
-<div class="card">
-    <div class="card-header border-bottom p-0">
-        <ul class="nav nav-tabs border-0" id="pharmacyTabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link px-4 py-3"
-                        id="tab-pending"
-                        data-bs-toggle="tab"
-                        data-bs-target="#pane-pending"
-                        type="button" role="tab"
-                        data-tab-url="{{ route('app.drug-requests.tab.pending') }}">
-                    <i class="ti tabler-clock me-1"></i>
-                    Pending Requests
-                    <span class="badge bg-label-warning ms-1" id="badge-pending">{{ $pendingCount }}</span>
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link px-4 py-3"
-                        id="tab-packaged"
-                        data-bs-toggle="tab"
-                        data-bs-target="#pane-packaged"
-                        type="button" role="tab"
-                        data-tab-url="{{ route('app.drug-requests.tab.packaged') }}">
-                    <i class="ti tabler-package me-1"></i>
-                    Awaiting Collection
-                    <span class="badge bg-label-secondary ms-1" id="badge-packaged">{{ $packagedCount }}</span>
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link px-4 py-3"
-                        id="tab-history"
-                        data-bs-toggle="tab"
-                        data-bs-target="#pane-history"
-                        type="button" role="tab"
-                        data-tab-url="{{ route('app.drug-requests.tab.history') }}">
-                    <i class="ti tabler-history me-1"></i>
-                    History
-                    <span class="badge bg-label-secondary ms-1" id="badge-history">{{ $historyCount }}</span>
-                </button>
-            </li>
-        </ul>
-    </div>
-
-    <div class="tab-content" id="pharmacyTabContent">
-
-        {{-- ── Tab 1: Pending ── --}}
-        <div class="tab-pane fade pharmacy-tab-pane" id="pane-pending" role="tabpanel">
-            <div class="px-4 py-3 border-bottom">
-                <div class="row g-2 align-items-end">
-                    <div class="col-md-4">
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="ti tabler-search icon-xs"></i></span>
-                            <input type="text" id="search-pending" class="form-control" placeholder="Search patient, drug, ref…">
-                        </div>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small mb-1">Location</label>
-                        <select id="branch-pending" class="form-select">
-                            <option value="">All Locations</option>
-                            @foreach($branches as $branch)
-                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Prescription Date</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="ti tabler-calendar icon-xs"></i></span>
-                            <input type="text" id="daterange-pending" class="form-control date-range-picker"
-                                   placeholder="Any date" readonly autocomplete="off">
-                        </div>
-                    </div>
-                    <div class="col-md-2 d-flex gap-2">
-                        <button class="btn btn-sm btn-label-primary" id="refresh-pending" title="Refresh">
-                            <i class="ti tabler-refresh icon-xs me-1"></i> Refresh
-                        </button>
-                        <button class="btn btn-sm btn-label-secondary" id="clear-pending" title="Clear filters">
-                            <i class="ti tabler-filter-off icon-xs"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-            <div id="content-pending">
-                <div class="tab-loading">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <p class="mt-2 small">Loading…</p>
-                </div>
-            </div>
-        </div>
-
-        {{-- ── Tab 2: Awaiting Collection ── --}}
-        <div class="tab-pane fade pharmacy-tab-pane" id="pane-packaged" role="tabpanel">
-            <div class="px-4 py-3 border-bottom">
-                <div class="row g-2 align-items-end">
-                    <div class="col-md-4">
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="ti tabler-search icon-xs"></i></span>
-                            <input type="text" id="search-packaged" class="form-control" placeholder="Search patient, drug, ref…">
-                        </div>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small mb-1">Location</label>
-                        <select id="branch-packaged" class="form-select">
-                            <option value="">All Locations</option>
-                            @foreach($branches as $branch)
-                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Prescription Date</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="ti tabler-calendar icon-xs"></i></span>
-                            <input type="text" id="daterange-packaged" class="form-control date-range-picker"
-                                   placeholder="Any date" readonly autocomplete="off">
-                        </div>
-                    </div>
-                    <div class="col-md-2 d-flex gap-2">
-                        <button class="btn btn-sm btn-label-primary" id="refresh-packaged" title="Refresh">
-                            <i class="ti tabler-refresh icon-xs me-1"></i> Refresh
-                        </button>
-                        <button class="btn btn-sm btn-label-secondary" id="clear-packaged" title="Clear filters">
-                            <i class="ti tabler-filter-off icon-xs"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-            <div id="content-packaged">
-                <div class="tab-loading">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <p class="mt-2 small">Loading…</p>
-                </div>
-            </div>
-        </div>
-
-        {{-- ── Tab 3: History (completed / cancelled) ── --}}
-        <div class="tab-pane fade pharmacy-tab-pane" id="pane-history" role="tabpanel">
-            <div class="px-4 py-3 border-bottom">
-                <div class="row g-2 align-items-end">
-                    <div class="col-md-4">
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="ti tabler-search icon-xs"></i></span>
-                            <input type="text" id="search-history" class="form-control" placeholder="Search patient, drug, ref…">
-                        </div>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small mb-1">Location</label>
-                        <select id="branch-history" class="form-select">
-                            <option value="">All Locations</option>
-                            @foreach($branches as $branch)
-                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small mb-1">Prescription Date</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="ti tabler-calendar icon-xs"></i></span>
-                            <input type="text" id="daterange-history" class="form-control date-range-picker"
-                                   placeholder="Any date" readonly autocomplete="off">
-                        </div>
-                    </div>
-                    <div class="col-md-2 d-flex gap-2">
-                        <button class="btn btn-sm btn-label-primary" id="refresh-history" title="Refresh">
-                            <i class="ti tabler-refresh icon-xs me-1"></i> Refresh
-                        </button>
-                        <button class="btn btn-sm btn-label-secondary" id="clear-history" title="Clear filters">
-                            <i class="ti tabler-filter-off icon-xs"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-            <div id="content-history">
-                <div class="tab-loading">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <p class="mt-2 small">Loading…</p>
-                </div>
-            </div>
-        </div>
-
-    </div>
-</div>
+<livewire:pharmacy.index />
 
 {{-- ══════════════════════════════════════════════════════════
-     New Drug Request Modal (Livewire-backed)
+     New Drug Request Modal (JS/AJAX — posts to store route)
      ══════════════════════════════════════════════════════════ --}}
 <div class="modal fade" id="newDrugRequestModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-xl">
@@ -339,162 +153,17 @@
     'use strict';
 
     /* ── Constants ─────────────────────────────────────────────────────── */
-    const PENDING_URL  = @json(route('app.drug-requests.tab.pending'));
-    const PACKAGED_URL = @json(route('app.drug-requests.tab.packaged'));
-    const HISTORY_URL  = @json(route('app.drug-requests.tab.history'));
     const COUNT_URL    = @json(route('app.drug-requests.count'));
     const STORE_URL    = @json(route('app.drug-requests.store'));
     const GENERICS_URL = @json(route('app.drug-generics.list'));
     const PATIENTS_URL = @json(route('app.patients.search'));
-    const LS_KEY       = 'pharmacyActiveTab';
 
-    /* ── Tab AJAX loader ────────────────────────────────────────────────── */
-    const loaded = { pending: false, packaged: false, history: false };
-    let searchTimers = {};
-
-    // Bind pagination links inside a loaded tab (re-bound after every replace)
-    function bindPagination($target, tabId, params) {
-        $target.off('click', '.pagination a').on('click', '.pagination a', function (e) {
-            e.preventDefault();
-            // withQueryString() already carries search + filters on the page links
-            const nextUrl = $(this).attr('href');
-
-            $.get(nextUrl).done(function (html) {
-                $target.html(html);
-                bindPagination($target, tabId, params);
-            });
-        });
+    /* ── Notify Livewire tables + badge counts to refresh ──────────────── */
+    function notifyPharmacyChanged() {
+        if (window.Livewire) {
+            Livewire.dispatch('pharmacy-requests-changed');
+        }
     }
-
-    function loadTab(tabId, extraParams) {
-        const urls    = { pending: PENDING_URL, packaged: PACKAGED_URL, history: HISTORY_URL };
-        const url     = urls[tabId];
-        if (!url) return;
-        const $target = $('#content-' + tabId);
-        const params  = Object.assign(readFilters(tabId), extraParams || {});
-
-        $target.html('<div class="tab-loading"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 small">Loading…</p></div>');
-
-        $.get(url, params)
-            .done(function (html) {
-                $target.html(html);
-                loaded[tabId] = true;
-                bindPagination($target, tabId, params);
-            })
-            .fail(function () {
-                $target.html('<div class="tab-error"><i class="ti tabler-alert-circle" style="font-size:2rem;display:block;margin-bottom:8px;"></i>Failed to load. <button type="button" class="btn btn-sm btn-label-primary ms-2" data-retry-tab="' + tabId + '">Retry</button></div>');
-            });
-    }
-
-    // Expose on window so inline handlers / other scripts can reach it
-    window.loadTab = loadTab;
-
-    // Delegated retry handler (works for dynamically injected markup)
-    $(document).on('click', '[data-retry-tab]', function () {
-        const tabId = $(this).data('retry-tab');
-        loadTab(tabId);
-    });
-
-    /* ── Tab switching & persistence ────────────────────────────────────── */
-    function activateTab(tabId) {
-        const btn = document.getElementById('tab-' + tabId);
-        if (!btn) return;
-        bootstrap.Tab.getOrCreateInstance(btn).show();
-    }
-
-    document.querySelectorAll('#pharmacyTabs [data-bs-toggle="tab"]').forEach(function (btn) {
-        btn.addEventListener('shown.bs.tab', function (e) {
-            const tabId = e.target.id.replace('tab-', '');
-            localStorage.setItem(LS_KEY, tabId);
-            if (!loaded[tabId]) loadTab(tabId);
-        });
-    });
-
-    /* ── Search & filters ───────────────────────────────────────────────── */
-    function readFilters(tabId) {
-        const pickerApi = $('#daterange-' + tabId).data('daterangepicker');
-        // Only send a range when the user has actually picked one — the picker
-        // defaults startDate/endDate to today even before any selection.
-        const hasRange = $('#daterange-' + tabId).val() && pickerApi && pickerApi.startDate && pickerApi.endDate;
-        const range = hasRange
-            ? {
-                from: pickerApi.startDate.format('YYYY-MM-DD'),
-                to:   pickerApi.endDate.format('YYYY-MM-DD'),
-              }
-            : { from: '', to: '' };
-
-        return {
-            search:    $('#search-' + tabId).val() || '',
-            branch_id: $('#branch-' + tabId).val() || '',
-            from:      range.from,
-            to:        range.to,
-        };
-    }
-
-    ['pending', 'packaged', 'history'].forEach(function (tabId) {
-        $('#daterange-' + tabId).daterangepicker({
-            autoUpdateInput: false,
-            autoApply: true,
-            opens: 'left',
-            startDate: moment().startOf('month'),
-            endDate: moment(),
-            ranges: {
-                'Today':        [moment(), moment()],
-                'Yesterday':    [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
-                'Last 7 Days':  [moment().subtract(6, 'days'), moment()],
-                'Last 30 Days': [moment().subtract(29, 'days'), moment()],
-                'This Month':   [moment().startOf('month'), moment().endOf('month')],
-                'Last Month':   [moment().subtract(1, 'month').startOf('month'), moment().subtract(1, 'month').endOf('month')],
-            },
-            locale: {
-                format: 'DD MMM YYYY',
-                cancelLabel: 'Clear',
-            },
-        });
-
-        $('#daterange-' + tabId)
-            .on('apply.daterangepicker', function (ev, picker) {
-                $(this).val(picker.startDate.format('DD MMM YYYY') + ' – ' + picker.endDate.format('DD MMM YYYY'));
-                loadTab(tabId);
-            })
-            .on('cancel.daterangepicker', function () {
-                $(this).val('');
-                const picker = $(this).data('daterangepicker');
-                if (picker) {
-                    picker.startDate = null;
-                    picker.endDate = null;
-                }
-                loadTab(tabId);
-            });
-
-        document.getElementById('search-' + tabId).addEventListener('input', function () {
-            clearTimeout(searchTimers[tabId]);
-            searchTimers[tabId] = setTimeout(function () { loadTab(tabId); }, 350);
-        });
-
-        ['branch'].forEach(function (field) {
-            const el = document.getElementById(field + '-' + tabId);
-            if (el) el.addEventListener('change', function () { loadTab(tabId); });
-        });
-
-        document.getElementById('clear-' + tabId).addEventListener('click', function () {
-            $('#search-' + tabId).val('');
-            $('#branch-' + tabId).val('');
-            const $dr = $('#daterange-' + tabId);
-            $dr.val('');
-            const picker = $dr.data('daterangepicker');
-            if (picker) {
-                picker.startDate = null;
-                picker.endDate = null;
-            }
-            loadTab(tabId);
-        });
-
-        document.getElementById('refresh-' + tabId).addEventListener('click', function () {
-            loaded[tabId] = false;
-            loadTab(tabId);
-        });
-    });
 
     /* ── Badge auto-refresh every 30 s ─────────────────────────────────── */
     function refreshBadges() {
@@ -505,28 +174,6 @@
         });
     }
     setInterval(refreshBadges, 30000);
-
-    /* ── Reload active tab after modal actions ──────────────────────────── */
-    function reloadActiveTab() {
-        const active = localStorage.getItem(LS_KEY) || 'pending';
-        loaded[active] = false;
-        loadTab(active);
-        refreshBadges();
-    }
-
-    // Listen for fill/collect form success (Swal confirms redirect, we intercept)
-    $(document).on('pharmacy:reload', reloadActiveTab);
-
-    /* ── On page load: restore tab ──────────────────────────────────────── */
-    $(function () {
-        const saved = localStorage.getItem(LS_KEY) || 'pending';
-        activateTab(saved);
-        // The shown.bs.tab event fires and loads the tab.
-        // Also pre-load if shown.bs.tab doesn't fire (already active):
-        setTimeout(function () {
-            if (!loaded[saved]) loadTab(saved);
-        }, 100);
-    });
 
     /* ═══════════════════════════════════════════════════════════════════
        NEW REQUEST MODAL — pure jQuery/AJAX (no Livewire dependency)
@@ -583,7 +230,6 @@
     $(document).on('click', '.nr-remove-row', function () {
         $(this).closest('.nr-row').remove();
         updateNrRemoveButtons();
-        // Re-number titles
         $('#nr-rows .nr-row').each(function (i) {
             $(this).find('.nr-row-title').text('Drug #' + (i + 1));
         });
@@ -621,7 +267,6 @@
     });
 
     $modal.on('hidden.bs.modal', function () {
-        // Reset form
         const $pat = $('#nr-patient');
         if ($pat.hasClass('select2-hidden-accessible')) $pat.val(null).trigger('change');
         $('#nr-rows').empty();
@@ -638,7 +283,6 @@
         }
         $('#nr-patient-error').addClass('d-none');
 
-        // Collect row data
         const rows = [];
         let valid = true;
         $('#nr-rows .nr-row').each(function () {
@@ -680,7 +324,8 @@
             success: function (resp) {
                 $modal.modal('hide');
                 Swal.fire({ icon: 'success', title: 'Success!', text: 'Drug request submitted.', timer: 2000, showConfirmButton: false });
-                reloadActiveTab();
+                notifyPharmacyChanged();
+                refreshBadges();
             },
             error: function (xhr) {
                 const errors = xhr.responseJSON && xhr.responseJSON.errors
@@ -696,22 +341,20 @@
         });
     });
 
-    /* ── Intercept fill/collect redirects to reload tabs ───────────────── */
-    // After global-modal form submit succeeds (redirect returns flash)
+    /* ── Reload tables after modal/global actions ──────────────────────── */
     $(document).on('submit', '#global-modal form', function () {
-        setTimeout(reloadActiveTab, 1200);
+        setTimeout(notifyPharmacyChanged, 1200);
     });
 
-    /* ── Collect: plain submit, then refresh the tab ───────────────────── */
     $(document).on('submit', '.collect-form', function () {
-        setTimeout(reloadActiveTab, 1200);
+        setTimeout(notifyPharmacyChanged, 1200);
     });
 
     /* ── Cancel / Return: prompt for a reason before submitting ────────── */
     $(document).on('submit', '.reason-form', function (e) {
         const form = this;
         if (form.dataset.reasonConfirmed === '1') {
-            setTimeout(reloadActiveTab, 1200);
+            setTimeout(notifyPharmacyChanged, 1200);
             return;
         }
         e.preventDefault();

@@ -3,8 +3,7 @@
         <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
     </div>
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="mb-0">Consumable Requests</h4>
+    <div class="d-flex justify-content-end align-items-center mb-4">
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newConsumableModal">
             <i class="ti tabler-plus me-1"></i> New Consumable Request
         </button>
@@ -14,7 +13,7 @@
         <div class="card-header border-bottom">
             <div class="d-flex justify-content-between align-items-center row pb-2 gap-3 gap-md-0">
                 <div class="col-md-4">
-                    <input wire:model.live="search" type="text" class="form-control" placeholder="Search patient or consumable...">
+                    <input wire:model.live.debounce.400ms="search" type="text" class="form-control" placeholder="Search patient, consumable or ref...">
                 </div>
                 <div class="col-md-3">
                     <select wire:model.live="status" class="form-select">
@@ -25,18 +24,45 @@
                         <option value="cancelled">Cancelled</option>
                     </select>
                 </div>
+                <div class="col-md-3">
+                    <select wire:model.live="perPage" class="form-select" aria-label="Rows per page">
+                        <option value="10">10 / page</option>
+                        <option value="20">20 / page</option>
+                        <option value="50">50 / page</option>
+                        <option value="100">100 / page</option>
+                    </select>
+                </div>
+                <div class="col-md-2 text-md-end">
+                    @if($search !== '' || $status !== '')
+                        <button type="button" wire:click="$set('search', ''); $set('status', '')" class="btn btn-sm btn-label-secondary">
+                            <i class="ti tabler-x me-1"></i> Clear
+                        </button>
+                    @endif
+                </div>
             </div>
         </div>
         <div class="card-datatable table-responsive">
             <table class="table table-hover border-top">
                 <thead>
                     <tr>
-                        <th>Date</th>
-                        <th>Patient</th>
-                        <th>Consumable</th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'created_at' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('created_at')">Date</span>
+                            <span class="dt-column-order"></span>
+                        </th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'patient_name' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('patient_name')">Patient</span>
+                            <span class="dt-column-order"></span>
+                        </th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'consumable_name' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('consumable_name')">Consumable</span>
+                            <span class="dt-column-order"></span>
+                        </th>
                         <th>Qty</th>
                         <th>Status</th>
-                        <th>Requested By</th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'requested_by' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('requested_by')">Requested By</span>
+                            <span class="dt-column-order"></span>
+                        </th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -46,18 +72,18 @@
                         <td>{{ $request->created_at->format('d M Y H:i') }}</td>
                         <td>
                             <a href="{{ route('app.patients.show', $request->patient_id) }}" class="fw-semibold text-primary">
-                                {{ $request->patient->user->firstname }} {{ $request->patient->user->lastname }}
+                                {{ $request->patient?->user?->firstname }} {{ $request->patient?->user?->lastname }}
                             </a>
-                            <div><small class="text-muted">{{ $request->patient->hospital_no }}</small></div>
+                            <div><small class="text-muted">{{ $request->patient?->hospital_no }}</small></div>
                         </td>
-                        <td>{{ $request->consumable->name }}</td>
+                        <td>{{ $request->consumable?->name ?? '—' }}</td>
                         <td>{{ $request->quantity }}</td>
                         <td>
                             <span class="badge bg-label-{{ $request->status == 'done' ? 'success' : ($request->status == 'packaged' ? 'info' : ($request->status == 'cancelled' ? 'danger' : 'warning')) }}">
                                 {{ ucfirst($request->status) }}
                             </span>
                         </td>
-                        <td>{{ $request->user->firstname ?? 'System' }}</td>
+                        <td>{{ $request->user?->firstname ?? 'System' }}</td>
                         <td>
                             <div class="dropdown">
                                 <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
@@ -103,7 +129,10 @@
                 </tbody>
             </table>
         </div>
-        <div class="card-footer">
+        <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="text-muted small">
+                Showing {{ $requests->firstItem() ?? 0 }} to {{ $requests->lastItem() ?? 0 }} of {{ $requests->total() }} entries
+            </div>
             {{ $requests->links() }}
         </div>
     </div>
@@ -123,7 +152,7 @@
                         <select id="consumable-patient-select" style="width:100%">
                             <option value=""></option>
                             @foreach($patients as $patient)
-                                <option value="{{ $patient->id }}">{{ $patient->user->FullName() }} ({{ $patient->hospital_no }})</option>
+                                <option value="{{ $patient->id }}">{{ $patient->user?->FullName() ?? 'Unknown' }} ({{ $patient->hospital_no }})</option>
                             @endforeach
                         </select>
                         @error('newRequestPatientId') <div class="text-danger small mt-1">{{ $message }}</div> @enderror

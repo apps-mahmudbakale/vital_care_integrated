@@ -21,18 +21,6 @@
 <div class="card-header">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center flex-wrap gap-2">
-            <div id="patient-bulk-actions" style="display: none; gap: 5px;">
-                <button type="button" class="btn btn-sm btn-primary" id="patient-pay-selected-btn" data-bs-toggle="modal" data-bs-target="#global-modal">
-                    <i class="ti tabler-credit-card me-1"></i> Pay Selected (<span id="patient-selected-count">0</span>) - ₦<span id="patient-selected-total">0.00</span>
-                </button>
-                <a href="#" target="_blank" class="btn btn-sm btn-secondary" id="patient-print-receipt-btn" style="display: none;">
-                    <i class="ti tabler-printer me-1"></i> Print Receipt
-                </a>
-                <a href="#" target="_blank" class="btn btn-sm btn-info" id="patient-print-invoice-btn" style="display: none;">
-                    <i class="ti tabler-file-invoice me-1"></i> Print Invoice
-                </a>
-            </div>
-
             <form method="GET" action="{{ $action }}" class="d-flex align-items-center flex-wrap gap-2" id="patient-bills-filter">
                 @foreach($extra as $name => $value)
                     <input type="hidden" name="{{ $name }}" value="{{ $value }}">
@@ -67,6 +55,7 @@
 
                 <select name="status" class="form-select form-select-sm" style="width: 10rem;" title="Payment Status">
                     <option value="">Unpaid &amp; part paid</option>
+                    <option value="all" @selected(request('status') === 'all')>All statuses</option>
                     <option value="unpaid" @selected(request('status') === 'unpaid')>Unpaid</option>
                     <option value="paid" @selected(request('status') === 'paid')>Paid</option>
                     <option value="void" @selected(request('status') === 'void')>Cancelled</option>
@@ -104,8 +93,45 @@
     <table class="table table-hover" id="patient-billing-table">
         <thead>
             <tr>
-                <th width="30">
-                    <input class="form-check-input" type="checkbox" id="select-all-patient-billing">
+                <th>
+                    <div class="dropdown">
+                            <button type="button"
+                                    class="btn btn-sm p-0 border-0 bg-transparent dropdown-toggle dropdown-toggle-split"
+                                    data-bs-toggle="dropdown"
+                                    aria-expanded="false"
+                                    aria-label="Bulk action options">
+                            </button>
+                            <ul class="dropdown-menu">
+                                <li>
+                                    <a class="dropdown-item" href="javascript:void(0);" id="patient-item-select-all">
+                                        <i class="ti tabler-checks me-1"></i> Select all
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="javascript:void(0);" id="patient-item-unselect-all">
+                                        <i class="ti tabler-square me-1"></i> Unselect all
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <button type="button" class="dropdown-item" id="patient-pay-selected-item" disabled
+                                            data-bs-toggle="modal" data-bs-target="#global-modal">
+                                        <i class="ti tabler-credit-card me-1"></i> <span class="pay-label">Pay selected bills</span>
+                                    </button>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <a class="dropdown-item disabled" href="javascript:void(0);" id="patient-receipt-selected-item" target="_blank">
+                                        <i class="ti tabler-printer me-1"></i> <span class="receipt-label">Print receipt</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                </th>
+                <th width="110">
+                    <div class="d-flex align-items-center gap-1">
+                        <input class="form-check-input mt-0" type="checkbox" id="select-all-patient-billing" title="Select / deselect all">
+                    </div>
                 </th>
                 <th>Date</th>
                 <th>Type</th>
@@ -148,6 +174,7 @@
                         }
                     @endphp
                     <tr>
+                        <td></td>
                         <td>
                             <input class="form-check-input patient-billing-checkbox" type="checkbox" value="{{ $billing->id }}"
                                    data-ref="{{ $billing->bill_ref }}" data-amount="{{ $settled ? 0 : $entry->outstanding }}"
@@ -220,7 +247,12 @@
                     </tr>
                 @else
                     <tr>
-                        <td></td>
+                        <td>
+                            <input class="form-check-input patient-billing-checkbox" type="checkbox"
+                                   value="{{ $entry->billingId ?? $entry->paymentId }}"
+                                   data-ref="{{ $entry->billRef ?? ('payment-' . $entry->paymentId) }}"
+                                   data-amount="0" data-status="1">
+                        </td>
                         <td>{{ $entry->date->format('d M Y') }}</td>
                         <td><span class="badge bg-label-{{ $typeColor }}">{{ $typeLabel }}</span></td>
                         <td>
@@ -292,12 +324,10 @@
         (function () {
             function wire() {
                 const selectAll = document.getElementById('select-all-patient-billing');
-                const bulk = document.getElementById('patient-bulk-actions');
-                const count = document.getElementById('patient-selected-count');
-                const total = document.getElementById('patient-selected-total');
-                const payBtn = document.getElementById('patient-pay-selected-btn');
-                const receiptBtn = document.getElementById('patient-print-receipt-btn');
-                const invoiceBtn = document.getElementById('patient-print-invoice-btn');
+                const payItem = document.getElementById('patient-pay-selected-item');
+                const receiptItem = document.getElementById('patient-receipt-selected-item');
+                const selectAllItem = document.getElementById('patient-item-select-all');
+                const unselectAllItem = document.getElementById('patient-item-unselect-all');
                 if (!selectAll) return;
 
                 const boxes = () => Array.from(document.querySelectorAll('.patient-billing-checkbox'));
@@ -306,37 +336,54 @@
 
                 function refresh() {
                     const checked = boxes().filter(b => b.checked);
-                    bulk.style.display = checked.length ? 'flex' : 'none';
-                    count.textContent = checked.length;
-
                     const unpaid = checked.filter(b => b.dataset.status === '0');
-                    const paid = checked.filter(b => b.dataset.status === '1');
-                    const ids = checked.map(b => b.value);
                     const unpaidIds = unpaid.map(b => b.value);
-                    const paidIds = paid.map(b => b.value);
 
-                    let commonRef = null, multiRef = false;
-                    checked.forEach(b => {
-                        if (commonRef === null) commonRef = b.dataset.ref;
-                        else if (commonRef !== b.dataset.ref) multiRef = true;
-                    });
-                    const ref = multiRef || !commonRef ? 'bulk' : encodeURIComponent(commonRef);
+                    if (payItem) {
+                        const totalAmt = unpaid.reduce((sum, b) => sum + parseFloat(b.dataset.amount || 0), 0);
+                        const label = payItem.querySelector('.pay-label');
+                        if (label) label.textContent = 'Pay selected bills (' + unpaid.length + ') — ₦' + money(totalAmt);
 
-                    payBtn.style.display = unpaidIds.length ? '' : 'none';
-                    payBtn.setAttribute('data-url', '{{ url('app/billing/payment') }}/' + ref + '?items=' + encodeURIComponent(unpaidIds.join(',')));
-                    total.textContent = money(unpaid.reduce((sum, b) => sum + parseFloat(b.dataset.amount || 0), 0));
+                        let commonRef = null, multiRef = false;
+                        unpaid.forEach(b => {
+                            if (commonRef === null) commonRef = b.dataset.ref;
+                            else if (commonRef !== b.dataset.ref) multiRef = true;
+                        });
+                        const ref = multiRef || !commonRef ? 'bulk' : encodeURIComponent(commonRef);
+                        payItem.setAttribute('data-url', '{{ url('app/billing/payment') }}/' + ref + '?items=' + encodeURIComponent(unpaidIds.join(',')));
+                        payItem.disabled = unpaidIds.length === 0;
+                    }
 
-                    receiptBtn.style.display = paidIds.length ? '' : 'none';
-                    receiptBtn.setAttribute('href', '{{ url('app/billing/receipt') }}/' + ref + '?items=' + encodeURIComponent(paidIds.join(',')));
-
-                    invoiceBtn.style.display = ids.length ? '' : 'none';
-                    invoiceBtn.setAttribute('href', '{{ url('app/billing/invoice') }}/' + ref + '?items=' + encodeURIComponent(ids.join(',')));
+                    const settled = checked.filter(b => b.dataset.status === '1');
+                    const settledIds = settled.map(b => b.value).filter(v => v);
+                    if (receiptItem) {
+                        let sRef = null, sMulti = false;
+                        settled.forEach(b => {
+                            if (sRef === null) sRef = b.dataset.ref;
+                            else if (sRef !== b.dataset.ref) sMulti = true;
+                        });
+                        const sRefEnc = sMulti || !sRef ? 'bulk' : encodeURIComponent(sRef);
+                        const label = receiptItem.querySelector('.receipt-label');
+                        if (label) label.textContent = 'Print receipt (' + settledIds.length + ')';
+                        receiptItem.href = settledIds.length
+                            ? '{{ url('app/billing/receipt') }}/' + sRefEnc + '?items=' + encodeURIComponent(settledIds.join(','))
+                            : 'javascript:void(0);';
+                        receiptItem.classList.toggle('disabled', settledIds.length === 0);
+                    }
 
                     selectAll.checked = checked.length > 0 && checked.length === boxes().length;
                 }
 
                 selectAll.onchange = function () {
                     boxes().forEach(b => b.checked = selectAll.checked);
+                    refresh();
+                };
+                if (selectAllItem) selectAllItem.onclick = function () {
+                    boxes().forEach(b => b.checked = true);
+                    refresh();
+                };
+                if (unselectAllItem) unselectAllItem.onclick = function () {
+                    boxes().forEach(b => b.checked = false);
                     refresh();
                 };
                 boxes().forEach(b => b.onchange = refresh);

@@ -61,4 +61,14 @@ class DentalRecord extends Model
     {
         return $this->hasMany(DentalPrescription::class, 'dental_record_id');
     }
+
+    public function clinicalNotes()
+    {
+        return $this->morphMany(ClinicalNote::class, 'noteable')->latest();
+    }
+
+    public function documents()
+    {
+        return $this->morphMany(PatientDocument::class, 'documentable')->latest();
+    }
 }

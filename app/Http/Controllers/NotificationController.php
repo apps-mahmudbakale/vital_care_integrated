@@ -22,4 +22,16 @@ class NotificationController extends Controller
 
         return back()->with('success', 'All notifications marked as read.');
     }
+
+    public function latest()
+    {
+        $user = auth()->user();
+
+        return response()->json([
+            'count' => $user->unreadNotifications->count(),
+            'html'  => view('notifications.items', [
+                'notifications' => $user->notifications()->latest()->take(10)->get(),
+            ])->render(),
+        ]);
+    }
 }

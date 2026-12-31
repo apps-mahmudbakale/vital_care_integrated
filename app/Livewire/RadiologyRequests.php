@@ -2,19 +2,25 @@
 
 namespace App\Livewire;
 
-use Livewire\Component;
-use Livewire\WithPagination;
 use App\Models\RadiologyRequest;
+use Illuminate\Database\Eloquent\Builder;
 
-class RadiologyRequests extends Base
+class RadiologyRequests extends DataTable
 {
-    use WithPagination;
+    public const STATUSES = ['pending', 'awaiting_result', 'awaiting_approval', 'approved'];
+
+    public function setStatus(string $status): void
+    {
+        if (in_array($status, self::STATUSES, true) && $this->status !== $status) {
+            $this->status = $status;
+            $this->resetPage();
+            $this->dispatch('radiology-status-changed');
+        }
+    }
 
     public $patientId;
     public $status = 'pending';
     public $priority;
-    public $perPage = 10;
-    public $searchPatient = '';
 
     public $selectedRequestId;
     public $findings;
@@ -117,7 +123,7 @@ class RadiologyRequests extends Base
         $request = RadiologyRequest::find($this->selectedRequestId);
         $request->update([
             'findings' => $this->findings,
-            'status' => 'Processing' // Auto move to processing when findings added? Or keep?
+            'status' => 'Processing'
         ]);
 
         $this->dispatch('findingsSaved');
@@ -125,26 +131,30 @@ class RadiologyRequests extends Base
         $this->reset(['selectedRequestId', 'findings']);
     }
 
-    public function updating($field)
+    public function updated($property): void
     {
-        if (in_array($field, ['status', 'priority', 'patientId'])) {
+        parent::updated($property);
+
+        if (in_array($property, ['patientId', 'priority'], true)) {
             $this->resetPage();
         }
     }
 
     public function resetFilters()
     {
-        $this->reset(['patientId', 'status', 'priority']);
+        $this->reset(['patientId', 'priority', 'search']);
+        $this->status = 'pending';
+        $this->resetPage();
         $this->dispatch('filtersReset');
+        $this->dispatch('radiology-status-changed');
     }
 
-    public function render()
+    protected function query(): Builder
     {
-        $patients = \App\Models\Patient::with('user')->get();
         $isRadiologist = auth()->user()->hasRole('radiologist');
         $radiologistProfile = $isRadiologist ? auth()->user()->radiologistProfile : null;
 
-        $query = RadiologyRequest::query()
+        return RadiologyRequest::query()
             ->with(['patient.user', 'test', 'user', 'result'])
             ->when(auth()->user()->hasRole('patient'), function ($query) {
                 $query->whereHas('patient', function ($q) {
@@ -160,33 +170,90 @@ class RadiologyRequests extends Base
                 });
             })
             ->when($this->patientId, function ($query) {
-                $query->where('patient_id', $this->patientId);
+                $query->where('radiology_requests.patient_id', $this->patientId);
             })
             ->when($this->priority, function ($query) {
-                $query->where('priority', $this->priority);
+                $query->where('radiology_requests.priority', $this->priority);
+            })
+            ->when($this->status === 'pending', function ($query) {
+                $query->whereNull('radiology_requests.study_instance_uid');
+            })
+            ->when($this->status === 'awaiting_result', function ($query) {
+                $query->whereNotNull('radiology_requests.study_instance_uid')
+                      ->where('radiology_requests.status', '!=', 'Completed')
+                      ->whereDoesntHave('result', function ($r) {
+                          $r->where('is_rejected', false);
+                      });
+            })
+            ->when($this->status === 'awaiting_approval', function ($query) {
+                $query->whereHas('result', function ($q) {
+                    $q->where('is_approved', false)
+                      ->where('is_rejected', false);
+                });
+            })
+            ->when($this->status === 'approved', function ($query) {
+                $query->whereHas('result', function ($q) {
+                    $q->where('is_approved', true);
+                });
             });
+    }
 
-        // Filter by tab status
-        if ($this->status === 'pending') {
-            $query->whereNull('study_instance_uid');
-        } elseif ($this->status === 'awaiting_result') {
-            $query->whereNotNull('study_instance_uid')
-                  ->where('status', '!=', 'Completed')
-                  ->doesntHave('result');
-        } elseif ($this->status === 'awaiting_approval') {
-            $query->whereHas('result', function ($q) {
-                $q->where('is_approved', false);
-            });
-        } elseif ($this->status === 'approved') {
-            $query->whereHas('result', function ($q) {
-                $q->where('is_approved', true);
-            });
+    protected function applySearch(Builder $query): void
+    {
+        if (! $this->search) {
+            return;
         }
 
-        $radiologyRequests = $query->latest()->paginate($this->perPage);
+        $query->where(function ($q) {
+            $q->whereHas('patient.user', function ($uq) {
+                $uq->where('firstname', 'like', "%{$this->search}%")
+                    ->orWhere('lastname', 'like', "%{$this->search}%");
+            })->orWhereHas('patient', function ($pq) {
+                $pq->where('hospital_no', 'like', "%{$this->search}%");
+            })->orWhereHas('test', function ($tq) {
+                $tq->where('name', 'like', "%{$this->search}%");
+            });
+        });
+    }
 
-        $radiologyTests = \App\Models\RadiologyTest::orderBy('name')->get();
+    protected function searchableColumns(): array
+    {
+        return [];
+    }
 
-        return view('livewire.radiology-requests', compact('radiologyRequests', 'patients', 'radiologyTests', 'isRadiologist'));
+    protected function allowedSortColumns(): array
+    {
+        return ['created_at', 'priority', 'patient_name', 'test_name'];
+    }
+
+    protected function applySort(Builder $query): void
+    {
+        $dir = $this->sortDirection;
+
+        match ($this->sortBy) {
+            'patient_name' => $query
+                ->select('radiology_requests.*')
+                ->leftJoin('patients', 'patients.id', '=', 'radiology_requests.patient_id')
+                ->leftJoin('users', 'users.id', '=', 'patients.user_id')
+                ->orderBy('users.lastname', $dir)
+                ->orderBy('users.firstname', $dir)
+                ->orderBy('radiology_requests.id', $dir),
+            'test_name' => $query
+                ->select('radiology_requests.*')
+                ->leftJoin('radiology_tests', 'radiology_tests.id', '=', 'radiology_requests.radiology_test_id')
+                ->orderBy('radiology_tests.name', $dir)
+                ->orderBy('radiology_requests.id', $dir),
+            default => parent::applySort($query),
+        };
+    }
+
+    public function render()
+    {
+        return view('livewire.radiology-requests', [
+            'radiologyRequests' => $this->rows(),
+            'patients'          => \App\Models\Patient::with('user')->get(),
+            'radiologyTests'    => \App\Models\RadiologyTest::orderBy('name')->get(),
+            'isRadiologist'     => auth()->user()->hasRole('radiologist'),
+        ]);
     }
 }

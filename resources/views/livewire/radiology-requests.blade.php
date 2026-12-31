@@ -1,7 +1,6 @@
 <div id="radiology-requests-root">
     <!-- Header with New Request Button -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="mb-0">Radiology Requests</h4>
+    <div class="d-flex justify-content-end align-items-center mb-4">
         @if(!$isRadiologist)
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newRequestModal">
             <i class="ti tabler-plus me-1"></i> New Investigation Request
@@ -14,22 +13,22 @@
         <div class="card-header border-bottom">
             <ul class="nav nav-tabs" role="tablist">
                 <li class="nav-item">
-                    <a class="nav-link {{ $status === 'pending' ? 'active' : '' }}" wire:click="$set('status', 'pending')" href="javascript:void(0)">
+                    <a class="nav-link {{ $status === 'pending' ? 'active' : '' }}" wire:click="setStatus('pending')" href="javascript:void(0)">
                         <i class="ti tabler-clock me-1"></i> Pending Requests
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ $status === 'awaiting_result' ? 'active' : '' }}" wire:click="$set('status', 'awaiting_result')" href="javascript:void(0)">
+                    <a class="nav-link {{ $status === 'awaiting_result' ? 'active' : '' }}" wire:click="setStatus('awaiting_result')" href="javascript:void(0)">
                         <i class="ti tabler-hourglass-high me-1"></i> Awaiting Result Entry
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ $status === 'awaiting_approval' ? 'active' : '' }}" wire:click="$set('status', 'awaiting_approval')" href="javascript:void(0)">
+                    <a class="nav-link {{ $status === 'awaiting_approval' ? 'active' : '' }}" wire:click="setStatus('awaiting_approval')" href="javascript:void(0)">
                         <i class="ti tabler-alert-circle me-1"></i> Awaiting Approval
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {{ $status === 'approved' ? 'active' : '' }}" wire:click="$set('status', 'approved')" href="javascript:void(0)">
+                    <a class="nav-link {{ $status === 'approved' ? 'active' : '' }}" wire:click="setStatus('approved')" href="javascript:void(0)">
                         <i class="ti tabler-check me-1"></i> Approved / Completed
                     </a>
                 </li>
@@ -39,14 +38,19 @@
         <!-- Filters -->
         <div class="card-body">
             <div class="row g-3 align-items-end">
-                <div class="col-md-4" wire:ignore>
+                <div class="col-md-3" wire:ignore>
                     <label class="form-label">Search Patient</label>
                     <select id="radiology-patient-select" class="form-select select2" data-placeholder="Select a patient">
                         <option value=""></option>
                         @foreach($patients as $patient)
-                        <option value="{{ $patient->id }}">{{ $patient->user->FullName() }} ({{ $patient->hospital_no }})</option>
+                        <option value="{{ $patient->id }}">{{ $patient->user?->FullName() ?? 'Unknown' }} ({{ $patient->hospital_no }})</option>
                         @endforeach
                     </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="rr-search">Search</label>
+                    <input type="text" id="rr-search" wire:model.live.debounce.400ms="search"
+                           class="form-control" placeholder="Name, hospital no or test...">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">Priority</label>
@@ -57,12 +61,21 @@
                         <option value="Emergency">Emergency</option>
                     </select>
                 </div>
-                <div class="col-md-6">
-                    <button type="button" wire:click="$refresh" class="btn btn-primary me-2">
-                        <i class="icon-base ti tabler-refresh me-1"></i> Refresh
+                <div class="col-md-2">
+                    <label class="form-label" for="rr-per-page">Per Page</label>
+                    <select id="rr-per-page" wire:model.live="perPage" class="form-select">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="button" wire:click="$refresh" class="btn btn-sm btn-primary me-1">
+                        <i class="icon-base ti tabler-refresh"></i>
                     </button>
-                    <button type="button" wire:click="resetFilters" class="btn btn-label-secondary">
-                        <i class="icon-base ti tabler-x me-1"></i> Clear Filters
+                    <button type="button" wire:click="resetFilters" class="btn btn-sm btn-label-secondary">
+                        <i class="icon-base ti tabler-x"></i> Clear
                     </button>
                 </div>
             </div>
@@ -79,10 +92,22 @@
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>Date</th>
-                        <th>Patient</th>
-                        <th>Test Name</th>
-                        <th>Priority</th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'created_at' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('created_at')">Date</span>
+                            <span class="dt-column-order"></span>
+                        </th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'patient_name' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('patient_name')">Patient</span>
+                            <span class="dt-column-order"></span>
+                        </th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'test_name' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('test_name')">Test Name</span>
+                            <span class="dt-column-order"></span>
+                        </th>
+                        <th class="dt-orderable-asc dt-orderable-desc {{ $sortBy === 'priority' ? 'dt-ordering-' . $sortDirection : '' }}">
+                            <span class="dt-column-title" role="button" wire:click="setSortBy('priority')">Priority</span>
+                            <span class="dt-column-order"></span>
+                        </th>
                         <th>Status</th>
                         <th>Requested By</th>
                         <th>Actions</th>
@@ -94,10 +119,10 @@
                         <td>{{ $request->created_at->format('d M Y H:i') }}</td>
                         <td>
                             <a href="{{ route('app.patients.show', $request->patient_id) }}" class="fw-medium text-primary">
-                                {{ $request->patient->user->firstname }} {{ $request->patient->user->lastname }}
+                                {{ $request->patient?->user?->firstname }} {{ $request->patient?->user?->lastname }}
                             </a>
                         </td>
-                        <td>{{ $request->test->name }}</td>
+                        <td>{{ $request->test?->name ?? '—' }}</td>
                         <td>
                             <span class="badge bg-label-{{ $request->priority == 'Emergency' ? 'danger' : ($request->priority == 'Urgent' ? 'warning' : 'primary') }}">
                                 {{ $request->priority }}
@@ -112,16 +137,16 @@
                                 </span>
                             @endif
                         </td>
-                        <td>{{ $request->user->firstname }} {{ $request->user->lastname }}</td>
+                        <td>{{ $request->user?->firstname }} {{ $request->user?->lastname }}</td>
                         <td>
                             <div class="dropdown">
                                 <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
                                     <i class="icon-base ti tabler-dots-vertical icon-md"></i>
                                 </button>
                                 <div class="dropdown-menu dropdown-menu-end">
-                                    @if($request->study_instance_uid == '')
+                                    @if($request->study_instance_uid == '' && !$request->result?->image)
                                     <a class="dropdown-item" href="javascript:void(0)"
-                                        onclick="openUploadModal({{ $request->id }}, '{{ $request->patient->hospital_no }}', '{{ $request->test->name }}')">
+                                        onclick="openUploadModal({{ $request->id }}, '{{ $request->patient?->hospital_no ?? '' }}', '{{ $request->test?->name ?? '' }}')">
                                         <i class="icon-base ti tabler-upload icon-xs me-2"></i> Upload Images
                                     </a>
                                     <!-- <a class="dropdown-item" href="javascript:void(0)"
@@ -141,22 +166,36 @@
                                     </a>
                                     @endif
 
-                                    @if($request->result && !$request->result->is_approved && $status === 'awaiting_approval')
-                                    <a class="dropdown-item text-warning" href="javascript:void(0)"
+                                    @if($request->result && !$request->result->is_approved && !$request->result->is_rejected && $status === 'awaiting_approval')
+                                    <a class="dropdown-item" href="javascript:void(0)"
                                         data-bs-toggle="modal"
                                         data-bs-target="#global-modal"
                                         data-url="{{ route('app.radiology-requests.findings', $request->id) }}">
-                                        <i class="icon-base ti tabler-pencil icon-xs me-2"></i> Edit Result
+                                        <i class="icon-base ti {{ $request->result->user_id === auth()->id() ? 'tabler-notebook' : 'tabler-pencil' }} icon-xs me-2"></i>
+                                        {{ $request->result->user_id === auth()->id() ? 'Add Finding' : 'Edit Result' }}
                                     </a>
                                     @endif
 
-                                    @if($request->status === 'Completed' && !$request->result?->is_approved)
+                                    @if($request->status === 'Completed' && !$request->result?->is_approved && !$request->result?->is_rejected)
+                                    @can('approve-radiology-results')
                                     <form action="{{ route('app.radiology-requests.approve', $request->id) }}" method="POST" class="approve-form">
                                         @csrf
                                         <button type="button" class="dropdown-item text-success confirm-approve">
                                             <i class="icon-base ti tabler-check icon-xs me-2"></i> Approve Result
                                         </button>
                                     </form>
+                                    @endcan
+                                    @endif
+
+                                    @if($request->result?->is_approved)
+                                    @can('approve-radiology-results')
+                                    <form action="{{ route('app.radiology-requests.reject', $request->id) }}" method="POST" class="reject-form">
+                                        @csrf
+                                        <button type="submit" class="dropdown-item text-danger">
+                                            <i class="icon-base ti tabler-x icon-xs me-2"></i> Reject Result
+                                        </button>
+                                    </form>
+                                    @endcan
                                     @endif
 
                                     <a class="dropdown-item" href="javascript:void(0)" 
@@ -205,7 +244,10 @@
                 </tbody>
             </table>
         </div>
-        <div class="card-footer px-3 py-2">
+        <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="text-muted small">
+                Showing {{ $radiologyRequests->firstItem() ?? 0 }} to {{ $radiologyRequests->lastItem() ?? 0 }} of {{ $radiologyRequests->total() }} entries
+            </div>
             {{ $radiologyRequests->links() }}
         </div>
     </div>
@@ -395,6 +437,39 @@
                 form.submit();
             });
         });
+        $(document).on('submit', '.reject-form', function (e) {
+            const form = this;
+            if (form.dataset.reasonConfirmed === '1') return;
+            e.preventDefault();
+            Swal.fire({
+                title: 'Reject Result?',
+                text: 'The result will be rejected and the request returned for re-reporting.',
+                input: 'textarea',
+                inputLabel: 'Reason (optional)',
+                inputPlaceholder: 'Why is this result being rejected?',
+                inputAttributes: { maxlength: 2000 },
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, reject it',
+                confirmButtonColor: '#d33',
+                customClass: { confirmButton: 'btn btn-danger me-1', cancelButton: 'btn btn-label-secondary' },
+                buttonsStyling: false,
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+                if (result.value && result.value.trim()) {
+                    let input = form.querySelector('input[name="rejection_reason"]');
+                    if (!input) {
+                        input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'rejection_reason';
+                        form.appendChild(input);
+                    }
+                    input.value = result.value;
+                }
+                form.dataset.reasonConfirmed = '1';
+                form.submit();
+            });
+        });
 
         // ── init filter patient select on load ────────────────────────────────
         initPatientSelect2();
@@ -467,113 +542,6 @@
         });
     });
 
-    document.addEventListener('livewire:init', function () {
-
-        // ── get the RadiologyRequests component instance ──────────────────────
-        function getRadComponent() {
-            const el = document.getElementById('radiology-requests-root');
-            if (!el) return null;
-            const root = el.hasAttribute('wire:id') ? el : el.closest('[wire\\:id]');
-            return root ? Livewire.find(root.getAttribute('wire:id')) : null;
-        }
-
-        // ── patient filter select2 (outside modal) ────────────────────────────
-        function initPatientSelect2() {
-            const $sel = $('#radiology-patient-select');
-            if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
-            $sel.select2({ placeholder: 'Search Patient...', allowClear: true, width: '100%' })
-                .on('change', function () {
-                    const cmp = getRadComponent();
-                    if (cmp) cmp.set('patientId', $(this).val() || '');
-                });
-        }
-
-        // ── new-request modal: patient select2 ───────────────────────────────
-        function initNewPatientSelect2() {
-            const $sel = $('#new-request-patient-select');
-            if (!$sel.length || $sel.hasClass('select2-hidden-accessible')) return;
-            $sel.select2({
-                placeholder: 'Search by name or hospital number...',
-                allowClear: true,
-                width: '100%',
-                dropdownParent: $('#newRequestModal')
-            }).on('change', function () {
-                const cmp = getRadComponent();
-                if (cmp) cmp.call('setNewRequestPatient', $(this).val() || null);
-            });
-        }
-
-        // ── modal lifecycle ───────────────────────────────────────────────────
-        const modal = document.getElementById('newRequestModal');
-        if (modal) {
-            modal.addEventListener('shown.bs.modal', function () {
-                initNewPatientSelect2();
-            });
-            modal.addEventListener('hidden.bs.modal', function () {
-                const $sel = $('#new-request-patient-select');
-                if ($sel.hasClass('select2-hidden-accessible')) $sel.val(null).trigger('change');
-            });
-        }
-
-        // ── global Livewire events ────────────────────────────────────────────
-        Livewire.on('filtersReset', () => {
-            $('#radiology-patient-select').val(null).trigger('change');
-        });
-        Livewire.on('showPaymentRestrictedAlert', () => {
-            Swal.fire({ title: 'Payment Required!', text: 'This service has not been paid for. Please ensure payment is confirmed before adding findings.', icon: 'warning', confirmButtonText: 'Understood' });
-        });
-        Livewire.on('openFindingsModal',  () => $('#findingsModal').modal('show'));
-        Livewire.on('closeFindingsModal', () => $('#findingsModal').modal('hide'));
-        Livewire.on('findingsSaved', () => {
-            Swal.fire({ title: 'Saved!', text: 'Radiology findings have been recorded successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
-        });
-        Livewire.on('new-radiology-request-saved', () => {
-            $('#newRequestModal').modal('hide');
-            Swal.fire({ title: 'Success!', text: 'Radiology request submitted successfully.', icon: 'success', timer: 2000, showConfirmButton: false });
-        });
-
-        // ── confirm dialogs ───────────────────────────────────────────────────
-        $(document).on('click', '.confirm-approve', function (e) {
-            e.preventDefault();
-            const form = $(this).closest('.approve-form');
-            Swal.fire({ title: 'Approve Result?', text: 'This will finalize the result and allow printing.', icon: 'question', showCancelButton: true, confirmButtonText: 'Yes, Approve', customClass: { confirmButton: 'btn btn-success me-1', cancelButton: 'btn btn-label-secondary' }, buttonsStyling: false })
-                .then(r => { if (r.isConfirmed) form.submit(); });
-        });
-        $(document).on('submit', '.reason-form', function (e) {
-            const form = this;
-            if (form.dataset.reasonConfirmed === '1') return;
-            e.preventDefault();
-            Swal.fire({
-                title: 'Cancel Radiology Request?',
-                input: 'textarea',
-                inputLabel: 'Reason',
-                inputPlaceholder: 'Why is this request being cancelled?',
-                inputAttributes: { maxlength: 500 },
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: 'Yes, cancel it',
-                confirmButtonColor: '#d33',
-                customClass: { confirmButton: 'btn btn-danger me-1', cancelButton: 'btn btn-label-secondary' },
-                buttonsStyling: false,
-                inputValidator: (value) => (!value || !value.trim()) ? 'Please provide a reason.' : undefined,
-            }).then((result) => {
-                if (!result.isConfirmed) return;
-                let input = form.querySelector('input[name="reason"]');
-                if (!input) {
-                    input = document.createElement('input');
-                    input.type = 'hidden';
-                    input.name = 'reason';
-                    form.appendChild(input);
-                }
-                input.value = result.value;
-                form.dataset.reasonConfirmed = '1';
-                form.submit();
-            });
-        });
-
-        // ── init filter patient select on load ────────────────────────────────
-        initPatientSelect2();
-    });
     </script>
     @endpush
 
@@ -595,7 +563,7 @@
                             <option value=""></option>
                             @foreach($patients as $patient)
                                 <option value="{{ $patient->id }}">
-                                    {{ $patient->user->FullName() }} ({{ $patient->hospital_no }})
+                                    {{ $patient->user?->FullName() ?? 'Unknown' }} ({{ $patient->hospital_no }})
                                 </option>
                             @endforeach
                         </select>
@@ -716,5 +684,33 @@
         </div>
     </div>
 
+@script
+<script>
+    // Persist the selected status tab in the URL hash (no query params) so
+    // refresh and browser back/forward restore it.
+    (() => {
+        const VALID_STATUSES = ['pending', 'awaiting_result', 'awaiting_approval', 'approved'];
+
+        const syncStatusFromHash = () => {
+            const hash = window.location.hash.replace('#', '');
+            if (VALID_STATUSES.includes(hash) && hash !== $wire.get('status')) {
+                $wire.call('setStatus', hash);
+            }
+        };
+
+        $wire.on('radiology-status-changed', () => {
+            const status = $wire.get('status');
+            if (window.location.hash !== '#' + status) {
+                history.pushState(null, '', '#' + status);
+            }
+        });
+
+        window.addEventListener('hashchange', syncStatusFromHash);
+        window.addEventListener('popstate', syncStatusFromHash);
+
+        syncStatusFromHash();
+    })();
+</script>
+@endscript
 
 </div>

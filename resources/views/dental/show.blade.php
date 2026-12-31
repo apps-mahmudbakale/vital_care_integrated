@@ -109,6 +109,18 @@
                     </div>
                 @endif
 
+                <!-- Tooth Chart -->
+                @if (!empty($record->tooth_findings))
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Tooth Chart</h5>
+                        </div>
+                        <div class="card-body">
+                            @include('dental.partials.tooth-chart', ['findings' => $record->tooth_findings, 'editable' => false])
+                        </div>
+                    </div>
+                @endif
+
                 <!-- Radiographs -->
                 @if ($record->radiographs)
                     <div class="card mb-4">
@@ -160,6 +172,12 @@
                                     <li class="mb-2">
                                         <i class="ti tabler-check text-success me-2"></i>
                                         {{ $procedure->procedure->name ?? 'N/A' }}
+                                        @if ($procedure->tooth_number)
+                                            <span class="badge bg-label-secondary ms-1">Tooth {{ $procedure->tooth_number }}</span>
+                                        @endif
+                                        @if ($procedure->status)
+                                            <span class="badge bg-label-info ms-1">{{ ucfirst(str_replace('_', ' ', $procedure->status)) }}</span>
+                                        @endif
                                     </li>
                                 @endforeach
                             </ul>
@@ -193,7 +211,7 @@
 
             <!-- Sidebar -->
             <div class="col-md-4">
-                <div class="card">
+                <div class="card mb-4">
                     <div class="card-header">
                         <h5 class="card-title mb-0">Actions</h5>
                     </div>
@@ -208,6 +226,24 @@
                                 <i class="ti tabler-trash me-2"></i>Delete Record
                             </button>
                         </form>
+                    </div>
+                </div>
+
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">Clinical Notes</h5>
+                    </div>
+                    <div class="card-body">
+                        <livewire:clinical-notes :noteable="$record" :key="'notes-'.$record->id" />
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">Documents</h5>
+                    </div>
+                    <div class="card-body">
+                        <livewire:record-documents :attachable="$record" :key="'docs-'.$record->id" />
                     </div>
                 </div>
             </div>

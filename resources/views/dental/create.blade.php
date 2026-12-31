@@ -87,6 +87,14 @@
                                 @enderror
                             </div>
 
+                            <!-- Tooth Chart -->
+                            <div class="mb-3">
+                                <label class="form-label">Tooth Chart</label>
+                                <div class="border rounded p-3">
+                                    @include('dental.partials.tooth-chart', ['findings' => old('tooth_findings') ? json_decode(old('tooth_findings'), true) : [], 'editable' => true])
+                                </div>
+                            </div>
+
                             <!-- Radiographs -->
                             <div class="mb-3">
                                 <label for="radiographs" class="form-label">Radiographs</label>
@@ -130,12 +138,21 @@
                                     <label class="form-label">Procedures Performed</label>
                                     <div class="border rounded p-3">
                                         @foreach ($procedures as $procedure)
-                                            <div class="form-check mb-2">
-                                                <input class="form-check-input" type="checkbox" name="procedures[]" 
-                                                    value="{{ $procedure->id }}" id="procedure_{{ $procedure->id }}">
-                                                <label class="form-check-label" for="procedure_{{ $procedure->id }}">
-                                                    {{ $procedure->name }}
-                                                </label>
+                                            <div class="d-flex align-items-center gap-2 mb-2">
+                                                <div class="form-check mb-0">
+                                                    <input class="form-check-input" type="checkbox" name="procedures[]"
+                                                        value="{{ $procedure->id }}" id="procedure_{{ $procedure->id }}">
+                                                    <label class="form-check-label" for="procedure_{{ $procedure->id }}">
+                                                        {{ $procedure->name }}
+                                                        @if ($procedure->price)
+                                                            <span class="text-muted small">({{ number_format($procedure->price, 2) }})</span>
+                                                        @endif
+                                                    </label>
+                                                </div>
+                                                <input type="number" name="procedure_teeth[{{ $procedure->id }}]"
+                                                    class="form-control form-control-sm" style="width: 90px;"
+                                                    min="11" max="48" placeholder="Tooth #"
+                                                    title="Tooth number (FDI)">
                                             </div>
                                         @endforeach
                                     </div>

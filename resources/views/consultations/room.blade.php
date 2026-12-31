@@ -162,6 +162,39 @@
         .resize-handle svg { opacity: .4; }
         .resize-handle:hover svg { opacity: .9; }
 
+        /* ── Clinical notes panel (doctor only) ── */
+        .notes-panel {
+            position: fixed; z-index: 200;
+            width: 380px; height: 520px;
+            background: #1a1a2e;
+            border: 1px solid rgba(105,108,255,.4);
+            border-radius: .85rem;
+            box-shadow: 0 20px 60px rgba(0,0,0,.6);
+            display: none; flex-direction: column;
+            overflow: hidden;
+            top: 80px; left: 20px;
+        }
+        .notes-panel.visible { display: flex; }
+        .notes-panel-header {
+            background: #16213e; padding: .6rem 1rem;
+            display: flex; align-items: center; justify-content: space-between;
+            flex-shrink: 0;
+            border-bottom: 1px solid rgba(255,255,255,.07);
+        }
+        .notes-panel-header .title { font-size: .82rem; color: #ddd; font-weight: 600; }
+        .notes-panel-body {
+            flex: 1; overflow-y: auto; padding: .75rem 1rem;
+            color: #ccc; font-size: .85rem;
+        }
+        .notes-panel-body .form-control {
+            background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+            color: #eee; font-size: .82rem;
+        }
+        .notes-panel-body .form-control::placeholder { color: #777; }
+        .notes-panel-body .btn { font-size: .78rem; }
+        .notes-panel-body .border { border-color: rgba(255,255,255,.1) !important; }
+        .notes-panel-body .text-muted { color: #888 !important; }
+
         /* ── End call modal ── */
         .end-modal-overlay {
             position: fixed; inset: 0; background: rgba(0,0,0,.7);
@@ -255,6 +288,12 @@
         </button>
         <div class="ctrl-label">Chart</div>
     </div>
+    <div class="ctrl-wrap">
+        <button class="ctrl-btn" id="btn-notes" title="Clinical Notes" onclick="toggleNotes()">
+            <i class="ti tabler-notes"></i>
+        </button>
+        <div class="ctrl-label">Notes</div>
+    </div>
     @endif
     <div class="ctrl-wrap">
         <button class="ctrl-btn end-call" id="btn-leave" title="End Call" onclick="showEndModal()">
@@ -293,6 +332,23 @@
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
             <path d="M9 1L1 9M9 5L5 9M9 9" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
+    </div>
+</div>
+@endif
+
+{{-- Clinical Notes Panel (doctor only) --}}
+@if($role === 'doctor')
+<div class="notes-panel" id="notes-panel">
+    <div class="notes-panel-header">
+        <div class="title">
+            <i class="ti tabler-notes me-2 text-primary"></i>Clinical Notes
+        </div>
+        <button class="chart-close" onclick="toggleNotes()" title="Close">
+            <i class="ti tabler-x"></i>
+        </button>
+    </div>
+    <div class="notes-panel-body">
+        <livewire:clinical-notes :noteable="$consultation" :key="'room-notes-'.$consultation->id" />
     </div>
 </div>
 @endif
@@ -421,6 +477,12 @@ function makeDraggable(el) {
 function toggleChart() {
     const panel = document.getElementById('chart-panel');
     panel.classList.toggle('visible');
+}
+
+// ── Notes panel toggle ─────────────────────────────────────────────────────
+function toggleNotes() {
+    const panel = document.getElementById('notes-panel');
+    if (panel) panel.classList.toggle('visible');
 }
 
 (function initChartDrag() {

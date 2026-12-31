@@ -19,12 +19,18 @@ class RadiologyResult extends Model
         'is_approved',
         'approved_by',
         'approved_at',
+        'is_rejected',
+        'rejected_by',
+        'rejected_at',
+        'rejection_reason',
         'image'
     ];
 
     protected $casts = [
         'is_approved' => 'boolean',
         'approved_at' => 'datetime',
+        'is_rejected' => 'boolean',
+        'rejected_at' => 'datetime',
     ];
 
     public function patient()
@@ -50,6 +56,11 @@ class RadiologyResult extends Model
     public function approvedBy()
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function rejectedBy()
+    {
+        return $this->belongsTo(User::class, 'rejected_by');
     }
 
     public function radiologist()

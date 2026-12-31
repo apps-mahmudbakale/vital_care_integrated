@@ -3,16 +3,12 @@
 namespace App\Livewire;
 
 use App\Models\ConsumableRequest;
-use Livewire\Component;
-use Livewire\WithPagination;
+use Illuminate\Database\Eloquent\Builder;
 
-class ConsumableRequests extends Component
+class ConsumableRequests extends DataTable
 {
-    use WithPagination;
-
-    public $search = '';
-    public $status = '';
     public $patientId = '';
+    public $status = '';
 
     // New request modal state
     public $newRequestPatientId = null;
@@ -58,7 +54,7 @@ class ConsumableRequests extends Component
         $firstRequest = null;
 
         foreach ($this->newRows as $row) {
-            $consumableRequest = \App\Models\ConsumableRequest::create([
+            $consumableRequest = ConsumableRequest::create([
                 'patient_id' => $this->newRequestPatientId,
                 'consumable_id' => $row['consumable_id'],
                 'quantity' => $row['quantity'],
@@ -75,7 +71,7 @@ class ConsumableRequests extends Component
             $queueEntry = app(\App\Services\QueueService::class)
                 ->queueServiceRequest($firstRequest, 'consumables', 'bill_ref', auth()->user());
 
-            \App\Models\ConsumableRequest::where('bill_ref', $billRef)
+            ConsumableRequest::where('bill_ref', $billRef)
                 ->update(['queue_entry_id' => $queueEntry->id]);
         }
 
@@ -85,29 +81,83 @@ class ConsumableRequests extends Component
         $this->dispatch('new-request-saved');
     }
 
+    public function updated($property): void
+    {
+        parent::updated($property);
+
+        if (in_array($property, ['status', 'patientId'], true)) {
+            $this->resetPage();
+        }
+    }
+
+    protected function query(): Builder
+    {
+        return ConsumableRequest::with(['patient.user', 'consumable', 'user', 'store'])
+            ->when($this->status !== '', fn (Builder $q) => $q->where('consumable_requests.status', $this->status))
+            ->when($this->patientId !== '', fn (Builder $q) => $q->where('consumable_requests.patient_id', $this->patientId));
+    }
+
+    protected function applySearch(Builder $query): void
+    {
+        if (! $this->search) {
+            return;
+        }
+
+        $query->where(function ($q) {
+            $q->whereHas('patient.user', function ($uq) {
+                $uq->where('firstname', 'like', "%{$this->search}%")
+                    ->orWhere('lastname', 'like', "%{$this->search}%");
+            })->orWhereHas('patient', function ($pq) {
+                $pq->where('hospital_no', 'like', "%{$this->search}%");
+            })->orWhereHas('consumable', function ($cq) {
+                $cq->where('name', 'like', "%{$this->search}%");
+            })->orWhere('consumable_requests.bill_ref', 'like', "%{$this->search}%");
+        });
+    }
+
+    protected function searchableColumns(): array
+    {
+        return [];
+    }
+
+    protected function allowedSortColumns(): array
+    {
+        return ['created_at', 'patient_name', 'consumable_name', 'requested_by'];
+    }
+
+    protected function applySort(Builder $query): void
+    {
+        $dir = $this->sortDirection;
+
+        match ($this->sortBy) {
+            'patient_name' => $query
+                ->select('consumable_requests.*')
+                ->leftJoin('patients', 'patients.id', '=', 'consumable_requests.patient_id')
+                ->leftJoin('users', 'users.id', '=', 'patients.user_id')
+                ->orderBy('users.lastname', $dir)
+                ->orderBy('users.firstname', $dir)
+                ->orderBy('consumable_requests.id', $dir),
+            'consumable_name' => $query
+                ->select('consumable_requests.*')
+                ->leftJoin('consumables', 'consumables.id', '=', 'consumable_requests.consumable_id')
+                ->orderBy('consumables.name', $dir)
+                ->orderBy('consumable_requests.id', $dir),
+            'requested_by' => $query
+                ->select('consumable_requests.*')
+                ->leftJoin('users', 'users.id', '=', 'consumable_requests.user_id')
+                ->orderBy('users.lastname', $dir)
+                ->orderBy('users.firstname', $dir)
+                ->orderBy('consumable_requests.id', $dir),
+            default => parent::applySort($query),
+        };
+    }
+
     public function render()
     {
-        $patients = \App\Models\Patient::with('user')->get();
-        $consumables = \App\Models\Consumable::where('is_active', true)->orderBy('name')->get();
-
-        $requests = ConsumableRequest::with(['patient.user', 'consumable', 'user', 'store'])
-            ->when($this->search, function($q) {
-                $q->whereHas('patient.user', function($sq) {
-                    $sq->where('firstname', 'like', '%' . $this->search . '%')
-                       ->orWhere('lastname', 'like', '%' . $this->search . '%');
-                })->orWhereHas('consumable', function($sq) {
-                    $sq->where('name', 'like', '%' . $this->search . '%');
-                });
-            })
-            ->when($this->status, function($q) {
-                $q->where('status', $this->status);
-            })
-            ->when($this->patientId, function($q) {
-                $q->where('patient_id', $this->patientId);
-            })
-            ->latest()
-            ->paginate(20);
-
-        return view('livewire.consumable-requests', compact('requests', 'patients', 'consumables'));
+        return view('livewire.consumable-requests', [
+            'requests'    => $this->rows(),
+            'patients'    => \App\Models\Patient::with('user')->get(),
+            'consumables' => \App\Models\Consumable::where('is_active', true)->orderBy('name')->get(),
+        ]);
     }
 }

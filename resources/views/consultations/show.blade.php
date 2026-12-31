@@ -142,6 +142,22 @@
                 </form>
             </div>
         </div>
+
+        {{-- Clinical Notes --}}
+        <div class="card mb-4">
+            <div class="card-header"><h6 class="mb-0">Clinical Notes</h6></div>
+            <div class="card-body">
+                <livewire:clinical-notes :noteable="$consultation" :key="'cn-'.$consultation->id" />
+            </div>
+        </div>
+
+        {{-- Documents --}}
+        <div class="card">
+            <div class="card-header"><h6 class="mb-0">Documents</h6></div>
+            <div class="card-body">
+                <livewire:record-documents :attachable="$consultation" :key="'cd-'.$consultation->id" />
+            </div>
+        </div>
     </div>
 </div>
 @endsection

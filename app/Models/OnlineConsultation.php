@@ -58,4 +58,14 @@ class OnlineConsultation extends Model
     {
         return $this->status === 'in_progress' && $this->meeting_id;
     }
+
+    public function clinicalNotes()
+    {
+        return $this->morphMany(ClinicalNote::class, 'noteable')->latest();
+    }
+
+    public function documents()
+    {
+        return $this->morphMany(PatientDocument::class, 'documentable')->latest();
+    }
 }

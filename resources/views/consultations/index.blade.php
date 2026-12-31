@@ -2,9 +2,18 @@
 @section('title', 'Online Consultations')
 
 @section('content')
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="py-3 mb-0"><span class="text-muted fw-light">Clinical /</span> Online Consultations</h4>
+    @can('create-online-consultations')
+    <a href="{{ route('app.online-consultations.create') }}" class="btn btn-primary">
+        <i class="ti tabler-plus me-2"></i>New Consultation
+    </a>
+    @endcan
+</div>
+
 <div class="card">
     <div class="card-header">
-        <h5 class="mb-0">Online Consultation Requests</h5>
+        <h5 class="mb-0">Consultation Requests</h5>
     </div>
     <div class="table-responsive">
         <table class="table table-hover">

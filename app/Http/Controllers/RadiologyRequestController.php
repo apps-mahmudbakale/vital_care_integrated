@@ -228,6 +228,10 @@ class RadiologyRequestController extends Controller
             'user_id' => auth()->id(),
             'radiologist_profile_id' => $request->radiologist_profile_id,
             'findings' => $request->findings,
+            'is_rejected' => false,
+            'rejected_by' => null,
+            'rejected_at' => null,
+            'rejection_reason' => null,
         ];
 
         $result = RadiologyResult::updateOrCreate(
@@ -306,6 +310,43 @@ class RadiologyRequestController extends Controller
         }
 
         return back()->with('error', 'No result found to approve.');
+    }
+
+    public function reject(Request $request, RadiologyRequest $radiologyRequest)
+    {
+        $validated = $request->validate([
+            'rejection_reason' => 'nullable|string|max:2000',
+        ]);
+
+        $result = RadiologyResult::where('radiology_request_id', $radiologyRequest->id)->first();
+
+        if (!$result) {
+            return back()->with('error', 'No result found to reject.');
+        }
+
+        if ($result->is_rejected) {
+            return back()->with('error', 'This result has already been rejected.');
+        }
+
+        $result->update([
+            'is_approved' => false,
+            'approved_by' => null,
+            'approved_at' => null,
+            'is_rejected' => true,
+            'rejected_by' => auth()->id(),
+            'rejected_at' => now(),
+            'rejection_reason' => $validated['rejection_reason'] ?? null,
+        ]);
+
+        // Void the pending earning for the rejected report
+        \App\Models\RadiologistEarning::where('radiology_result_id', $result->id)
+            ->where('status', 'pending')
+            ->update(['status' => 'cancelled']);
+
+        // Send the request back to the awaiting-result queue
+        $radiologyRequest->update(['status' => 'pending']);
+
+        return back()->with('success', 'Result rejected. The request has been returned for re-reporting.');
     }
 
     public function weasisManifest(RadiologyRequest $radiologyRequest)

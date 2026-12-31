@@ -501,6 +501,25 @@
 
 <!-- Page JS -->
 @stack('scripts')
+
+@auth
+@php $reverbConn = config('broadcasting.connections.reverb'); @endphp
+@if($reverbConn['key'] ?? null)
+<script>
+window.__reverb = {
+    key: @json($reverbConn['key']),
+    host: @json($reverbConn['options']['host'] ?? 'localhost'),
+    port: @json((int) ($reverbConn['options']['port'] ?? 8080)),
+    scheme: @json($reverbConn['options']['scheme'] ?? 'http'),
+    userId: @json(auth()->id()),
+    csrf: document.querySelector('meta[name="csrf-token"]').content,
+    authEndpoint: @json(url('/broadcasting/auth')),
+    latestUrl: @json(route('app.notifications.latest')),
+};
+</script>
+@vite('resources/js/reverb.js')
+@endif
+@endauth
 </body>
 
 </html>

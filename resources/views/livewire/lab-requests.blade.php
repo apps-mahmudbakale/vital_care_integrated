@@ -1,7 +1,6 @@
 <div id="lab-requests-root">
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="mb-0">Laboratory Requests</h4>
+    <div class="d-flex justify-content-end align-items-center mb-4">
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newLabRequestModal">
             <i class="ti tabler-plus me-1"></i> New Lab Request
         </button>

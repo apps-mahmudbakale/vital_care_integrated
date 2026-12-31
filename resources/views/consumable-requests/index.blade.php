@@ -2,8 +2,16 @@
 
 @section('content')
     <div class="container-xxl flex-grow-1 container-p-y">
-        <h4 class="fw-bold py-3 mb-4"><span class="text-muted fw-light">App /</span> Consumable Requests</h4>
-        
+        <div class="d-flex align-items-center justify-content-between mb-4">
+            <h4 class="mb-0"><span class="text-muted fw-light">Consumables /</span> Requests</h4>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="{{ route('app.dashboard') }}">Dashboard</a></li>
+                    <li class="breadcrumb-item active">Consumables</li>
+                </ol>
+            </nav>
+        </div>
+
         @livewire('consumable-requests')
     </div>
 

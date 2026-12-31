@@ -17,6 +17,38 @@ class OnlineConsultationController extends Controller
         return view('consultations.index', compact('consultations'));
     }
 
+    public function create()
+    {
+        $patients = \App\Models\Patient::with('user')->orderBy('id')->get();
+        $doctors = User::whereDoesntHave('roles', fn($q) => $q->where('name', 'patient'))->get();
+        $specialties = \App\Models\Specialty::orderBy('name')->get();
+
+        return view('consultations.create', compact('patients', 'doctors', 'specialties'));
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'patient_id'        => 'required|exists:patients,id',
+            'doctor_id'         => 'nullable|exists:users,id',
+            'specialty_id'      => 'nullable|exists:specialties,id',
+            'consultation_type' => 'required|in:instant,scheduled',
+            'scheduled_at'      => 'required_if:consultation_type,scheduled|nullable|date|after:now',
+            'subject'           => 'required|string|max:255',
+            'description'       => 'required|string',
+        ]);
+
+        $validated['status'] = 'pending';
+
+        $consultation = OnlineConsultation::create($validated);
+
+        $this->notifyPatient($consultation, ConsultationNotification::REQUESTED);
+        $this->notifyDoctor($consultation, ConsultationNotification::REQUESTED);
+
+        return redirect()->route('app.online-consultations.index')
+            ->with('success', 'Consultation request created.');
+    }
+
     public function show($id)
     {
         $consultation = OnlineConsultation::findOrFail($id);

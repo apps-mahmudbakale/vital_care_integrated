@@ -79,6 +79,9 @@ class RolesAndPermissionsSeeder extends Seeder
     Permission::firstOrCreate(['name' => 'approve-medical-report']);
     Permission::firstOrCreate(['name' => 'cancel-medical-report']);
 
+    // Radiology result approval/rejection permission
+    Permission::firstOrCreate(['name' => 'approve-radiology-results']);
+
     // Clinical charting — only privileged clinical staff may chart patients
     Permission::firstOrCreate(['name' => 'chart-patients']);
 
